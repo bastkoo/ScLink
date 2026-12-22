@@ -1,0 +1,51 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template
+*.key
+*.p12
+*.pfx
+*.pem
+*.local
+
+# Dependencies, builds and tests
+node_modules/
+/backend/vendor/
+/frontend/dist/
+/frontend/dist-ssr/
+.vite/
+*.tsbuildinfo
+coverage/
+.phpunit.cache/
+.phpunit.result.cache
+playwright-report/
+test-results/
+
+# Logs, local databases and backups
+*.log
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.dump
+*.sql.gz
+/*.sql
+/backend/*.sql
+/backups/
+*.bak
+*.tmp
+
+# Workstation and local agent files
+/.agents/skills/
+/.codex/
+/.aws/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
