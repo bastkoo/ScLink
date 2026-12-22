@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\CompetitionAwards;
 use App\Services\FeedImages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,8 @@ class ProfileController extends Controller
     {
         $user = $request->user()->load(['profile.school', 'profile.classRoom', 'points', 'streak']);
         $profile = $user->profile;
+
+        CompetitionAwards::distribute(participant: $user->id);
 
         return response()->json([
             'birthdayToday' => $user->profile?->celebratesToday() ?? false,
@@ -36,7 +39,7 @@ class ProfileController extends Controller
             'answers' => $user->comments()->whereNull('parent_id')
                 ->whereHas('post', fn ($q) => $q->where('status', 'published')->where('post_type', 'qa'))->count(),
             'badges' => $user->badges()->orderByPivot('earned_at', 'desc')->get()
-                ->map(fn ($badge) => ['name' => $badge->name, 'earned' => $badge->pivot->earned_at]),
+                ->map(fn ($badge) => ['id' => $badge->id, 'image' => $badge->image_url, 'name' => $badge->name, 'earned' => $badge->pivot->earned_at]),
             'schools' => $request->boolean('edit') ? DB::table('schools')->orderBy('name')->get(['id', 'name']) : [],
             'classes' => $request->boolean('edit') ? DB::table('classes')->orderBy('name')->get(['id', 'school_id', 'name']) : [],
         ])->header('Cache-Control', 'private, no-store');
@@ -45,6 +48,8 @@ class ProfileController extends Controller
     public function publicProfile(Request $request, int $id)
     {
         $user = User::with(['profile', 'streak', 'points'])->where('status', 'active')->findOrFail($id);
+
+        CompetitionAwards::distribute(participant: $user->id);
 
         return response()->json([
             'birthdayToday' => $user->profile?->celebratesToday() ?? false,
@@ -63,7 +68,7 @@ class ProfileController extends Controller
             'answers' => $user->comments()->whereNull('parent_id')
                 ->whereHas('post', fn ($q) => $q->where('status', 'published')->where('post_type', 'qa'))->count(),
             'badges' => $user->badges()->orderByPivot('earned_at', 'desc')->get()
-                ->map(fn ($badge) => ['name' => $badge->name, 'earned' => $badge->pivot->earned_at]),
+                ->map(fn ($badge) => ['id' => $badge->id, 'image' => $badge->image_url, 'name' => $badge->name, 'earned' => $badge->pivot->earned_at]),
         ])->header('Cache-Control', 'private, no-store');
     }
 

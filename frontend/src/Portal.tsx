@@ -63,22 +63,26 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
    finally{setBusy(false)}
  }
  if(ended)return <article className="pastRace">
-   <div> <span>Đã kết thúc</span><h3>{race.title}</h3>
+   <div> <span>Đã kết thúc</span><h3><a className="raceDetailLink" href={'/cuoc-thi/'+race.id}>{race.title}</a></h3>
      <p>{local(race.start_at)} – {local(race.end_at)}</p>
      <p>{race.questions} câu · {race.duration_minutes} phút · {race.occupied} lượt đăng ký</p>
-     {race.description&&<details><summary>Thông tin cuộc thi</summary><p>{race.description}</p></details>}
+     
    </div>
    <FinalBoard id={race.id}/>
  </article>
  return <article className={started?'raceCard live':'raceCard'}>
    <div>
      <div className="raceFlag"><Trophy size={17}/>{started?'Đang diễn ra':'Sắp diễn ra'}</div>
-     <h3>{race.title}</h3>
+     <h3><a className="raceDetailLink" href={'/cuoc-thi/'+race.id}>{race.title}</a></h3>
      {race.description&&<p>{race.description}</p>}
      <p>{race.questions} câu · {race.duration_minutes} phút · {race.occupied}/{race.max_participants} đã đăng ký</p>
      <div className="prizeLine">{Object.entries({gold:'Vàng',silver:'Bạc',bronze:'Đồng'}).map(([k,label])=>race.medals?.[k]&&
        <div key={k}><img alt={'Huy hiệu '+label} src={race.medals[k]} loading="lazy"/>{label}</div>)}</div>
-     {started?<div>{!signedIn?<button className="primary" onClick={()=>window.dispatchEvent(new Event('scholink-login'))}>Đăng nhập để thi</button>:registered?<a className="primary" href={'/cuoc-thi/'+race.id+'/thi'}>{race.attempt==='graded'?'Xem kết quả':race.attempt==='in_progress'?'Tiếp tục thi':'Vào thi'}</a>:<span>Đã đóng đăng ký</span>} <a className="quizLink" href={'/cuoc-thi/'+race.id+'/bxh'}>Bảng xếp hạng</a></div>:registered?<b className="raceJoined">✓ Đã đăng ký</b>:!started&&<button disabled={busy||full} className="primary" onClick={register}>
+     {started?<div>
+       {!signedIn?<button className="primary" onClick={()=>window.dispatchEvent(new Event('scholink-login'))}>Đăng nhập để thi</button>
+       :registered&&race.attempt!=='graded'?<a className="primary" href={'/cuoc-thi/'+race.id+'/thi'}>{race.attempt==='in_progress'?'Tiếp tục thi':'Vào thi'}</a>
+       :<span>{race.attempt==='graded'?'Đã hoàn thành':'Đã đóng đăng ký'}</span>}
+     </div>:registered?<b className="raceJoined">✓ Đã đăng ký</b>:!started&&<button disabled={busy||full} className="primary" onClick={register}>
        {busy?'Đang đăng ký…':full?'Đã đủ người':'Đăng ký ngay'}</button>}
      {error&&<p role="alert">{error}</p>}
    </div>
@@ -104,7 +108,7 @@ export function Contest({data,home=false,history=false}:{data:Data;home?:boolean
  const groups=[
    {key:'live',label:'Đang diễn ra',items:data.contests.filter(c=>phase(c)==='live')},
    {key:'soon',label:'Sắp diễn ra',items:data.contests.filter(c=>phase(c)==='soon')},
-   ...(history||home?[{key:'past',label:'Đã kết thúc',items:data.contests.filter(c=>phase(c)==='past').sort((a,b)=>b.end_at.localeCompare(a.end_at))}]:[])
+   ...(history?[{key:'past',label:'Đã kết thúc',items:data.contests.filter(c=>phase(c)==='past').sort((a,b)=>b.end_at.localeCompare(a.end_at))}]:[])
  ]
  const visible=groups.filter(g=>g.items.length&&(filter==='all'||filter===g.key))
  if(!visible.length&&home)return null

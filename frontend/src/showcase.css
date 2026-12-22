@@ -16,3 +16,5 @@
 .showcase p{color:#60718a;font-size:14px}
 .profileIntro .profileChat a{float:none;margin:10px 0 0;color:white;background:#185bc6}
 @media(max-width:500px){.showcase{padding:0 12px 14px}.scoreLine strong{font-size:19px}.showcase header{padding-left:34px}}
+
+.showcase .earnedMedal{width:64px;height:64px;flex:none;object-fit:contain;filter:drop-shadow(0 3px 4px #15396822)}

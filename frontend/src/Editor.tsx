@@ -6,7 +6,7 @@ import StarterKit from '@tiptap/starter-kit'
 import {Bold,Italic,Underline,Strikethrough,Undo2,Redo2,Camera,Sigma,Send} from 'lucide-react'
 import {api,types,message} from './feedApi'
 import {sections} from './navigation'
-import {pack} from './content'
+import {pack,editableDocument} from './content'
 import Loading from './Loading'
 import './composer.css'
 
@@ -34,6 +34,7 @@ const marks=[
 ] as const
 
 type EditorProps={
+  initial?:{content:string;images:string[]}
   page?:number;comment?:boolean;onSend:(body:FormData)=>Promise<void>
 }
 
@@ -68,16 +69,17 @@ function MentionList({editor}:{editor:TipEditor}){
  </div>
 }
 
-function Composer({page=0,comment=false,onSend}:EditorProps){
+function Composer({page=0,comment=false,initial,onSend}:EditorProps){
  const kind=page||1
  const [error,setError]=useState('')
  const [pending,setPending]=useState(false)
  const [formula,setFormula]=useState<{from:number;to:number;initial:string}|null>(null)
  const picker=useRef<HTMLInputElement>(null)
  const uploads=useRef(new Map<string,File>())
- const [images,setImages]=useState<string[]>([])
+ const [images,setImages]=useState<string[]>(initial?.images??[])
  const max=comment?3000:10000
  const editor=useEditor({
+   content:initial?editableDocument(initial.content):undefined,
    extensions:[StarterKit.configure({heading:false,link:false,blockquote:false,codeBlock:false,bulletList:false,orderedList:false,listItem:false,listKeymap:false,horizontalRule:false,code:false}),math],
    shouldRerenderOnTransaction:true,
    editorProps:{
@@ -110,16 +112,17 @@ function Composer({page=0,comment=false,onSend}:EditorProps){
  function attach(target:TipEditor|null,files:File[]){
    if(!target?.isEditable||!files.length)return
    if(comment){setError('Chỉ có thể chèn ảnh trong bài viết.');return}
-   if(uploads.current.size+files.length>4||files.some(f=>f.size>2097152||!['image/png','image/jpeg','image/webp'].includes(f.type))){
+   if(images.length+files.length>4||files.some(f=>f.size>2097152||!['image/png','image/jpeg','image/webp'].includes(f.type))){
      setError('Chọn tối đa 4 ảnh JPG, PNG hoặc WebP, mỗi ảnh không quá 2 MB.');return
    }
    setError('')
-   files.forEach(file=>{
+   const added=files.map(file=>{
      const src=URL.createObjectURL(file)
      uploads.current.set(src,file)
+     return src
 
    })
-   setImages([...uploads.current.keys()])
+   setImages(old=>[...old,...added])
  }
  if(!editor)return <Loading/>
  function close(){
@@ -133,7 +136,12 @@ function Composer({page=0,comment=false,onSend}:EditorProps){
    const data=new FormData()
    data.set('content',empty?'SL1:[]':content)
    if(!comment)data.set('type',types[kind])
+   if(initial){
+     data.set('_method','PATCH')
+     for(const src of initial.images)if(!images.includes(src))data.append('remove[]',src)
+   }
    for(const src of images){
+     if(initial?.images.includes(src))continue
      const file=uploads.current.get(src)
      if(!file||images.length>4){setError('Hãy chọn lại ảnh từ thiết bị, tối đa 4 ảnh.');return}
      data.append('images[]',file)
@@ -149,7 +157,7 @@ function Composer({page=0,comment=false,onSend}:EditorProps){
  return <form className={comment?'editor reply':'editor panel'} onSubmit={submit}>
    <fieldset disabled={pending}>
      {!comment&&<>
-       <div className="composerHead"><h2>{kind===1?'Đặt câu hỏi':kind===2?'Tạo bài viết':'Gửi confession'}</h2>
+       <div className="composerHead"><h2>{initial?'Chỉnh sửa bài viết':kind===1?'Đặt câu hỏi':kind===2?'Tạo bài viết':'Gửi confession'}</h2>
          <span className={'badge b'+kind}>{sections[kind]}</span>
        </div>
        {kind===3&&<div className="privacy"><MailHeart size={18}/>Tên bạn sẽ được ẩn. Tránh để lộ danh tính trong ảnh và nội dung.</div>}
@@ -170,7 +178,8 @@ function Composer({page=0,comment=false,onSend}:EditorProps){
      {images.length>0&&<div className="draftPhotos" aria-label="Ảnh đính kèm">
        {images.map((src,i)=><div key={src}><img src={src} alt={'Ảnh '+(i+1)}/>
          <button type="button" aria-label={'Gỡ ảnh '+(i+1)} onClick={()=>{
-           uploads.current.delete(src);URL.revokeObjectURL(src);setImages([...uploads.current.keys()])
+           if(uploads.current.delete(src))URL.revokeObjectURL(src)
+           setImages(old=>old.filter(url=>url!==src))
          }}>×</button></div>)}
      </div>}
      {error&&<p role="alert">{error}</p>}
@@ -185,7 +194,7 @@ function Composer({page=0,comment=false,onSend}:EditorProps){
          const {from,to}=editor.state.selection
          setFormula({from,to,initial:''})
        }}><Sigma size={19}/>LaTeX</button>
-       <button className="primary" disabled={pending||(editor.isEmpty&&!images.length)||!!formula}>{pending?<Loading label="Đang gửi"/>:<><Send size={16}/>{comment?'Gửi':kind===1?'Đăng câu hỏi':kind===3?'Gửi Confession':'Đăng bài'}</>}</button>
+       <button className="primary" disabled={pending||(editor.isEmpty&&!images.length)||!!formula}>{pending?<Loading label="Đang gửi"/>:<><Send size={16}/>{initial?'Lưu thay đổi':comment?'Gửi':kind===1?'Đăng câu hỏi':kind===3?'Gửi Confession':'Đăng bài'}</>}</button>
      </div>
    </fieldset>
    {formula&&<Suspense fallback={<Loading label="Đang mở trình soạn toán"/>}>

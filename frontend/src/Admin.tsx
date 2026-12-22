@@ -29,7 +29,7 @@ const panels=[
  ['announcements.publish','Thông báo',Megaphone],['competition.create','Cuộc thi vui',Trophy],
  ['missions.manage','Thử thách ngày',Flame],['confessions.publish','Confession',MailHeart]
 ] as const
-const rights:Record<string,string>={'users.lock':'Khóa và mở tài khoản','competition.create':'Tạo cuộc thi','competition.manage':'Mở và hủy cuộc thi','announcements.publish':'Đăng thông báo','missions.manage':'Cấu hình nhiệm vụ ngày'}
+const rights:Record<string,string>={'posts.moderate':'Sửa và xóa bài viết','users.lock':'Khóa và mở tài khoản','competition.create':'Tạo cuộc thi','competition.manage':'Mở và hủy cuộc thi','announcements.publish':'Đăng thông báo','missions.manage':'Cấu hình nhiệm vụ ngày'}
 const actions:Record<string,string>={daily_checkin:'Điểm danh',login:'Đăng nhập',create_post:'Đăng bài công khai',create_qa:'Đặt câu hỏi',create_comment:'Viết bình luận',like_post:'Thích bài viết'}
 const statuses:Record<string,string>={draft:'Bản nháp',open:'Đã mở',ongoing:'Đang diễn ra',finished:'Kết thúc',cancelled:'Đã hủy'}
 const isAdmin=(name:string)=>['admin','super_admin'].includes(name)

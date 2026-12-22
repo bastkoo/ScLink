@@ -38,3 +38,18 @@ export function unpack(text:string):Part[]|null{
   return null
 }
 
+
+export function editableDocument(text:string):JSONContent{
+  const lines:JSONContent[]=[]
+  let line:JSONContent[]=[]
+  for(const part of unpack(text)??[['t',text,0] as Part]){
+    if(part[0]==='m')line.push({type:'math',attrs:{latex:part[1]}})
+    if(part[0]!=='t')continue
+    const marks=Object.entries(masks).filter(([,mask])=>part[2]&mask).map(([type])=>({type}))
+    part[1].split('\n').forEach((chunk,i)=>{
+      if(i){lines.push({type:'paragraph',content:line});line=[]}
+      if(chunk)line.push({type:'text',text:chunk,marks})
+    })
+  }
+  return {type:'doc',content:[...lines,{type:'paragraph',content:line}]}
+}

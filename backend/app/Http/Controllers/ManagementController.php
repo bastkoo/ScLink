@@ -34,14 +34,9 @@ class ManagementController extends Controller
         });
 
         $history = $request->boolean('history');
-        $latestEnded = DB::table('competitions')->whereIn('status', ['open', 'ongoing', 'finished'])
-            ->where(fn ($q) => $q->where('status', 'finished')->orWhere('end_at', '<=', now()))
-            ->orderByDesc('end_at')->orderByDesc('id')->limit(1)->select('id');
         $contests = DB::table('competitions')
-            ->whereIn('status', ['open', 'ongoing', 'finished'])
-            ->when(! $history, fn ($q) => $q->where(fn ($visible) => $visible
-                ->where(fn ($active) => $active->where('status', '<>', 'finished')->where('end_at', '>', now()))
-                ->orWhereIn('id', $latestEnded)));
+            ->whereIn('status', $history ? ['open', 'ongoing', 'finished'] : ['open', 'ongoing'])
+            ->when(! $history, fn ($q) => $q->where('end_at', '>', now()));
         $medals = DB::table('competition_medals as m')->join('badges as b', 'm.badge_id', '=', 'b.id')
             ->whereIn('m.competition_id', (clone $contests)->select('id'))
             ->get(['m.competition_id', 'm.medal', 'b.image_url'])->groupBy('competition_id');
@@ -127,7 +122,7 @@ class ManagementController extends Controller
             $data['roles'] = Role::with('permissions:id,name')->orderBy('id')->get();
         }
         if (in_array('roles.manage', $rights)) {
-            $data['permissions'] = DB::table('permissions')->whereIn('name', ['users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->orderBy('id')->get();
+            $data['permissions'] = DB::table('permissions')->whereIn('name', ['posts.moderate', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->orderBy('id')->get();
         }
         if (in_array('confessions.publish', $rights)) {
             $data['reviews'] = Post::whereIn('id', DB::table('confession_reviews')->whereNull('approved')->select('post_id'))
@@ -181,7 +176,7 @@ class ManagementController extends Controller
         Access::check('roles.manage');
         $data = $request->validate(['name' => 'required|string|max:50|alpha_dash:ascii', 'permissions' => 'present|array', 'permissions.*' => 'integer|distinct|exists:permissions,id']);
         abort_if(in_array(strtolower($data['name']), ['admin', 'super_admin']), 403);
-        $editable = DB::table('permissions')->whereIn('name', ['users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->pluck('id');
+        $editable = DB::table('permissions')->whereIn('name', ['posts.moderate', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->pluck('id');
         abort_if(array_diff($data['permissions'], $editable->all()), 403);
         DB::transaction(function () use ($data, $editable) {
             $role = Role::firstOrCreate(['name' => $data['name']]);

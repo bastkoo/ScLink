@@ -18,7 +18,7 @@ type Details={
 type School={id:number;name:string}
 type Profile={birthdayToday:boolean;title:string|null;self?:boolean;
  username:string;email:string;profile:Details|null;school:string|null;class_name:string|null;sch:number;hearts:number;activity:Record<string,number>;
- questions:number;answers:number;streak:number;longest:number;badges:{name:string;earned:string}[];
+ questions:number;answers:number;streak:number;longest:number;badges:{id:number;image:string|null;name:string;earned:string}[];
  schools:School[];classes:(School&{school_id:number})[]
 }
 type Pagination<T>={data:T[];current_page:number;last_page:number;total:number}
@@ -85,7 +85,7 @@ function Personal({info,member,signedIn}:{info:Profile;member?:string;signedIn:b
        <div><Flame/><span>Streak</span><strong>{info.streak}</strong><small>Kỷ lục {info.longest}</small></div>
      </div>
      <h3>Bộ sưu tập huy hiệu · {info.badges.length}</h3>
-     {info.badges.length?<ul>{info.badges.map(b=><li key={b.name}><Award/><div>{b.name}<small>{new Date(b.earned).toLocaleDateString('vi-VN')}</small></div></li>)}</ul>:<p>Chưa nhận được huy hiệu nào.</p>}
+     {info.badges.length?<ul>{info.badges.map(b=><li key={b.id}>{b.image?<img className="earnedMedal" src={b.image} alt={b.name} loading="lazy"/>:<Award/>}<div>{b.name}<small>{new Date(b.earned).toLocaleDateString('vi-VN')}</small></div></li>)}</ul>:<p>Chưa nhận được huy hiệu nào.</p>}
    </section>
    <Activity days={info.activity}/>
    <History member={member}/>

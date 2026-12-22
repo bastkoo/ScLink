@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CompetitionAwards;
 use App\Services\Daily;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -108,19 +109,29 @@ class QuizController extends Controller
     {
         $race = DB::table('competitions')->whereIn('status', ['open', 'ongoing', 'finished'])->find($id);
         abort_unless($race, 404);
-        $entries = DB::table('competition_submissions as s')->where('s.competition_id', $id);
-        // Include timed-out drafts at their cutoff even if the participant closed the tab.
-        $cutoff = "LEAST(s.started_at + interval '".(int) $race->duration_minutes." minutes', ?::timestamp)";
-        $rows = $entries->join('users as u', 'u.id', '=', 's.user_id')
-            ->whereIn('s.status', ['graded', 'in_progress'])
-            ->select('u.username', 's.user_id', 's.started_at')
-            ->selectRaw("COALESCE(s.submitted_at,LEAST($cutoff, ?::timestamp)) as done, CASE WHEN s.status='graded' THEN s.score ELSE (SELECT COALESCE(SUM(earned_points),0) FROM competition_answers WHERE submission_id=s.id) END AS total", [$race->end_at, now()])
-            ->get()->map(fn ($r) => ['name' => $r->username, 'mine' => $r->user_id === $request->user()?->id, 'score' => (float) $r->total,
-                'seconds' => strtotime($r->done) - strtotime($r->started_at)])
-            ->sortBy([['score', 'desc'], ['seconds', 'asc'], ['name', 'asc']])->values();
-
         $ended = $race->status === 'finished' || now('UTC')->gte($race->end_at);
 
-        return ['title' => $race->title, 'ended' => $ended, 'rows' => $ended ? $rows->take(3) : $rows];
+        if ($ended) {
+            CompetitionAwards::distribute(contest: $id);
+        }
+        $user = $request->user();
+        $rows = CompetitionAwards::standings($race)->map(function ($row) use ($user) {
+            $row['mine'] = $row['user_id'] === $user?->id;
+            unset($row['user_id']);
+
+            return $row;
+        });
+        $registered = $user && DB::table('competition_registrations')
+            ->where(['competition_id' => $id, 'user_id' => $user->id])
+            ->where('status', 'registered')->exists();
+
+        return [
+            'title' => $race->title, 'ended' => $ended,
+            'upcoming' => ! $ended && $race->status !== 'ongoing' && now('UTC')->lt($race->start_at),
+            'start' => Carbon::parse($race->start_at, 'UTC')->toIso8601String(),
+            'description' => $race->description,
+            'registered' => $registered,
+            'rows' => $ended ? $rows->take(15) : $rows,
+        ];
     }
 }

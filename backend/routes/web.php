@@ -23,6 +23,8 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\FeedController::class)
     Route::post('posts', 'store')->middleware('throttle:10,1');
     Route::get('hashtags', 'hashtags');
     Route::get('mentions', 'names')->middleware('throttle:120,1');
+    Route::patch('posts/{post}', 'update')->whereNumber('post')->middleware('throttle:20,1');
+    Route::delete('posts/{post}', 'destroy')->whereNumber('post')->middleware('throttle:20,1');
     Route::get('posts/{post}/comments/{id}/context', 'context')->whereNumber(['post','id']);
     Route::get('posts/{post}/comments', 'comments')->whereNumber('post');
     Route::post('posts/{post}/comments', 'comment')->whereNumber('post')->middleware('throttle:30,1');

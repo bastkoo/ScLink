@@ -3,7 +3,7 @@ import {PartyHat} from './Birthday'
 import Attachments from './Attachments'
 import Loading from './Loading'
 import {useEffect, useState, type ReactNode} from 'react'
-import {Heart, MessageCircle, UserRound, ArrowUpRight} from 'lucide-react'
+import {Ellipsis,Pencil,Trash2,Heart, MessageCircle, UserRound, ArrowUpRight} from 'lucide-react'
 import {api, message, types, type Entry, type CommentItem, type Post, type Page} from './feedApi'
 import './composer.css'
 import {paths,sections} from './navigation'
@@ -137,7 +137,23 @@ function Discussion({url,initial=[],count,parent,onAdded,participants=[],level=0
  </>
 }
 
-export function Thread({post,detail=false}:{post:Post;detail?:boolean}){
+export function Thread({post:original,detail=false}:{post:Post;detail?:boolean}){
+ const [revision,setRevision]=useState<Post>()
+ const post=revision??original
+ const [editing,setEditing]=useState(false)
+ const [deleted,setDeleted]=useState(false)
+ const [deleting,setDeleting]=useState(false)
+ const [failure,setFailure]=useState('')
+ async function remove(){
+   if(!window.confirm('Xóa bài viết này? Bài viết và toàn bộ bình luận sẽ không còn hiển thị.'))return
+   setDeleting(true);setFailure('')
+   try{
+     await api('posts/'+post.id,'DELETE')
+     setDeleted(true)
+     window.dispatchEvent(new Event('daily-refresh'))
+   }catch(e){setFailure(message(e))}
+   finally{setDeleting(false)}
+ }
  const [open,setOpen]=useState(()=>detail&&new URLSearchParams(location.search).has('reply'))
  const [added,setAdded]=useState(0)
  const url='posts/'+post.id+'/comments'
@@ -155,9 +171,30 @@ export function Thread({post,detail=false}:{post:Post;detail?:boolean}){
  useEffect(()=>{
    if(focus.length)document.getElementById('comment-'+target)?.scrollIntoView({block:'center'})
  },[focus,target])
+ if(deleted)return detail?<p role="status" className="panel">Đã xóa bài viết.</p>:null
  return <article className="thread">
    <div className="postBody">
-   <By item={post} kind={types.indexOf(post.type)}/>
+   <div className="postHeading">
+     <By item={post} kind={types.indexOf(post.type)}/>
+     {original.can_manage&&!editing&&<details className="postTools" onBlur={e=>{
+       if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
+     }} onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}>
+       <summary aria-label="Tùy chọn bài viết"><Ellipsis size={21}/></summary>
+       <div>
+         <button disabled={deleting} onClick={()=>{setFailure('');setEditing(true)}}><Pencil size={16}/>Chỉnh sửa</button>
+         <button disabled={deleting} onClick={remove}><Trash2 size={16}/>Xóa bài viết</button>
+       </div>
+     </details>}
+   </div>
+   {failure&&<p role="alert">{failure}</p>}
+   {editing?<div className="postEdit">
+     <Editor initial={post} page={types.indexOf(post.type)} onSend={async body=>{
+       const saved=await api<Post>('posts/'+post.id,'POST',body)
+       setRevision(saved);setEditing(false)
+       window.dispatchEvent(new Event('daily-refresh'))
+     }}/>
+     <button type="button" onClick={()=>setEditing(false)}>Hủy chỉnh sửa</button>
+   </div>:<>
    {!detail?
      <a href={paths[types.indexOf(post.type)]+'/'+post.id} className="questionLink">
        {post.title&&<p>{post.title}</p>}
@@ -168,6 +205,7 @@ export function Thread({post,detail=false}:{post:Post;detail?:boolean}){
        <RichText text={post.content}/>
      </>}
    <Attachments images={post.images}/>
+   </>}
    <div className="actions"><Like item={post}/><button aria-expanded={open} onClick={()=>setOpen(!open)}>
      <MessageCircle size={18}/>{open?'Đóng ô nhập':'Bình luận'}</button></div>
    </div>

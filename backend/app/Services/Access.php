@@ -28,6 +28,20 @@ class Access
             ->distinct()->pluck('p.name')->all();
     }
 
+    public static function moderatesPosts(User $user): bool
+    {
+        if ($user->status !== 'active') {
+            return false;
+        }
+        if (self::roles($user->id)->intersect(['admin', 'super_admin'])->isNotEmpty()) {
+            return true;
+        }
+
+        return DB::table('user_roles as ur')->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')
+            ->join('permissions as p', 'p.id', '=', 'rp.permission_id')
+            ->where('ur.user_id', $user->id)->where('p.name', 'posts.moderate')->exists();
+    }
+
     public static function check(string $permission): void
     {
         abort_unless(in_array($permission, self::rights(request()->user()), true), 403);

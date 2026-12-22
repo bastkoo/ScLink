@@ -19,6 +19,44 @@ class FeedTest extends TestCase
         \App\Models\Role::firstOrCreate(['name'=>'admin'])->users()->attach($user,['assigned_at'=>now()]);
     }
 
+    public function test_post_changes_are_scoped_to_the_guest_session(): void
+    {
+        $id = $this->postJson('/api/v1/posts', ['type'=>'chat','content'=>'before'])->assertCreated()->assertJsonPath('can_manage',true)->json('id');
+        $url = "/api/v1/posts/$id";
+        $this->patchJson($url,['content'=>'after'])->assertOk()->assertJsonPath('content','after');
+        $this->withSession(['feed_guest'=>(string) \Illuminate\Support\Str::uuid()]);
+        $this->patchJson($url,['content'=>'other'])->assertForbidden();
+        $this->deleteJson($url)->assertForbidden();
+    }
+
+    public function test_post_author_and_moderation_controls(): void
+    {
+        $author=User::factory()->create()->refresh();
+        $other=User::factory()->create()->refresh();
+        $id=$this->actingAs($author)->postJson('/api/v1/posts',['type'=>'qa','content'=>'#before'])->assertCreated()->json('id');
+        $url="/api/v1/posts/$id";
+        $item=Post::findOrFail($id);
+        $item->images()->create(['image_url'=>'/image1','sort_order'=>0]);
+        $item->images()->create(['image_url'=>'/image2','sort_order'=>1]);
+        $this->postJson("$url/comments",['content'=>'Keep'])->assertCreated();
+        $this->post($url,['_method'=>'PATCH','content'=>'#after','remove'=>['/image1'],'user_id'=>$other->id],['Accept'=>'application/json'])
+            ->assertOk()->assertJsonPath('images',['/image2'])->assertJsonPath('comments',1)->assertJsonPath('author',$author->username);
+        $this->assertDatabaseHas('post_hashtags',['post_id'=>$id,'tag'=>'after']);
+        $this->actingAs($other)->patchJson($url,['content'=>'wrong'])->assertForbidden();
+        $this->deleteJson($url)->assertForbidden();
+        foreach(['moderator','admin','sch_manager','super_admin'] as $role){
+            $mod=User::factory()->create()->refresh();
+            \App\Models\Role::where('name',$role)->firstOrFail()->users()->attach($mod,['assigned_at'=>now()]);
+            $this->actingAs($mod)->patchJson($url,['content'=>$role])->assertOk()->assertJsonPath('can_manage',true);
+        }
+        $this->deleteJson($url)->assertOk();
+        $this->assertDatabaseHas('posts',['id'=>$id,'status'=>'deleted']);
+        $this->getJson("$url/comments")->assertNotFound();
+        $this->actingAs($author)->patchJson($url,['content'=>'restore'])->assertNotFound();
+        $own=$this->postJson('/api/v1/posts',['type'=>'chat','content'=>'mine'])->json('id');
+        $this->deleteJson("/api/v1/posts/$own")->assertOk();
+    }
+
     public function test_guest_can_publish_comment_and_like_once(): void
     {
         $base = '/api/v1/posts';

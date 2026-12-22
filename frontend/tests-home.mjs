@@ -61,7 +61,9 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  }
  await act(()=>root.render(createElement(Contest,{data:races,home:true})))
  assert.equal(document.querySelectorAll('.raceCard').length,2)
- assert.ok(one('.pastRace'))
+ assert.equal(one('.pastRace'),null)
+ assert.equal(one('.live .raceDetailLink').getAttribute('href'),'/cuoc-thi/8')
+ assert.equal(one('.live .quizLink'),null)
  assert.equal(one('.live .primary').getAttribute('href'),'/cuoc-thi/8/thi')
  const {default:Quiz}=await vite.ssrLoadModule('/src/Quiz.tsx')
  await act(async()=>root.render(createElement(Quiz,{id:8,board:false})))
@@ -70,6 +72,10 @@ test('birthday, home layout, countdown and contest registration',async t=>{
 
  assert.match(one('.quizScore').textContent,/5/)
  assert.match(one('.quizMine').textContent,/Lan/)
+ await act(async()=>root.render(createElement(Quiz,{key:'watch',id:8,board:true})))
+ assert.ok(one('.quizResults .rankCards'))
+ assert.equal(one('.quizRoom'),null)
+ assert.equal(one('.quizResults .primary'),null)
 
  await act(()=>root.render(createElement(Contest,{data:races,history:true})))
  assert.ok(one('.pastRace'))
@@ -77,5 +83,9 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.equal(one('.raceCard'),null)
  assert.ok(one('.pastRace'))
  assert.equal(one('.raceClock'),null)
+ assert.equal(one('.pastRace .raceDetailLink').getAttribute('href'),'/cuoc-thi/9')
+ await act(async()=>root.render(createElement(Quiz,{id:9,board:true})))
+ assert.match(one('.quizResults h2').textContent,/TOP 15/)
+ assert.equal(document.querySelectorAll('.rankCards > div').length,3)
  assert.deepEqual([...document.querySelectorAll('.place strong')].map(el=>el.textContent),['An','Lan','Vy'])
 })

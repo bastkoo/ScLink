@@ -6,3 +6,7 @@ use Illuminate\Support\Facades\Artisan;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('competitions:award', function () {
+    $this->info('Medals awarded: '.\App\Services\CompetitionAwards::distribute());
+})->purpose('Award competition medals to the top three finishers')->everyMinute();

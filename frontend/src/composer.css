@@ -75,3 +75,15 @@ button.postPhoto img{width:100%}
 .channel{padding:18px 14px}
 .insertedPhoto .photoSize input{flex-basis:45%}
 }
+
+.postHeading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.postHeading>.by{flex:1;min-width:0}
+.postTools{position:relative;flex:none}
+.postTools summary{list-style:none;display:grid;place-items:center;cursor:pointer;width:36px;height:36px;border-radius:50%;color:#495f79}
+.postTools summary::-webkit-details-marker{display:none}
+.postTools summary:hover,.postTools[open] summary,.postTools button:hover{background:#eef5ff}
+.postTools>div{position:absolute;right:0;top:38px;z-index:5;background:white;border:1px solid #dbe5f2;border-radius:12px;padding:5px;box-shadow:0 8px 24px #1d41661c;width:175px}
+.postTools button,.postEdit>button{display:flex;align-items:center;gap:10px;width:100%;padding:12px;border:0;border-radius:8px;background:white;color:#234676;cursor:pointer;font-weight:600}
+.postTools button:last-child{color:#ba3030}
+.postEdit>button{width:auto;margin-left:auto}
+.postEdit .editor{margin:12px 0 0;box-shadow:none}

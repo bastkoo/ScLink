@@ -8,7 +8,7 @@ type Paper={number:number;total:number;seconds:number;question:{id:number;text:s
 type Result={score:number}
 const clock=(s:number)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
 
-type Board={rows:Row[];title:string;ended:boolean}
+type Board={upcoming:boolean;registered:boolean;start:string;description:string|null;rows:Row[];title:string;ended:boolean}
 function useBoard(id:number,refresh=false,once=false){
  const [data,setData]=useState<Board>()
  const [error,setError]=useState('')
@@ -134,12 +134,29 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
    catch(e){setError(message(e))}
    finally{setBusy(false)}
  }
+ if(board||data?.ended)return <main className="quizResults">
+   <article className="quizBoard">
+     <h1>{data?.title||'Chi tiết cuộc thi'}</h1>
+     {warning}
+     {!data?!warning&&<p>Đang tải…</p>:data.upcoming?<section>
+       <p>{data.description}</p>
+       <p>Bắt đầu lúc {new Date(data.start).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</p>
+       {data.registered?<strong>Đã đăng ký</strong>:<a href="/cuoc-thi">Xem danh sách để đăng ký</a>}
+     </section>:<>
+       {!data.ended&&data.registered&&<a className="primary" href={'/cuoc-thi/'+id+'/thi'}>{data.rows.some(r=>r.mine)?'Tiếp tục thi':'Vào thi'}</a>}
+       {data.ended&&<Podium rows={data.rows}/>}
+       {(!data.ended||data.rows.length>0)&&<h2><Trophy size={21}/> {data.ended?'Bảng xếp hạng TOP 15':'Bảng xếp hạng'}</h2>}
+       {!data.ended&&<small>Cập nhật mỗi 5 giây</small>}
+       {data.rows.length?<Ranking rows={data.ended?data.rows.slice(0,15):data.rows}/>:!data.ended&&<p>Chưa có người vào thi.</p>}
+     </>}
+   </article>
+ </main>
  const q=paper?.question
  return <main className="quizLayout">
    <article className="quizRoom">
      <header><h1>{data?.title||'Phòng thi'}</h1><a href="/cuoc-thi">Cuộc thi vui</a></header>
      {error&&<p role="alert">{error} <button onClick={()=>{setError('');setPaper(undefined);setReload(n=>n+1)}}>Thử lại</button></p>}
-     {board?<p>Theo dõi kết quả cuộc thi.</p>:score!==undefined?<p className="quizScore">Đã hoàn thành · {score} điểm</p>:paper&&q?<section>
+     {score!==undefined?<p className="quizScore">Đã hoàn thành · {score} điểm</p>:paper&&q?<section>
        <div className="quizProgress"><b>Câu {paper.number}/{paper.total}</b><b role="timer">{left} giây</b></div>
        <progress max={paper.seconds} value={left}/>
        <fieldset disabled={busy||!left} key={q.id}>
@@ -155,12 +172,12 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
      </section>:!error&&'Đang mở đề…'}
    </article>
    <aside className="quizBoard">
-     <h2><Trophy size={21}/> {data?.ended?'Top 3 cuộc thi':'Bảng xếp hạng'}</h2>
+     <h2><Trophy size={21}/> Bảng xếp hạng</h2>
      {warning}
-     {data?.ended?<Podium rows={data.rows}/>:<>
+     <>
        <small>Cập nhật mỗi 5 giây</small>
        {data?data.rows.length?<Ranking rows={data.rows}/>:<p>Chưa có người vào thi.</p>:!warning&&'Đang tải…'}
-     </>}
+     </>
    </aside>
  </main>
 }

@@ -15,7 +15,7 @@ class RolePermissionSeeder extends Seeder
             'student' => [],
             'moderator' => ['posts.moderate'],
             'competition_creator' => ['competition.create', 'competition.manage'],
-            'sch_manager' => ['points.sch.grant'],
+            'sch_manager' => ['points.sch.grant', 'posts.moderate'],
             'admin' => ['competition.manage', 'posts.moderate', 'users.lock'],
             'super_admin' => $permissions->keys()->all(),
         ];

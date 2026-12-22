@@ -64,6 +64,7 @@ class FeedController extends Controller
             'parent_id' => $item->parent_id,
             'replies' => (int) $item->replies_count,
         ] : $data + [
+            'can_manage' => $this->canManage($post),
             'preview' => $post->comments->map(fn ($comment) => $this->present($comment, $post)),
             'roots' => $post->roots_count,
             'title' => $post->title,
@@ -71,6 +72,88 @@ class FeedController extends Controller
             'images' => $post->images->sortBy('sort_order')->pluck('image_url')->values(),
             'comments' => $post->comments_count,
         ];
+    }
+
+    private function canManage(Post $post): bool
+    {
+        if ($post->status !== 'published') {
+            return false;
+        }
+        $user = request()->user();
+        if (! $user) {
+            return $post->user_id === null && $post->guest_id !== null && session('feed_guest') === $post->guest_id;
+        }
+        if ($user->status !== 'active') {
+            return false;
+        }
+        if ($post->user_id === $user->id) {
+            return true;
+        }
+        $attributes = request()->attributes;
+        if (! $attributes->has('moderates_posts')) {
+            $attributes->set('moderates_posts', Access::moderatesPosts($user));
+        }
+
+        return $attributes->get('moderates_posts');
+    }
+
+    private function manageable(int $id): Post
+    {
+        $post = Post::where('status', 'published')->lockForUpdate()->findOrFail($id);
+        abort_unless($this->canManage($post), 403);
+
+        return $post;
+    }
+
+    public function destroy(int $post)
+    {
+        DB::transaction(function () use ($post) {
+            $this->manageable($post)->update(['status' => 'deleted']);
+        });
+
+        return ['deleted' => true];
+    }
+
+    public function update(Request $request, int $post, FeedImages $cloud)
+    {
+        abort_unless($this->canManage(Post::where('status', 'published')->findOrFail($post)), 403);
+        $data = $request->validate([
+            'content' => 'required|string|max:10000',
+            'remove' => 'sometimes|array',
+            'remove.*' => 'required|string|distinct',
+            'images' => 'sometimes|array|max:4',
+            'images.*' => 'required|file|image|mimes:jpg,jpeg,png,webp|max:2048|dimensions:max_width=6000,max_height=6000',
+        ]);
+        $files = [];
+        try {
+            foreach ($data['images'] ?? [] as $upload) {
+                $files[] = $cloud->upload($upload->getRealPath());
+            }
+            DB::transaction(function () use ($post, $data, $files) {
+                $item = $this->manageable($post);
+                $images = $item->images()->orderBy('sort_order')->get();
+                $remove = $data['remove'] ?? [];
+                abort_if(array_diff($remove, $images->pluck('image_url')->all()), 409);
+                $remaining = $images->whereNotIn('image_url', $remove);
+                $total = $remaining->count() + count($files);
+                if ($total > max(4, $images->count()) || (! $total && $data['content'] === 'SL1:[]')) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['content' => 'Cần nội dung hoặc ảnh và tối đa 4 ảnh cho mỗi bài.']);
+                }
+                $item->images()->whereIn('image_url', $remove)->delete();
+                $position = $remaining->isEmpty() ? 0 : $remaining->max('sort_order') + 1;
+                foreach ($files as $url) {
+                    $item->images()->create(['image_url' => $url, 'sort_order' => $position++]);
+                }
+                $item->update(['content' => $data['content']]);
+            });
+        } catch (Throwable $error) {
+            foreach ($files as $url) {
+                $cloud->discard($url);
+            }
+            throw $error;
+        }
+
+        return response()->json($this->present($this->posts()->findOrFail($post)));
     }
 
     private function posts()

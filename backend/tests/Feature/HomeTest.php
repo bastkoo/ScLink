@@ -61,6 +61,47 @@ class HomeTest extends TestCase
         }
     }
 
+    public function test_completed_contest_shows_only_fifteen_highest_scores(): void
+    {
+        $users = User::factory()->count(17)->create();
+        $id = DB::table('competitions')->insertGetId(['creator_id' => $users->first()->id, 'title' => 'Results',
+            'start_at' => now()->subHours(2), 'end_at' => now()->subHour(), 'status' => 'open',
+            'duration_minutes' => 10, 'max_participants' => 20]);
+        foreach ($users as $score => $user) {
+            DB::table('competition_submissions')->insert(['competition_id' => $id, 'user_id' => $user->id,
+                'score' => $score, 'status' => 'graded', 'started_at' => now()->subHours(2),
+                'submitted_at' => now()->subMinutes(115)]);
+        }
+        $this->getJson("/api/v1/competitions/$id/board")->assertOk()->assertJsonPath('ended', true)
+            ->assertJsonCount(15, 'rows')->assertJsonPath('rows.0.score', 16)->assertJsonPath('rows.14.score', 2);
+    }
+
+    public function test_medals_follow_the_final_ranking_and_are_not_duplicated(): void
+    {
+        $users = User::factory()->count(4)->create();
+        $id = DB::table('competitions')->insertGetId(['creator_id' => $users->first()->id, 'title' => 'Medals',
+            'start_at' => now()->subHour(), 'end_at' => now()->addMinute(), 'status' => 'open',
+            'duration_minutes' => 10, 'max_participants' => 4]);
+        foreach ($users as $i => $user) {
+            DB::table('competition_submissions')->insert(['competition_id' => $id, 'user_id' => $user->id,
+                'score' => [1, 8, 8, 4][$i], 'status' => 'graded', 'started_at' => now()->subHour(),
+                'submitted_at' => now()->subMinutes(54 + $i)]);
+        }
+        $badges = [];
+        foreach (['gold','silver','bronze'] as $medal) {
+            $bid = DB::table('badges')->insertGetId(['name'=>$medal,'badge_type'=>'competition','image_url'=>"/$medal.png"]);
+            $badges[] = $bid;
+            DB::table('competition_medals')->insert(['competition_id'=>$id,'medal'=>$medal,'badge_id'=>$bid]);
+        }
+        $this->assertSame(0, \App\Services\CompetitionAwards::distribute(contest: $id));
+        $this->travel(2)->minutes();
+        $this->getJson("/api/v1/profiles/{$users[2]->id}")->assertOk()->assertJsonPath('badges.0.image','/gold.png');
+        $this->actingAs($users[1]->refresh())->getJson('/api/v1/me')->assertOk()->assertJsonPath('badges.0.image','/silver.png');
+        $this->assertSame(0, \App\Services\CompetitionAwards::distribute(contest: $id));
+        $this->assertDatabaseHas('user_badges',['user_id'=>$users[3]->id,'badge_id'=>$badges[2]]);
+        $this->assertSame(3,DB::table('user_badges')->whereIn('badge_id',$badges)->count());
+    }
+
     public function test_notice_preview_and_detail(): void
     {
         $user = User::factory()->create()->refresh();
