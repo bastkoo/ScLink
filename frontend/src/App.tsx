@@ -1,31 +1,26 @@
-import { useEffect, useState } from 'react'
-import { checkDatabase } from './features/health/api'
+import {lazy, Suspense} from 'react'
+import {MessageCircle, ArrowLeft} from 'lucide-react'
+import {sections, paths} from './navigation'
+import {PageHeader, Weekly, Contest} from './Shared'
+import './home.css'
 
-const labels = {
-  loading: 'Đang kiểm tra…',
-  ready: 'Đã kết nối PostgreSQL',
-  offline: 'Laravel chưa kết nối được PostgreSQL',
-  error: 'Không nhận được phản hồi hợp lệ từ API',
-}
+const Community = lazy(() => import('./Community'))
+const path=window.location.pathname.replace(/\/+$/,'') || '/'
+const page=path==='/cong-dong' ? 0 : paths.indexOf(path)
+document.title=(sections[page] ?? (path==='/'?'Trang chủ':'Không tìm thấy trang'))+' · SchoLink'
 
-export default function App() {
-  const [status, setStatus] = useState<keyof typeof labels>('loading')
-  const [attempt, setAttempt] = useState(0)
-  useEffect(() => {
-    const controller = new AbortController()
-    checkDatabase(AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]))
-      .then(setStatus)
-      .catch(() => { if (!controller.signal.aborted) setStatus('error') })
-    return () => controller.abort()
-  }, [attempt])
+export default function App(){
 
-  return <main>
-    <strong>ScLink</strong>
-    <h1>Trạng thái kết nối</h1>
-    <p role="status" className={status}>{labels[status]}</p>
-    <button disabled={status === 'loading'} onClick={() => {
-      setStatus('loading')
-      setAttempt(attempt + 1)
-    }}>Kiểm tra lại</button>
-  </main>
+ if(page>=0 && page<=3)return <Suspense fallback={<p role="status">Đang tải bảng tin…</p>}><Community page={page}/></Suspense>
+ return <>
+   <PageHeader/>
+   <main className="feature">
+    <a href="/"><ArrowLeft size={18}/> Trang chủ</a>
+    <h1>{sections[page] ?? 'Không tìm thấy trang'}</h1>
+    {page===4&&<section className="panel"><MessageCircle/><p>Nhắn tin cá nhân và nhóm đang được phát triển.</p></section>}
+    {page===5&&<Contest/>}
+    {page===6&&<Weekly/>}
+    {page>=5&&<p>Dữ liệu minh họa · Tính năng đang phát triển</p>}
+   </main>
+ </>
 }
