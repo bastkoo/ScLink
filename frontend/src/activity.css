@@ -1,0 +1,16 @@
+.activityBoard{padding:20px 16px;background:white;border:1px solid #dce6f5;border-radius:18px;margin:20px 0}
+.activityBoard h2{font-size:18px;margin:0}
+.activityBoard p{margin:6px 0 12px;font-size:13px;color:#51647e}
+.calendarWindow{overflow:auto;padding-bottom:8px}
+.calendarGrid{display:grid;grid-template-columns:21px repeat(53,11px);grid-template-rows:18px repeat(7,11px);gap:2px;width:max-content;padding:3px}
+.calendarGrid small{font-size:10px;line-height:12px;white-space:nowrap;color:#425671}
+.activityBoard [data-shade]{border-radius:2px;min-height:0;width:11px;height:11px;padding:0;display:grid;place-items:center;background:#eaf0f8;font:900 10px/1 sans-serif;color:white}
+.activityBoard [data-shade="1"]{background:#c1defe}
+.activityBoard [data-shade="2"]{background:#78b5fe}
+.activityBoard [data-shade="3"]{background:#3587eb}
+.activityBoard [data-shade="4"]{background:#1657bf}
+.activityBoard [data-shade="5"]{background:#0b3179;color:#ffe36c}
+.activityBoard button:is(:focus,:hover){outline:2px solid #103e88;outline-offset:1px}
+.activityBoard footer,.activityBoard footer div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#415676}
+.activityBoard footer div{gap:4px}
+.scoreLine div:nth-child(2) svg{color:#cc285c;fill:#ff89aa}

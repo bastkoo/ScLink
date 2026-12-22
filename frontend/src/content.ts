@@ -1,7 +1,4 @@
 import type {JSONContent} from '@tiptap/core'
-import katex from 'katex'
-
-export const mathOptions = {trust:false, maxExpand:150, maxSize:8, strict:'ignore' as const}
 export const prefix='SL1:'
 export type Part=['t',string,number]|['m',string]|['i',number,number?]
 const masks:Record<string,number>={bold:1,italic:2,underline:4,strike:8,code:16}
@@ -41,6 +38,3 @@ export function unpack(text:string):Part[]|null{
   return null
 }
 
-export function mathHtml(latex:string,displayMode=false){
-  return katex.renderToString(latex,{...mathOptions,displayMode})
-}

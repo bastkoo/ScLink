@@ -1,0 +1,18 @@
+.showcase{background:white;border:1px solid #dce6f5;border-radius:20px;overflow:hidden;margin:20px 0 30px;padding:0 24px 24px}
+.showcase header{display:flex;align-items:center;gap:16px;background:radial-gradient(circle at 89% 45%,transparent 45px,#fff2 46px,transparent 48px,transparent 72px,#fff2 73px,transparent 75px),linear-gradient(110deg,#102e72,#206ed9);color:white;margin:0 -24px;padding:24px}
+.showcase header>span{display:grid;place-items:center;background:#ffdc82;color:#763801;border:4px solid #fff0bb;border-radius:50%;width:58px;height:58px;flex-shrink:0;box-shadow:0 0 0 5px #fff2}
+.showcase h2{color:white;margin:3px 0 0;font-size:22px}
+.showcase header small{color:#d5e9ff}
+.scoreLine{display:grid;grid-template-columns:repeat(3,1fr);padding:22px 0;border-bottom:1px solid var(--line)}
+.scoreLine>div{display:grid;justify-items:center;align-content:start;gap:5px;font-size:13px;color:#486080}
+.scoreLine>div+div{border-left:1px solid var(--line)}
+.scoreLine svg{color:#1761be;fill:#cde5ff}
+.scoreLine div:nth-child(2) svg{color:#be7300;fill:#ffda63}
+.scoreLine div:last-child svg{color:#ea541b;fill:#ffb669}
+.scoreLine strong{color:#102c54;font-size:24px}
+.showcase ul{display:flex;flex-wrap:wrap;gap:12px;list-style:none;padding:0;margin:0}
+.showcase li{display:flex;align-items:center;gap:10px;background:#f2f7ff;padding:12px;color:#184787;border-radius:14px;font-weight:600}
+.showcase li small{display:block;font-weight:400;color:#486080}
+.showcase p{color:#60718a;font-size:14px}
+.profileIntro .profileChat a{float:none;margin:10px 0 0;color:white;background:#185bc6}
+@media(max-width:500px){.showcase{padding:0 12px 14px}.scoreLine strong{font-size:19px}.showcase header{padding-left:34px}}

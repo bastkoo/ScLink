@@ -1,0 +1,81 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createServer} from 'vite'
+import {JSDOM} from 'jsdom'
+import {createElement,act} from 'react'
+
+test('birthday, home layout, countdown and contest registration',async t=>{
+ const vite=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},optimizeDeps:{noDiscovery:true},appType:'custom'})
+ t.after(()=>vite.close())
+ const {window}=new JSDOM('<div id="root"></div>',{url:'http://localhost/',pretendToBeVisual:true})
+ const {document}=window
+ class Socket {close(){}}
+ Object.assign(globalThis,{window,document,IS_REACT_ACT_ENVIRONMENT:true,WebSocket:Socket})
+ for(const key of ['FormData','location','localStorage','HTMLElement','Node','Event','CustomEvent'])globalThis[key]=window[key]
+ const {createRoot}=await import('react-dom/client')
+ const root=createRoot(document.getElementById('root'))
+ t.after(async()=>{await act(()=>root.unmount());window.close()})
+ const {default:Home}=await vite.ssrLoadModule('/src/Home.tsx')
+ await vite.ssrLoadModule('/src/Portal.tsx')
+ const data={signedIn:true,contests:[],announcements:[{id:3,title:'Tin',content:'Nội dung'}],latest:{id:1,comments:0,images:[],content:'Confession'}}
+ let registered=false
+ globalThis.fetch=async url=>{
+   if(url.endsWith('competitions/7/register'))registered=true
+   if(url.includes('/auth/session'))return Response.json({user:{username:'student',birthdayToday:true},csrf:'token'})
+   if(url.endsWith('/community'))return Response.json({...data,serverTime:Date.now()})
+   return Response.json({unread:0,notifications:[],registered})
+ }
+ const wait=()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,80))})
+ await act(()=>root.render(createElement(Home)))
+ await wait();await wait();await wait()
+ const one=s=>document.querySelector(s)
+ assert.ok(one('.profileIcon .partyHat'))
+ assert.ok(one('.topRoutes a[href="/bang-tin"]'))
+ assert.ok(one('.topRoutes a[href="/cuoc-thi"]'))
+ assert.ok(!one('.raceSection,.quickLinks,.portalMain,.liveFire,.taskLine'))
+ assert.equal(one('.letterLink').getAttribute('href'),'/confession/1?reply=1')
+ assert.equal(one('.schoolNotices a').getAttribute('href'),'/thong-bao/3')
+ const date=ms=>new Date(Date.now()+ms).toISOString().slice(0,19).replace('T',' ')
+ data.contests=[{id:7,title:'Quiz',occupied:0,max_participants:2,start_at:date(90000000),end_at:date(93000000),questions:2,duration_minutes:15}]
+ await act(async()=>window.dispatchEvent(new Event('daily-refresh')))
+ await wait()
+ assert.equal(document.querySelectorAll('.raceClock strong').length,8)
+ await act(async()=>one('.raceCard button').click())
+ assert.ok(registered)
+ assert.ok(one('.raceJoined'))
+ const {Contest}=await vite.ssrLoadModule('/src/Portal.tsx')
+ const races={...data,clockOffset:0,contests:[data.contests[0],
+   {...data.contests[0],id:8,registered:true,start_at:date(-10000),end_at:date(90000)},
+   {...data.contests[0],id:9,start_at:date(-100000),end_at:date(-9000)}]}
+ window.confirm=()=>true
+ const previous=globalThis.fetch
+ globalThis.fetch=async(url,init)=>{
+   if(url.endsWith('/board'))return Response.json({ended:url.includes('/9/'),title:'Quiz',rows:[{name:'Lan',mine:true,score:5,seconds:25},{name:'An',score:4,seconds:30},{name:'Vy',score:3,seconds:20}]})
+   if(url.endsWith('/play')){
+     const {action,value}=JSON.parse(init.body)
+     if(action==='start')return Response.json({seconds:80,number:1,total:1,question:{id:1,text:'Chọn A',points:5,options:[{id:4,label:'A'}]}})
+     assert.equal(value,'4')
+     return Response.json({score:5})
+   }
+   return previous(url,init)
+ }
+ await act(()=>root.render(createElement(Contest,{data:races,home:true})))
+ assert.equal(document.querySelectorAll('.raceCard').length,2)
+ assert.ok(one('.pastRace'))
+ assert.equal(one('.live .primary').getAttribute('href'),'/cuoc-thi/8/thi')
+ const {default:Quiz}=await vite.ssrLoadModule('/src/Quiz.tsx')
+ await act(async()=>root.render(createElement(Quiz,{id:8,board:false})))
+ assert.ok(one('.rankCards'))
+ await act(async()=>one('.quizOption').click())
+
+ assert.match(one('.quizScore').textContent,/5/)
+ assert.match(one('.quizMine').textContent,/Lan/)
+
+ await act(()=>root.render(createElement(Contest,{data:races,history:true})))
+ assert.ok(one('.pastRace'))
+ await act(()=>one('.raceFilters button:last-child').click())
+ assert.equal(one('.raceCard'),null)
+ assert.ok(one('.pastRace'))
+ assert.equal(one('.raceClock'),null)
+ assert.deepEqual([...document.querySelectorAll('.place strong')].map(el=>el.textContent),['An','Lan','Vy'])
+})

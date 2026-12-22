@@ -1,9 +1,13 @@
+import MailHeart from './MailHeart'
+import {PartyHat} from './Birthday'
+import Attachments from './Attachments'
 import Loading from './Loading'
-import {useEffect, useState, useRef, type ReactNode} from 'react'
-import {Heart, MessageCircle, VenetianMask, UserRound, X} from 'lucide-react'
+import {useEffect, useState, type ReactNode} from 'react'
+import {Heart, MessageCircle, UserRound, ArrowUpRight} from 'lucide-react'
 import {api, message, types, type Entry, type CommentItem, type Post, type Page} from './feedApi'
-import {sections} from './navigation'
-import Editor from './Editor'
+import './composer.css'
+import {paths,sections} from './navigation'
+import Editor from './LazyEditor'
 import RichText from './RichText'
 
 function Like({item,comment=false}:{item:Entry;comment?:boolean}){
@@ -12,22 +16,24 @@ function Like({item,comment=false}:{item:Entry;comment?:boolean}){
  const [error,setError]=useState('')
  async function toggle(){
    setBusy(true);setError('')
+   const previous=state
+   setState({liked:!previous.liked,likes:previous.likes+(previous.liked?-1:1)})
    try{
      const path=(comment?'comments/':'posts/')+item.id+'/like'
      setState(await api<typeof state>(path,state.liked?'DELETE':'PUT'))
-   }catch(e){setError(message(e))}
+   }catch(e){setState(previous);setError(message(e))}
    finally{setBusy(false)}
  }
- return <><button className="like" type="button" disabled={busy} aria-pressed={state.liked} onClick={toggle}
+ return <><button className="like" type="button" disabled={busy||!item.can_like} title={item.can_like?undefined:"Cần đăng nhập và chỉ được thích nội dung của người khác"} aria-pressed={state.liked} onClick={toggle}
    aria-label={(state.liked?'Bỏ thích ':'Thích ')+(comment?'bình luận':'bài viết')+', '+state.likes+' lượt thích'}>
    <Heart size={18} fill={state.liked?'currentColor':'none'}/>{state.likes}</button>
    {error&&<small role="alert">{error}</small>}</>
 }
 
 function By({item,kind}:{item:Entry;kind?:number}){
- const Icon=item.author==='Ẩn danh'?VenetianMask:UserRound
- return <div className="by"><span className="portrait"><Icon size={20}/></span>
- <div><b>{item.author}</b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
+ const Icon=item.author==='Ẩn danh'?MailHeart:UserRound
+ return <div className="by"><span className="portrait">{item.avatar?<img src={item.avatar} loading="lazy" alt=""/>:<Icon size={20}/>}{item.birthdayToday&&<PartyHat/>}</span>
+ <div><b>{item.profile_id?<a href={'/trang-ca-nhan/'+item.profile_id}>{item.author}</a>:item.author}</b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
  {kind&&<span className={'badge b'+kind}>{sections[kind]}</span>}</div>
 }
 
@@ -60,16 +66,25 @@ function List<T extends Entry>({url,render,empty}:{url:string;render:(item:T)=>R
  </>
 }
 
-function Discussion({url,initial=[],count,parent,onAdded,depth=0,composer=false}:{
- url:string;initial?:CommentItem[];count:number;parent?:CommentItem;onAdded:()=>void;depth?:number;composer?:boolean
+function replyLevel(level:number,participants:string[],author:string){
+ const next=participants.includes(author)||participants.length>=3?participants:[...participants,author]
+ const indent=level<3&&(level===1||next.length>participants.length)
+ return {participants:next,level:indent?level+1:level}
+}
+
+function Discussion({url,initial=[],count,parent,onAdded,participants=[],level=0,composer=false,focus=[]}:{
+ url:string;focus?:CommentItem[];initial?:CommentItem[];count:number;parent?:CommentItem;onAdded:()=>void;participants?:string[];level?:number;composer?:boolean
 }){
+ const pinned=focus[0]
  const [items,setItems]=useState(initial)
  const [total,setTotal]=useState(count)
  const [shown,setShown]=useState(parent?0:2)
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
  const [responding,setResponding]=useState(false)
- const remaining=Math.max(0,total-Math.min(shown,items.length))
+ const visible=items.slice(0,shown)
+ const extra=pinned&&!visible.some(item=>item.id===pinned.id)
+ const remaining=Math.max(0,total-visible.length-(extra?1:0))
  async function expand(){
    if(items.length>shown){
      setShown(items.length)
@@ -105,11 +120,15 @@ function Discussion({url,initial=[],count,parent,onAdded,depth=0,composer=false}
      {parent&&<small>Đang trả lời <b>{parent.author}</b></small>}
      <Editor comment onSend={send}/>
    </div>}
-   {items.slice(0,shown).map(item=><div key={item.id} className={'comment'+(parent?' nested':'')+(depth>2?' compact':'')}>
+   {(extra?[pinned,...visible]:visible).map(item=>{
+     const branch=replyLevel(level,participants,item.participant)
+     const indent=level>0&&branch.level>level
+     return <div key={item.id} id={'comment-'+item.id} className={'comment'+(pinned?.id===item.id&&focus.length===1?' focused':'')+(indent?' nested':'')}>
      <By item={item}/>
+     {parent&&<small className="replyTarget">Trả lời {parent.author}</small>}
      <RichText text={item.content}/>
-     <Discussion url={url} count={item.replies} parent={item} depth={depth+1} onAdded={onAdded}/>
-   </div>)}
+     <Discussion url={url} count={item.replies} parent={item} focus={pinned?.id===item.id?focus.slice(1):[]} {...branch} onAdded={onAdded}/>
+   </div>})}
    {error&&<p role="alert">{error}</p>}
    {remaining>0&&<button className="showComments" disabled={busy} onClick={expand}>
      {busy?<Loading/>:parent?'Xem thêm phản hồi ('+remaining+')':'Xem thêm bình luận ('+remaining+')'}
@@ -118,28 +137,55 @@ function Discussion({url,initial=[],count,parent,onAdded,depth=0,composer=false}
  </>
 }
 
-function Thread({post}:{post:Post}){
- const [open,setOpen]=useState(false)
+export function Thread({post,detail=false}:{post:Post;detail?:boolean}){
+ const [open,setOpen]=useState(()=>detail&&new URLSearchParams(location.search).has('reply'))
  const [added,setAdded]=useState(0)
- const [photo,setPhoto]=useState('')
- const viewer=useRef<HTMLDialogElement>(null)
  const url='posts/'+post.id+'/comments'
- return <article>
+ const target=detail?new URLSearchParams(location.search).get('comment'):null
+ const [focus,setFocus]=useState<CommentItem[]>([])
+ const [missing,setMissing]=useState(false)
+ useEffect(()=>{
+   if(!target||!/^\d+$/.test(target))return
+   const ctrl=new AbortController()
+   api<CommentItem[]>(url+'/'+target+'/context','GET',undefined,ctrl.signal)
+     .then(data=>{if(!ctrl.signal.aborted)setFocus(data)})
+     .catch(()=>{if(!ctrl.signal.aborted)setMissing(true)})
+   return ()=>ctrl.abort()
+ },[url,target])
+ useEffect(()=>{
+   if(focus.length)document.getElementById('comment-'+target)?.scrollIntoView({block:'center'})
+ },[focus,target])
+ return <article className="thread">
+   <div className="postBody">
    <By item={post} kind={types.indexOf(post.type)}/>
-   {post.title&&<p>{post.title}</p>}
-   <RichText text={post.content} images={post.images} zoom={src=>{setPhoto(src);viewer.current?.showModal()}}/>
-   {post.images.length>0&&<dialog className="viewer" ref={viewer}><button aria-label="Đóng ảnh" onClick={()=>viewer.current?.close()}><X/></button>
-     {photo&&<img src={photo} alt="Ảnh phóng to"/>}</dialog>}
+   {!detail?
+     <a href={paths[types.indexOf(post.type)]+'/'+post.id} className="questionLink">
+       {post.title&&<p>{post.title}</p>}
+       <RichText text={post.content}/>
+       <span>Xem chi tiết {post.type==='qa'?'câu hỏi':'bài viết'} <ArrowUpRight size={16}/></span>
+     </a>:<>
+       {post.title&&<p>{post.title}</p>}
+       <RichText text={post.content}/>
+     </>}
+   <Attachments images={post.images}/>
    <div className="actions"><Like item={post}/><button aria-expanded={open} onClick={()=>setOpen(!open)}>
-     <MessageCircle size={18}/>{post.comments+added} bình luận</button></div>
-   <Discussion url={url} count={post.roots} initial={post.preview} composer={open} onAdded={()=>setAdded(n=>n+1)}/>
+     <MessageCircle size={18}/>{open?'Đóng ô nhập':'Bình luận'}</button></div>
+   </div>
+   {missing&&<p role="alert">Không tìm thấy bình luận này.</p>}
+   {(post.comments+added>0||open||focus.length>0)&&<section className="discussion" aria-label="Bình luận">
+   <h3><MessageCircle size={16}/> Bình luận <span>{post.comments+added}</span></h3>
+   <Discussion url={url} count={post.roots} initial={post.preview} focus={focus} composer={open} onAdded={()=>setAdded(n=>n+1)}/>
+   </section>}
  </article>
 }
 
 export default function Feed({query,tab}:{query:string;tab:number}){
  const params=new URLSearchParams()
+ const post=new URLSearchParams(location.search).get('post')
  if(query.trim())params.set('q',query.trim())
- if(tab)params.set('type',types[tab])
+ else if(post)params.set('post',post)
+ if(tab===2)params.set('board','1')
+ params.set('type',types[tab]||'qa')
  const url='posts?'+params.toString()
  return <List<Post> key={url} url={url} render={post=><Thread key={post.id} post={post}/>}
    empty={query?'Không có bài viết phù hợp.':'Chưa có bài viết. Hãy là người đầu tiên chia sẻ!'}/>

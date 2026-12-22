@@ -1,0 +1,443 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Post;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\Access;
+use App\Services\Confessions;
+use App\Services\Daily;
+use App\Services\FeedImages;
+use App\Services\SocialActivity;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+class ManagementController extends Controller
+{
+    public function community(Request $request)
+    {
+        $user = $request->user();
+        $latest = Post::where('post_type', 'confession')->where('status', 'published')
+            ->latest('created_at')->latest('id')->with('images')->first();
+        $day = Daily::today()->toDateString();
+        $progress = $user ? DB::table('user_missions')->where('user_id', $user->id)
+            ->where('period_start', $day)->get()->keyBy('mission_id') : collect();
+        $tasks = Daily::active()->orderBy('id')->get()->map(function ($task) use ($progress) {
+            $entry = $progress->get($task->id);
+
+            return ['title' => $task->title, 'action' => $task->action_type, 'target' => $entry?->target ?? $task->target_count, 'progress' => $entry?->progress ?? 0];
+        });
+
+        $history = $request->boolean('history');
+        $latestEnded = DB::table('competitions')->whereIn('status', ['open', 'ongoing', 'finished'])
+            ->where(fn ($q) => $q->where('status', 'finished')->orWhere('end_at', '<=', now()))
+            ->orderByDesc('end_at')->orderByDesc('id')->limit(1)->select('id');
+        $contests = DB::table('competitions')
+            ->whereIn('status', ['open', 'ongoing', 'finished'])
+            ->when(! $history, fn ($q) => $q->where(fn ($visible) => $visible
+                ->where(fn ($active) => $active->where('status', '<>', 'finished')->where('end_at', '>', now()))
+                ->orWhereIn('id', $latestEnded)));
+        $medals = DB::table('competition_medals as m')->join('badges as b', 'm.badge_id', '=', 'b.id')
+            ->whereIn('m.competition_id', (clone $contests)->select('id'))
+            ->get(['m.competition_id', 'm.medal', 'b.image_url'])->groupBy('competition_id');
+
+        return response()->json([
+            'announcements' => DB::table('announcements')->latest('id')->limit(10)->get(['id', 'title', 'content'])->map(fn ($a) => [
+                'id' => $a->id, 'title' => $a->title, 'content' => Str::limit(Str::squish($a->content), 150, '…'),
+            ]),
+            'latest' => $latest ? ['id' => $latest->id, 'comments' => $latest->comments()->count(), 'content' => $latest->content, 'images' => $latest->images->sortBy('sort_order')->pluck('image_url')->values()] : null,
+            'contests' => $contests
+                ->orderBy('start_at')->select('id', 'title', 'status', 'description', 'start_at', 'end_at', 'duration_minutes', 'max_participants')
+                ->selectRaw("(SELECT COUNT(*) FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.status <> 'cancelled') AS occupied")
+                ->selectRaw("EXISTS(SELECT 1 FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.user_id=? AND r.status <> 'cancelled') AS registered", [$user?->id])
+                ->selectRaw('(SELECT s.status FROM competition_submissions s WHERE s.competition_id=competitions.id AND s.user_id=? ORDER BY s.id DESC LIMIT 1) AS attempt', [$user?->id])
+                ->selectRaw('(SELECT COUNT(*) FROM competition_questions q WHERE q.competition_id=competitions.id) AS questions')->get()->each(function ($contest) use ($medals) {
+                    $contest->medals = $medals->get($contest->id, collect())->pluck('image_url', 'medal');
+                }),
+            'serverTime' => now()->getTimestampMs(),
+            'day' => $day, 'tasks' => $tasks, 'streak' => Daily::streak($user?->streak()->first()), 'signedIn' => (bool) $user,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function announcementDetail(int $id)
+    {
+        $item = DB::table('announcements')->select('id', 'title', 'content', 'created_at')->find($id);
+        abort_unless($item, 404);
+        $recent = DB::table('announcements')->where('id', '<>', $id)->latest('id')->limit(6)->get(['id', 'title']);
+
+        return response()->json(compact('item', 'recent'));
+    }
+
+    public function registerContest(Request $request, int $id)
+    {
+        return DB::transaction(function () use ($request, $id) {
+            $contest = DB::table('competitions')->lockForUpdate()->find($id);
+            abort_unless($contest && $contest->status === 'open', 404);
+            if (Carbon::parse($contest->start_at, 'UTC')->lte(now())) {
+                throw ValidationException::withMessages(['competition' => 'Cuộc thi đã bắt đầu, đăng ký đã đóng.']);
+            }
+            $key = ['competition_id' => $id, 'user_id' => $request->user()->id];
+            $existing = DB::table('competition_registrations')->where($key)->first();
+            if ($existing && $existing->status !== 'cancelled') {
+                return ['registered' => true];
+            }
+            $taken = DB::table('competition_registrations')->where('competition_id', $id)->where('status', '<>', 'cancelled')->count();
+            if ($taken >= $contest->max_participants) {
+                throw ValidationException::withMessages(['competition' => 'Cuộc thi đã đủ số người đăng ký.']);
+            }
+            DB::table('competition_registrations')->updateOrInsert($key, ['status' => 'registered', 'registered_at' => now()]);
+
+            return ['registered' => true];
+        });
+    }
+
+    public function checkin(Request $request)
+    {
+        abort_unless(Daily::active()->where('action_type', 'daily_checkin')->exists(), 404);
+        Daily::record($request->user()->id, 'daily_checkin');
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function dashboard(Request $request)
+    {
+        $rights = Access::rights($request->user());
+        abort_unless($rights, 403);
+        $request->validate(['q' => 'nullable|string|max:100', 'page' => 'integer|min:1|max:100000', 'status' => 'nullable|in:active,locked,banned', 'role' => 'nullable|integer|min:1']);
+        $data = ['rights' => $rights, 'self' => $request->user()->id, 'root' => Access::roles($request->user()->id)->contains('super_admin')];
+        if (in_array('users.lock', $rights)) {
+            $accounts = User::select('id', 'username', 'status', 'email')->with(['userRoles:id,user_id,role_id', 'profile:id,user_id,full_name,avatar']);
+            $data['totals'] = DB::table('users')->selectRaw('status,count(*) as total')->groupBy('status')->pluck('total', 'status');
+            if ($request->filled('status')) {
+                $accounts->where('status', $request->input('status'));
+            }
+            if ($request->filled('role')) {
+                $accounts->whereHas('userRoles', fn ($q) => $q->where('role_id', $request->integer('role')));
+            }
+            if ($request->filled('q')) {
+                $term = '%'.addcslashes($request->input('q'), '\\%_').'%';
+                $accounts->where(fn ($q) => $q->where('username', 'ilike', $term)->orWhere('email', 'ilike', $term)->orWhereHas('profile', fn ($p) => $p->where('full_name', 'ilike', $term)));
+            }
+            $data['accounts'] = $accounts->orderBy('id')->paginate(15);
+            $data['roles'] = Role::with('permissions:id,name')->orderBy('id')->get();
+        }
+        if (in_array('roles.manage', $rights)) {
+            $data['permissions'] = DB::table('permissions')->whereIn('name', ['users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->orderBy('id')->get();
+        }
+        if (in_array('confessions.publish', $rights)) {
+            $data['reviews'] = Post::whereIn('id', DB::table('confession_reviews')->whereNull('approved')->select('post_id'))
+                ->where('status', 'hidden')->with('images')->oldest('id')->get()->map(fn ($p) => [
+                    'id' => $p->id, 'content' => $p->content, 'images' => $p->images->sortBy('sort_order')->pluck('image_url')->values(),
+                ]);
+        }
+        if (in_array('missions.manage', $rights)) {
+            $data['missions'] = DB::table('missions')->where('mission_type', 'daily')->latest('id')->get();
+        }
+        if (in_array('competition.create', $rights) || in_array('competition.manage', $rights)) {
+            $data['competitions'] = DB::table('competitions')->when(! in_array('competition.manage', $rights), fn ($q) => $q->where('creator_id', $request->user()->id))
+                ->latest('id')->select('id', 'title', 'status', 'duration_minutes', 'start_at', 'end_at')
+                ->selectRaw('(SELECT count(*) FROM competition_questions q WHERE q.competition_id=competitions.id) AS question_count')->get();
+        }
+
+        return response()->json($data)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function account(Request $request, int $id)
+    {
+        Access::check('users.lock');
+        $actor = $request->user()->id;
+        abort_if($actor === $id, 403);
+        $data = $request->validate(['status' => 'required|in:active,locked,banned', 'roles' => 'sometimes|array', 'roles.*' => 'integer|distinct|exists:roles,id']);
+        DB::transaction(function () use ($id, $data, $actor) {
+            $user = User::lockForUpdate()->findOrFail($id);
+            $roles = Access::roles($id);
+            $root = Access::roles($actor)->contains('super_admin');
+            abort_if(! $root && $roles->intersect(['super_admin', 'admin'])->isNotEmpty(), 403);
+            if (isset($data['roles'])) {
+                Access::check('roles.manage');
+                $new = Role::whereIn('id', $data['roles'])->pluck('name');
+                abort_if(! $root && $new->intersect(['super_admin', 'admin'])->isNotEmpty(), 403);
+                DB::table('user_roles')->where('user_id', $id)->whereNotIn('role_id', $data['roles'])->delete();
+                foreach ($data['roles'] as $role) {
+                    DB::table('user_roles')->insertOrIgnore([
+                        'user_id' => $id, 'role_id' => $role, 'assigned_at' => now(), 'assigned_by' => $actor,
+                    ]);
+                }
+            }
+            $user->status = $data['status'];
+            $user->save();
+        });
+
+        return ['ok' => true];
+    }
+
+    public function role(Request $request)
+    {
+        Access::check('roles.manage');
+        $data = $request->validate(['name' => 'required|string|max:50|alpha_dash:ascii', 'permissions' => 'present|array', 'permissions.*' => 'integer|distinct|exists:permissions,id']);
+        abort_if(in_array(strtolower($data['name']), ['admin', 'super_admin']), 403);
+        $editable = DB::table('permissions')->whereIn('name', ['users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->pluck('id');
+        abort_if(array_diff($data['permissions'], $editable->all()), 403);
+        DB::transaction(function () use ($data, $editable) {
+            $role = Role::firstOrCreate(['name' => $data['name']]);
+            $keep = $role->permissions()->whereNotIn('permissions.id', $editable)->pluck('permissions.id');
+            $role->permissions()->sync($keep->merge($data['permissions'])->all());
+        });
+
+        return ['ok' => true];
+    }
+
+    public function announcement(Request $request)
+    {
+        Access::check('announcements.publish');
+        $values = $request->validate(['title' => 'required|string|max:255', 'content' => 'required|string|max:5000']);
+        DB::table('announcements')->insert($values + ['author_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
+
+        return ['ok' => true];
+    }
+
+    public function review(Request $request, ?int $id = null)
+    {
+        Access::check('confessions.publish');
+        if ($id !== null) {
+            $request->merge(['ids' => [$id]]);
+        }
+        $data = $request->validate(['ids' => 'required|array|min:1|max:50', 'ids.*' => 'integer|distinct|min:1', 'approve' => 'required|boolean']);
+        $post = Confessions::review($data['ids'], $request->user()->id, $request->boolean('approve'));
+
+        return response()->json(['ok' => true, 'number' => $post?->confession_number])->header('X-Activity', $post ? SocialActivity::recipients($post) : '');
+    }
+
+    public function mission(Request $request)
+    {
+        Access::check('missions.manage');
+        $values = $request->validate(['title' => 'required|string|max:255', 'action_type' => ['required', Rule::in(Daily::TYPES)],
+            'target_count' => 'required|integer|min:1|max:1000']);
+        if (in_array($values['action_type'], ['daily_checkin', 'login'])) {
+            $values['target_count'] = 1;
+        }
+        DB::table('missions')->insert($values + ['mission_type' => 'daily', 'created_at' => now(), 'updated_at' => now()]);
+        Daily::reconcileToday();
+
+        return ['ok' => true];
+    }
+
+    public function toggle(Request $request, int $id)
+    {
+        Access::check('missions.manage');
+        $request->validate(['active' => 'required|boolean']);
+        abort_unless(DB::table('missions')->where('mission_type', 'daily')->where('id', $id)
+            ->update(['is_active' => $request->boolean('active'), 'updated_at' => now()]), 404);
+        Daily::reconcileToday();
+
+        return ['ok' => true];
+    }
+
+    public function competition(Request $request, FeedImages $cloud)
+    {
+        Access::check('competition.create');
+
+        return $this->saveContest($request, $cloud, $this->values($request));
+    }
+
+    public function updateContest(Request $request, int $id)
+    {
+        return DB::transaction(function () use ($request, $id) {
+            $this->contest($request, $id, true);
+            $values = $this->values($request);
+            if (DB::table('competition_registrations')->where('competition_id', $id)->where('status', '<>', 'cancelled')->count() > $values['max_participants']) {
+                throw ValidationException::withMessages(['max_participants' => 'Đã có nhiều người đăng ký hơn giới hạn này.']);
+            }
+            DB::table('competitions')->where('id', $id)->update($values + ['updated_at' => now()]);
+
+            return ['ok' => true];
+        });
+    }
+
+    private function values(Request $request)
+    {
+        $data = $request->validate([
+            'title' => 'required|string|max:255', 'description' => 'nullable|string|max:5000',
+            'max_participants' => 'required|integer|min:1|max:100000', 'duration_minutes' => 'required|integer|min:1|max:1440',
+            'start_at' => 'required|date_format:Y-m-d\TH:i', 'end_at' => 'required|date_format:Y-m-d\TH:i|after:start_at',
+            'questions' => 'prohibited',
+        ]);
+        unset($data['questions']);
+        $data['duration_minutes'] = $request->integer('duration_minutes');
+        $data['max_participants'] = $request->integer('max_participants');
+        foreach (['start_at', 'end_at'] as $field) {
+            $data[$field] = Carbon::parse($data[$field], 'Asia/Ho_Chi_Minh')->utc();
+        }
+        if ($data['start_at']->copy()->addMinutes($data['duration_minutes'])->gt($data['end_at']) || $data['end_at']->isPast()) {
+            throw ValidationException::withMessages(['end_at' => 'Kiểm tra lại thời gian kết thúc và thời lượng làm bài.']);
+        }
+
+        return $data;
+    }
+
+    private const MEDALS = ['gold' => 'Vàng', 'silver' => 'Bạc', 'bronze' => 'Đồng'];
+
+    private function contest(Request $request, int $id, bool $lock = false)
+    {
+        $rights = Access::rights($request->user());
+        $contest = DB::table('competitions')->when($lock, fn ($q) => $q->lockForUpdate())->find($id);
+        abort_unless($contest, 404);
+        abort_unless(in_array('competition.manage', $rights) || (in_array('competition.create', $rights) && $contest->creator_id === $request->user()->id), 403);
+        if ($contest->status !== 'draft') {
+            abort_unless(Access::roles($request->user()->id)->contains('super_admin'), 403);
+        }
+
+        return $contest;
+    }
+
+    private function saveContest(Request $request, FeedImages $cloud, array $values, ?int $id = null)
+    {
+        $rule = 'sometimes|required|file|image|mimes:jpg,jpeg,png,webp|max:2048|dimensions:max_width=6000,max_height=6000';
+        $files = $request->validate(array_fill_keys(array_keys(self::MEDALS), $rule));
+        if ($id !== null) {
+            $this->contest($request, $id);
+            if (! $files) {
+                throw ValidationException::withMessages(['medal' => 'Hãy chọn ít nhất một ảnh huy hiệu.']);
+            }
+        }
+        $uploads = [];
+        try {
+            foreach ($files as $name => $file) {
+                $uploads[$name] = $cloud->upload($file->getRealPath());
+            }
+            $saved = DB::transaction(function () use ($request, $values, $id, $uploads) {
+                $stamp = ['created_at' => now(), 'updated_at' => now()];
+                if ($id === null) {
+                    $id = DB::table('competitions')->insertGetId($values + $stamp + ['creator_id' => $request->user()->id, 'status' => 'draft']);
+                }
+                $contest = $this->contest($request, $id, true);
+                foreach ($uploads as $name => $url) {
+                    $key = ['competition_id' => $id, 'medal' => $name];
+                    $badge = DB::table('competition_medals')->where($key)->value('badge_id');
+                    if ($badge) {
+                        DB::table('badges')->where('id', $badge)->update(['image_url' => $url, 'updated_at' => now()]);
+                    } else {
+                        $badge = DB::table('badges')->insertGetId($stamp + ['name' => mb_substr(self::MEDALS[$name].' · '.$contest->title, 0, 100), 'image_url' => $url, 'badge_type' => 'competition']);
+                        DB::table('competition_medals')->insert($key + ['badge_id' => $badge]);
+                    }
+                }
+
+                return $id;
+            });
+        } catch (\Throwable $e) {
+            foreach ($uploads as $url) {
+                $cloud->discard($url);
+            }
+            throw $e;
+        }
+
+        return ['id' => $saved];
+    }
+
+    public function medals(Request $request, int $id, FeedImages $cloud)
+    {
+        return $this->saveContest($request, $cloud, [], $id);
+    }
+
+    public function questions(Request $request, int $id)
+    {
+        $this->contest($request, $id);
+        $data = $request->validate([
+            'edit' => 'nullable|integer|min:1',
+            'questions.*.seconds' => 'sometimes|integer|min:1|max:86400',
+            'questions' => 'required|array|min:1|max:100', 'questions.*.text' => 'required|string|max:5000',
+            'questions.*.type' => 'required|in:choice,text', 'questions.*.points' => 'required|integer|min:1|max:1000',
+            'questions.*.options' => 'nullable|array|max:6', 'questions.*.options.*' => 'nullable|string|max:1000',
+            'questions.*.answer' => 'required|string|max:1000',
+        ]);
+        $items = $data['questions'];
+        DB::transaction(function () use ($request, $id, $items, $data) {
+            $this->contest($request, $id, true);
+            $existing = DB::table('competition_questions')->where('competition_id', $id)->count();
+            $edit = $data['edit'] ?? null;
+            if ($edit) {
+                abort_unless(count($items) === 1 && DB::table('competition_questions')->where('competition_id', $id)->where('id', $edit)->exists(), 404);
+            }
+            if (! $edit && $existing + count($items) > 100) {
+                throw ValidationException::withMessages(['questions' => 'Mỗi cuộc thi có tối đa 100 câu hỏi.']);
+            }
+            $stamp = ['created_at' => now(), 'updated_at' => now()];
+            foreach (array_values($items) as $index => $question) {
+                $fields = ['question_text' => $question['text'], 'points' => $question['points'], 'time_seconds' => $question['seconds'] ?? 30, 'question_type' => $question['type'], 'updated_at' => now()];
+                $previous = collect();
+                if ($edit) {
+                    $qid = $edit;
+                    DB::table('competition_questions')->where('id', $qid)->update($fields);
+                    DB::table('competition_text_answers')->where('question_id', $qid)->delete();
+                    $previous = DB::table('competition_options')->where('question_id', $qid)->orderBy('option_label')->pluck('id');
+                } else {
+                    $qid = DB::table('competition_questions')->insertGetId($fields + $stamp + ['competition_id' => $id, 'sort_order' => $existing + $index]);
+                }
+                $used = 0;
+                if ($question['type'] === 'text') {
+                    DB::table('competition_text_answers')->insert($stamp + ['question_id' => $qid, 'correct_answer' => $question['answer'], 'match_mode' => 'normalized']);
+                } else {
+                    $options = array_values($question['options'] ?? []);
+                    if (count($options) < 2 || in_array(null, $options, true) || count(array_unique($options)) !== count($options) || ! in_array($question['answer'], $options, true)) {
+                        throw ValidationException::withMessages(['options' => 'Cần ít nhất hai lựa chọn khác nhau và một đáp án đúng.']);
+                    }
+                    foreach ($options as $i => $text) {
+                        $fields = ['option_label' => chr(65 + $i), 'option_text' => $text, 'is_correct' => $question['answer'] === $text, 'updated_at' => now()];
+                        if (isset($previous[$i])) {
+                            DB::table('competition_options')->where('id', $previous[$i])->update($fields);
+                        } else {
+                            DB::table('competition_options')->insert($stamp + $fields + ['question_id' => $qid]);
+                        }
+                        $used++;
+                    }
+                }
+                $remove = $previous->slice($used);
+                if (DB::table('competition_answers')->whereIn('selected_option_id', $remove)->exists()) {
+                    throw ValidationException::withMessages(['options' => 'Không thể xóa lựa chọn đã có người trả lời.']);
+                }
+                DB::table('competition_options')->whereIn('id', $remove)->delete();
+            }
+
+            return $id;
+        });
+
+        return ['id' => $id];
+    }
+
+    public function details(Request $request, int $id)
+    {
+        $contest = $this->contest($request, $id);
+        $medals = DB::table('competition_medals as m')->join('badges as b', 'm.badge_id', '=', 'b.id')->where('competition_id', $id)->pluck('image_url', 'medal');
+        $questions = DB::table('competition_questions')->where('competition_id', $id)->orderBy('sort_order')->get();
+        $ids = $questions->pluck('id')->filter(fn ($qid) => $qid === $request->integer('edit'));
+        $choices = DB::table('competition_options')->whereIn('question_id', $ids)->orderBy('option_label')->get()->groupBy('question_id');
+        $answers = DB::table('competition_text_answers')->whereIn('question_id', $ids)->get()->groupBy('question_id');
+        foreach ($questions as $question) {
+            $question->options = $choices->get($question->id, []);
+            $question->answers = $answers->get($question->id, []);
+        }
+
+        return response()->json(compact('contest', 'questions', 'medals'))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function publish(Request $request, int $id)
+    {
+        Access::check('competition.manage');
+        $request->validate(['status' => 'required|in:open,cancelled']);
+        $query = DB::table('competitions')->where('id', $id);
+        if ($request->status === 'open') {
+            $query->where('status', 'draft')->where('end_at', '>', now());
+            abort_unless(DB::table('competition_questions')->where('competition_id', $id)->exists(), 422);
+        } else {
+            $query->whereIn('status', Access::roles($request->user()->id)->contains('super_admin') ? ['draft', 'open', 'ongoing'] : ['draft']);
+        }
+        abort_unless($query->update(['status' => $request->status, 'updated_at' => now()]), 409);
+
+        return ['ok' => true];
+    }
+}

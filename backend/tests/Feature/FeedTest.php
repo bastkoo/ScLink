@@ -13,6 +13,12 @@ class FeedTest extends TestCase
 {
     use DatabaseTransactions;
 
+    private function admin(User $user): void
+    {
+        $this->actingAs($user);
+        \App\Models\Role::firstOrCreate(['name'=>'admin'])->users()->attach($user,['assigned_at'=>now()]);
+    }
+
     public function test_guest_can_publish_comment_and_like_once(): void
     {
         $base = '/api/v1/posts';
@@ -21,6 +27,9 @@ class FeedTest extends TestCase
             ->assertCreated()->assertJsonPath('author', 'Khách')->assertJsonMissingPath('guest_id')->json('id');
         $comment = $this->postJson("$base/$post/comments", ['content' => 'Đáp án'])
             ->assertCreated()->assertJsonPath('likes', 0)->json('id');
+        $this->putJson("$base/$post/like")->assertUnauthorized();
+        $this->withSession(['feed_guest' => (string) \Illuminate\Support\Str::uuid()]);
+        $this->actingAs(User::factory()->create()->refresh());
         foreach (["$base/$post/like", "/api/v1/comments/$comment/like"] as $url) {
             $this->putJson($url)->assertOk()->assertJson(['likes' => 1, 'liked' => true]);
             $this->putJson($url)->assertJsonPath('likes', 1);
@@ -39,6 +48,7 @@ class FeedTest extends TestCase
         $cloud = $this->mock(FeedImages::class);
         $user = User::factory()->create()->refresh();
         $this->actingAs($user);
+        $this->admin($user);
         $file = UploadedFile::fake()->createWithContent('one.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
         $cloud->shouldReceive('upload')->once()->andReturn(FeedImages::PREFIX.str_repeat('a', 32));
         $cloud->shouldReceive('read')->once()->andReturn(file_get_contents($file->getRealPath()));
@@ -47,12 +57,14 @@ class FeedTest extends TestCase
         ])->assertCreated()->assertJsonPath('author', 'Ẩn danh')->assertJsonMissingPath('user_id');
         $id = $response->json('id');
         $image = $response->json('images.0');
-        $this->get($image)->assertOk();
+        $etag = $this->get($image)->assertOk()->headers->get('ETag');
+        $this->assertNotEmpty($etag);
+        $this->get($image, ['If-None-Match' => $etag])->assertStatus(304);
         $this->postJson("/api/v1/posts/$id/comments", ['content' => 'Xin chào'])
             ->assertCreated()->assertJsonPath('author', 'Ẩn danh');
-        $this->getJson('/api/v1/posts?q=Xin')->assertJsonPath('items.0.author', 'Ẩn danh');
+        $this->getJson('/api/v1/posts?type=confession&q=Xin')->assertJsonPath('items.0.author', 'Ẩn danh');
         Post::findOrFail($id)->update(['status' => 'hidden']);
-        $this->get($image)->assertNotFound();
+        $this->get($image, ['If-None-Match' => $etag])->assertNotFound();
         $this->putJson("/api/v1/posts/$id/like")->assertNotFound();
         $this->getJson("/api/v1/posts/$id/comments")->assertNotFound();
     }
@@ -73,7 +85,7 @@ class FeedTest extends TestCase
         $url = "$posts/$second/comments";
         $reply = $this->postJson($url, $body)->assertCreated()->json('id');
         $this->postJson($url, ['content' => 'Nested', 'parent_id' => $reply])->assertCreated();
-        $page = $this->getJson($posts)->assertOk()->assertJsonCount(2, 'items.0.preview')
+        $page = $this->getJson($posts.'?type=chat')->assertOk()->assertJsonCount(2, 'items.0.preview')
             ->assertJsonCount(2, 'items.1.preview')->assertJsonPath('items.0.comments', 5)
             ->assertJsonPath('items.0.roots', 3)->assertJsonPath('items.0.preview.0.id', $root)
             ->assertJsonPath('items.0.preview.0.replies', 1);
@@ -81,5 +93,18 @@ class FeedTest extends TestCase
         $this->getJson("$url?before=$cursor")->assertJsonCount(1, 'items')->assertJsonPath('items.0.content', 'Root 1');
         $this->getJson("$url?parent_id=$root")->assertJsonPath('items.0.replies', 1);
         $this->getJson("$url?parent_id=$reply")->assertJsonPath('items.0.content', 'Nested');
+    }
+
+    public function test_search_and_home_keep_channels_separate(): void
+    {
+        $term = bin2hex(random_bytes(8));
+        $this->admin(User::factory()->create()->refresh());
+        foreach (['qa', 'chat', 'confession'] as $type) {
+            $this->postJson('/api/v1/posts', ['type' => $type, 'content' => $term])->assertCreated();
+        }
+        foreach (['', 'qa', 'chat', 'confession'] as $type) {
+            $this->getJson("/api/v1/posts?q=$term".($type ? "&type=$type" : ''))
+                ->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.type', $type ?: 'qa');
+        }
     }
 }

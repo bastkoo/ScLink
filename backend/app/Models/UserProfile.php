@@ -18,6 +18,11 @@ class UserProfile extends Model
         ];
     }
 
+    public function celebratesToday(): bool
+    {
+        return $this->birthday?->format('m-d') === now('Asia/Ho_Chi_Minh')->format('m-d');
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');

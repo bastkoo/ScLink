@@ -1,0 +1,65 @@
+.memberPage.chatPage{width:min(1120px,95%);margin:0 auto 12px}
+.chatShell{display:grid;grid-template-columns:310px minmax(0,1fr);height:calc(100dvh - 152px);min-height:440px;border-radius:20px;overflow:hidden;background:white;border:1px solid #dce6f5;box-shadow:0 14px 48px #15469610;grid-template-rows:100%}
+.chatShell button{color:#165bc7;min-height:36px;justify-content:center}
+.chatShell aside,.chatRoom{display:flex;flex-direction:column;min-height:0;min-width:0}
+.chatShell aside{padding:20px 12px 8px;border-right:1px solid #e1eaf6}
+.chatShell h1{margin:0 10px 4px}
+.chatShell aside>small{margin:0 10px;color:#886013;font-size:12px}
+.chatShell aside>small:before{content:'';display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:6px}
+.chatShell .isLive{color:#127159}
+.chatShell aside label,.chatWrite textarea{display:flex;align-items:center;gap:8px;background:#f1f5fb;border-radius:18px;padding:0 12px;color:#486080}
+.chatShell aside label{margin:16px 4px}
+.chatShell input,.chatWrite textarea{border:0;min-width:0;flex:1;font:inherit;font-size:14px;color:#102c54}
+.chatShell input{background:transparent;height:40px}
+.chatList,.chatLog{overflow-y:auto;flex:1;overscroll-behavior:contain;min-height:0}
+.chatList>button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 10px;border-radius:14px;color:#173457}
+.chatList>button:hover{background:#f5f8fb}
+.chatList>button[aria-pressed=true]{background:#e6f0ff}
+.chatList>button>span:nth-child(2){flex:1;min-width:0}
+.chatList b,.chatList small,.chatRoom header b,.chatRoom header small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chatList small,.chatRoom header small,.chatList p{font-size:13px;color:#5b6d85;margin-top:4px;font-weight:400}
+.chatList p{padding:10px}
+.chatShell time,.chatDay{font-size:11px;color:#60728a}
+.chatList em{display:block;margin:4px 0 0 auto;background:#1564db;color:white;text-align:center;border-radius:14px;font:600 12px/20px sans-serif;min-width:20px;width:fit-content}
+.chatFace{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:#daeaff;color:#1754ad;font-weight:700;overflow:hidden}
+.chatFace img{width:100%;height:100%;object-fit:cover}
+.chatRoom header,.chatRoom header a,.chatWrite>div{display:flex;align-items:center;gap:10px;min-width:0}
+.chatRoom header{padding:12px 18px;border-bottom:1px solid var(--line)}
+.chatRoom header a{color:inherit;text-decoration:none}
+.chatRoom header a div{min-width:0}
+.chatRoom header button{display:none}
+.chatHint{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#587292;gap:12px;text-align:center;padding:20px;height:100%;font-size:14px}
+.chatHint b{color:#173457;font-size:19px}
+.chatLog{padding:12px 24px;background:linear-gradient(#f6faff,#fff);overflow-anchor:none}
+.chatLog>button{margin:auto;display:flex}
+.chatDay{text-align:center;margin:10px auto}
+.chatLine{display:flex;flex-direction:column;align-items:flex-start;margin:6px 0;gap:3px}
+.chatLine.mine{align-items:flex-end}
+.balloon{max-width:78%;padding:10px 15px;border-radius:18px 18px 18px 5px;background:#eaf0f7;color:#163354;white-space:pre-wrap;line-height:1.5;font-size:15px}
+.mine .balloon{background:#155ed6;color:white;border-radius:18px 18px 5px 18px}
+.chatWrite{padding:12px 16px;border-top:1px solid #e1eaf6}
+.chatWrite textarea{line-height:22px;padding:10px 15px;resize:vertical;max-height:110px}
+.chatWrite button{padding:4px;display:flex;align-items:center}
+.chatWrite button[aria-expanded=true]{background:#e3efff;border-radius:12px}
+.chatWrite button.sendChat{color:white;background:#1461da;border-radius:50%;width:38px;height:38px}
+.chatWrite .chatTray{flex-wrap:wrap;gap:4px;padding:6px 0 14px;max-height:205px;overflow:auto}
+.chatTray button:hover{background:#eaf4ff;border-radius:10px}
+.chatTray.emoji button{font-size:23px}
+.schoolSticker{display:grid;justify-items:center;width:104px}
+.schoolSticker svg{width:100%;height:auto}
+.schoolSticker b{font-size:13px;padding:4px 8px;border-radius:16px;transform:rotate(-5deg);margin-top:-13px;border:2px solid white;color:#233457;box-shadow:0 3px 7px #14265718}
+.chatTray .schoolSticker{width:86px}
+.chatTray .schoolSticker b{font-size:11px}
+@media(max-width:740px){
+ .chatShell{grid-template-columns:minmax(0,1fr);height:calc(100dvh - 133px);min-height:320px;border-radius:14px}
+ .chatShell.selected aside,.chatShell>.chatHint{display:none}
+ .chatRoom header button{display:flex}
+ .chatRoom header,.chatLog,.chatWrite{padding:10px}
+ .chatWrite>div{gap:4px}
+ .chatWrite textarea,.chatShell input{font-size:16px}
+}
+
+.memberPage.chatPage{width:100%;margin:0}
+.chatPage .chatShell{height:calc(100dvh - var(--chat-header,72px));min-height:0;border-radius:0;border:0}
+.chatLine .seen{font-size:11px;color:#34649b}
+.chatLine time{margin-top:6px}

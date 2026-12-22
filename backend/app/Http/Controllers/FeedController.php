@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
+use App\Services\Hashtags;
+use App\Services\Daily;
+use App\Services\Access;
 use App\Models\PostComment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +31,7 @@ class FeedController extends Controller
     {
         $actor = $this->actor();
 
-        return $query->with('user:id,username')->withCount('likes')
+        return $query->with(['user:id,username','user.profile:user_id,avatar,birthday'])->withCount('likes')
             ->withExists(['likes as liked' => fn ($likes) => $likes->where($actor)]);
     }
 
@@ -42,14 +45,22 @@ class FeedController extends Controller
 
         $data = [
             'id' => $item->id,
+
+            'avatar' => $anonymous && $sameAuthor ? null : $item->user?->profile?->avatar,
+            'birthdayToday' => !($anonymous && $sameAuthor) && ($item->user?->profile?->celebratesToday() ?? false),
+            'profile_id' => $anonymous && $sameAuthor ? null : $item->user?->id,
             'author' => $anonymous && $sameAuthor ? 'Ẩn danh' : ($item->user?->username ?? 'Khách'),
             'content' => $item->content,
             'created_at' => $item->created_at,
             'likes' => (int) $item->likes_count,
+            'can_like' => request()->user() && request()->user()->id !== $item->user_id
+                && (!$item->guest_id || $item->guest_id !== session('feed_guest')),
             'liked' => (bool) $item->liked,
         ];
 
         return $parent ? $data + [
+
+            'participant' => hash_hmac('sha256', $post->id.':'.($item->user_id ?? $item->guest_id ?? 'unknown'), config('app.key')),
             'parent_id' => $item->parent_id,
             'replies' => (int) $item->replies_count,
         ] : $data + [
@@ -73,6 +84,29 @@ class FeedController extends Controller
             ]);
     }
 
+    public function hashtags(Request $request)
+    {
+        $request->validate(['tag' => ['nullable','string','regex:/^[\pL\pM\pN_]{1,64}$/u']]);
+        $tag = mb_strtolower($request->input('tag') ?? '');
+        $base = Hashtags::yearPosts()->whereIn('p.post_type',['qa','chat']);
+        $rank = (clone $base)->selectRaw('h.tag, count(*) as total')->groupBy('h.tag')
+            ->orderByDesc('total')->orderBy('h.tag')->limit(10)->get();
+        $related = $channels = [];
+        if ($tag !== '') {
+            $channels = (clone $base)->where('h.tag',$tag)->groupBy('p.post_type')
+                ->selectRaw('p.post_type, count(*) as total')->pluck('total','post_type');
+            $prefix = addcslashes(mb_substr(Str::ascii($tag, 'vi'),0,3),'\\%_').'%';
+            $related = $base->leftJoin('post_hashtags as selected', fn ($join) =>
+                $join->on('selected.post_id','=','h.post_id')->where('selected.tag',$tag))
+                ->where('h.tag','<>',$tag)
+                ->where(fn ($q) => $q->whereNotNull('selected.post_id')->orWhere('h.normalized','like',$prefix))
+                ->selectRaw('h.tag, count(*) as total, count(selected.post_id) as shared')
+                ->groupBy('h.tag')->orderByDesc('shared')->orderByDesc('total')->orderBy('h.tag')->limit(8)->get();
+        }
+
+        return response()->json(['year'=>now('Asia/Ho_Chi_Minh')->year]+compact('rank','related','channels'));
+    }
+
     public function index(Request $request)
     {
         $request->validate([
@@ -80,14 +114,17 @@ class FeedController extends Controller
             'q' => 'nullable|string|max:150',
             'before' => 'nullable|integer|min:1',
         ]);
-        $query = $this->posts();
-        if ($request->filled('type')) {
-            $query->where('post_type', $request->input('type'));
+        $type = $request->input('type') ?: 'qa';
+        $query = $this->posts()->whereIn('post_type', $type === 'chat' && $request->boolean('board') ? ['chat','confession'] : [$type]);
+        if ($request->filled('post')) {
+            $query->whereKey($request->integer('post'));
         }
         if ($request->filled('before')) {
             $query->where('id', '<', $request->integer('before'));
         }
-        if ($request->filled('q')) {
+        if (preg_match('/^#([\pL\pM\pN_]{1,64})$/u', $request->input('q') ?? '', $matches)) {
+            $query->whereIn('posts.id', Hashtags::yearPosts()->where('h.tag',mb_strtolower($matches[1]))->select('h.post_id'));
+        } elseif ($request->filled('q')) {
             $term = '%'.addcslashes($request->input('q'), '\\%_').'%';
             $query->where(fn ($q) => $q->where('title', 'ilike', $term)->orWhere('content', 'ilike', $term));
         }
@@ -111,13 +148,17 @@ class FeedController extends Controller
             'content.*' => 'Nội dung cần từ 1 đến 10.000 ký tự.',
             'images.*.*' => 'Chọn ảnh JPG, PNG hoặc WebP tối đa 2 MB, mỗi cạnh tối đa 6000 px.',
         ]);
+        $pending = $request->routeIs('confessions.submit');
+        if ($pending) $data['type']='confession';
+        elseif ($data['type']==='confession') Access::check('confessions.publish');
         $files = [];
         try {
             foreach ($data['images'] ?? [] as $upload) {
                 $files[] = $cloud->upload($upload->getRealPath());
             }
-            $post = DB::transaction(function () use ($actor, $data, $files) {
+            $post = DB::transaction(function () use ($actor, $data, $files, $pending) {
                 $post = Post::create($actor + [
+                    'status' => $pending?'hidden':'published',
                     'post_type' => $data['type'],
                     'content' => $data['content'],
                     'is_anonymous' => $data['type'] === 'confession',
@@ -126,6 +167,14 @@ class FeedController extends Controller
                     $post->images()->create(['image_url' => $url, 'sort_order' => $i]);
                 }
 
+                if ($pending) {
+                    DB::table('confession_reviews')->insert(['post_id'=>$post->id]);
+                } else {
+                    if($post->post_type==='confession') \App\Services\Confessions::number($post,[$post]);
+                    \App\Services\SocialActivity::mention($post);
+                    Daily::record($post->user_id,'create_post',$post->id);
+                    if ($post->post_type==='qa') Daily::record($post->user_id,'create_qa',$post->id);
+                }
                 return $post;
             });
         } catch (Throwable $error) {
@@ -135,27 +184,69 @@ class FeedController extends Controller
             throw $error;
         }
 
-        return response()->json($this->present($this->posts()->findOrFail($post->id)), 201);
+        if ($pending) return response()->json(['pending'=>true],202);
+        return response()->json($this->present($this->posts()->findOrFail($post->id)), 201)
+            ->header('X-Activity', \App\Services\SocialActivity::recipients($post));
+    }
+
+    public function question(int $id, \App\Services\RelatedQuestions $related)
+    {
+        $post = $this->posts()->where('post_type', 'qa')->findOrFail($id);
+
+        return response()->json([
+            'question' => $this->present($post),
+            'related' => $related->forPost($post),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function mine(Request $request, ?int $id = null)
+    {
+        $request->validate(['type' => 'sometimes|in:chat', 'page' => 'integer|min:1|max:100000']);
+        if ($id !== null) {
+            \App\Models\User::where('status', 'active')->findOrFail($id);
+        }
+        $posts = $this->posts()->where('user_id', $id ?? $request->user()->id)
+            ->when($id !== null, fn ($q) => $q->where('is_anonymous', false))
+            ->where('post_type', 'chat')->latest('id')->paginate(10);
+        $posts->through(fn ($post) => $this->present($post));
+
+        return response()->json($posts)->header('Cache-Control', 'private, no-store');
     }
 
     public function cloudMedia(string $key, FeedImages $cloud)
     {
-        abort_unless(Post::where('status', 'published')
-            ->whereHas('images', fn ($q) => $q->where('image_url', FeedImages::PREFIX.$key))->exists(), 404);
+        $url = FeedImages::PREFIX.$key;
+        $publicPhoto = \App\Models\User::where('status', 'active')
+            ->whereHas('profile', fn ($q) => $q->where(fn ($p) => $p->where('avatar', $url)->orWhere('cover_image', $url)))->exists();
+        $medal = DB::table('badges as b')->join('competition_medals as m','b.id','=','m.badge_id')
+            ->join('competitions as c','c.id','=','m.competition_id')->where('b.image_url',$url)->first(['c.status','c.creator_id']);
+        $medalVisible=$medal && (in_array($medal->status,['open','ongoing','finished']) ||
+            in_array('competition.manage',Access::rights(request()->user())) ||
+            ($medal->creator_id===request()->user()?->id && in_array('competition.create',Access::rights(request()->user()))));
+        abort_unless($medalVisible || $publicPhoto || Post::where('status', 'published')
+            ->whereHas('images', fn ($q) => $q->where('image_url', FeedImages::PREFIX.$key))->exists()
+            || (in_array('confessions.publish', Access::rights(request()->user())) &&
+                DB::table('post_images as i')->join('confession_reviews as r','r.post_id','=','i.post_id')
+                    ->whereNull('r.approved')->where('i.image_url',$url)->exists()), 404);
 
         try {
-            $bytes = $cloud->read($key);
+            // Keys are immutable. Revalidate access above before allowing browser reuse.
+            $thumb = request()->boolean('thumb');
+            $response = response('', 200, [
+                'Cache-Control' => 'private, no-cache, must-revalidate',
+                'X-Content-Type-Options' => 'nosniff',
+            ])->setEtag($thumb ? 'thumb-'.$key : $key);
+            if ($response->isNotModified(request())) {
+                return $response;
+            }
+            $bytes = $cloud->read($key, $thumb);
         } catch (Throwable) {
             abort(502);
         }
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
         abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true), 502);
 
-        return response($bytes, 200, [
-            'Content-Type' => $mime,
-            'Cache-Control' => 'private, no-store',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return $response->header('Content-Type', $mime)->setContent($bytes);
     }
 
     public function media(string $file)
@@ -166,6 +257,33 @@ class FeedController extends Controller
         return Storage::disk('local')->response('feed/'.$file, null, [
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    public function names(Request $request)
+    {
+        $request->validate(['q' => 'nullable|string|max:50']);
+        $term = addcslashes($request->input('q') ?? '', '\\%_').'%';
+
+        return DB::table('users')->where('status', 'active')->where('username', 'ilike', $term)
+            ->orderBy('username')->limit(7)->pluck('username');
+    }
+
+    public function context(Post $post, int $id)
+    {
+        abort_unless($post->status === 'published', 404);
+        $ids = DB::select(<<<'SQL'
+            WITH RECURSIVE chain AS (
+                SELECT id,parent_id FROM post_comments WHERE post_id = ? AND id = ?
+                UNION
+                SELECT c.id,c.parent_id FROM post_comments c JOIN chain ON c.id = chain.parent_id WHERE c.post_id = ?
+            ) SELECT id FROM chain ORDER BY id
+        SQL, [$post->id, $id, $post->id]);
+        abort_unless($ids, 404);
+        $rows = $this->withActivity($post->comments())->withCount('replies')
+            ->whereIn('id', array_column($ids, 'id'))->orderBy('id')->get();
+
+        return response()->json($rows->map(fn ($comment) => $this->present($comment, $post)))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function comments(Request $request, Post $post)
@@ -198,10 +316,16 @@ class FeedController extends Controller
         ], [
             'content.*' => 'Bình luận cần từ 1 đến 3.000 ký tự.',
         ]);
-        $comment = $post->comments()->create($this->actor() + $data);
-        $comment->load('user:id,username');
+        $comment = DB::transaction(function () use ($post, $data) {
+            $comment = $post->comments()->create($this->actor() + $data);
+            Daily::record($comment->user_id,'create_comment',$comment->id);
+            \App\Services\SocialActivity::mention($comment);
+            return $comment;
+        });
+        $comment->load(['user:id,username','user.profile:user_id,avatar,birthday']);
 
-        return response()->json($this->present($comment, $post), 201);
+        return response()->json($this->present($comment, $post), 201)
+            ->header('X-Activity', \App\Services\SocialActivity::recipients($comment));
     }
 
     public function postLike(Post $post)
@@ -220,9 +344,12 @@ class FeedController extends Controller
 
     private function like(Post|PostComment $item)
     {
+        abort_unless(request()->user(), 401);
         $actor = $this->actor();
+        abort_if($item->user_id === $actor['user_id'] || ($item->guest_id && $item->guest_id === session('feed_guest')), 403);
         if (request()->isMethod('put')) {
-            $item->likes()->firstOrCreate($actor);
+            $like = $item->likes()->firstOrCreate($actor);
+            if ($item instanceof Post && $like->wasRecentlyCreated) Daily::record($actor['user_id'],'like_post',$item->id);
         } else {
             $item->likes()->where($actor)->delete();
         }
@@ -230,6 +357,6 @@ class FeedController extends Controller
         return response()->json([
             'likes' => $item->likes()->count(),
             'liked' => $item->likes()->where($actor)->exists(),
-        ]);
+        ])->header('X-Activity', \App\Services\SocialActivity::signal([$item->user_id]));
     }
 }

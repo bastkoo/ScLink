@@ -1,0 +1,69 @@
+.homeSections{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;margin-top:26px}
+.homeSections h2,.raceSection h2,.letterTop,.letterLink>span,.noticeDetail small{display:flex;align-items:center;gap:10px}
+.homeSections h2,.raceSection h2{margin:0 0 16px;color:#15366a;font-size:21px}
+.raceSection,.letterBox,.schoolNotices,.noticeDetail,.raceCard{min-width:0;overflow-wrap:anywhere}
+.competitionPage{max-width:1100px}
+.raceSection{container-type:inline-size}
+.raceSection h2 svg{color:#b47004;fill:#ffdc78}
+.raceCard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:center;gap:22px;padding:26px;border-radius:20px;background:radial-gradient(ellipse at 100% 0,#dceeff,transparent 65%),linear-gradient(115deg,#fff 8%,#eff6ff);color:#153663;border:1px solid #d3e4f8;box-shadow:0 6px 20px #28598f09}
+.raceFlag{display:inline-flex;align-items:center;gap:7px;color:#24569f;background:#e6f1ff;border-radius:20px;padding:6px 12px;font-weight:600;font-size:13px}
+.raceFlag svg{color:#975408;fill:#ffd874}
+.raceCard.live .raceFlag{background:#dff7f1;color:#116955}
+.raceCard h3{font-size:23px;line-height:1.4;margin:10px 0}
+.raceCard p{color:#4c6380;white-space:pre-wrap;margin:7px 0;line-height:1.65;font-size:14px}
+.raceCard .prizeLine div{color:#435d7b}
+.raceCard .prizeLine img{background:white;padding:4px;border-radius:50%}
+.raceCard .primary,.raceJoined{display:inline-flex;margin-top:16px;padding:10px 19px;border-radius:11px;background:#195cc7;color:white;font-weight:700}
+.raceCard .primary:hover{background:#1348a3}
+.raceJoined{background:#dcffef;color:#0c5d47}
+.clocks{display:flex;gap:16px;text-align:center}
+.raceClock{flex:1;min-width:0;padding:18px 12px;background:#ffffffad;border:1px solid #d6e6f8;border-radius:16px}
+.raceClock time{display:block;font-size:12px;margin:5px 0 14px;color:#526b88}
+.raceClock>div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.raceClock span{font-size:12px;color:#496481}
+.raceClock strong{display:block;font-size:21px;font-variant-numeric:tabular-nums;color:#184e98;background:white;box-shadow:0 2px 5px #2e5e9210;border:1px solid #dce8f7;border-radius:10px;padding:10px 0;margin-bottom:7px}
+@container(max-width:890px){.raceCard{grid-template-columns:100%;padding:20px}}
+@container(max-width:580px){.clocks{flex-direction:column;gap:10px}.raceClock{padding:10px}.raceClock strong{font-size:18px;padding:6px 0}.raceCard{padding:14px;gap:14px}.raceClock time{margin-bottom:8px}}
+.letterBox{position:relative;isolation:isolate;background:linear-gradient(112deg,#ffeff5,#f4f1ff 52%,#dcedff);border:1px solid #d9e2fa;padding:24px 28px 28px;border-radius:22px;overflow:hidden;scroll-margin:120px}
+.letterBox:after{content:"";position:absolute;z-index:-1;right:17%;top:-58px;width:120px;height:130px;transform:rotate(18deg);background:radial-gradient(#87b3fa 1.5px,transparent 2px) 0 0/14px 14px;opacity:.5}
+.letterTop{justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.letterTop h2{margin:0;color:#3e347a}
+.letterTop h2 span{width:46px;height:46px;display:grid;place-items:center;background:white;color:#da4276;transform:rotate(-8deg);border-radius:14px;box-shadow:0 4px 12px #7a3a9915}
+.letterTop button{background:#4248b6;color:white;font-weight:600;border-radius:12px;padding:10px 16px;font-size:14px}
+.letterTop button:hover{background:#34389a;color:white}
+.letterPaper{margin-top:16px;background:linear-gradient(90deg,transparent 25px,#f6c6d4 25px 26px,transparent 26px),repeating-linear-gradient(white 0 31px,#e8effa 31px 32px);border-radius:14px;box-shadow:0 5px 18px #2338780d;padding:18px 32px 18px 46px}
+.letterLink{display:block}
+.letterLink .rich{font-size:16px;line-height:32px;margin:0;max-height:320px;overflow:auto;color:#20375b}
+.letterLink>span{font-size:14px;color:#414bb0;margin-top:18px;font-weight:600}
+.letterLink:hover>span{text-decoration:underline}
+.schoolNotices,.noticeDetail article,.noticeDetail aside{background:white;padding:26px;border-radius:18px;border:1px solid #dce6f6}
+.schoolNotices>a,.noticeDetail aside a{display:block;padding:17px 0;border-top:1px solid #e3ecf8}
+.schoolNotices a:last-child{padding-bottom:0}
+.schoolNotices h3{font-size:17px;margin:0}
+.schoolNotices p{color:#536784;line-height:1.65;font-size:14px;margin:6px 0 0}
+.schoolNotices a:hover,.noticeDetail a:hover{color:#135acb}
+.noticeDetail{width:min(1100px,92%);margin:30px auto;display:grid;grid-template-columns:minmax(0,2.3fr) minmax(245px,1fr);align-items:start;gap:20px}
+.noticeDetail article,.noticeDetail aside{margin:0}
+.noticeDetail small{color:#325c9c}
+.noticeDetail h1{line-height:1.35;font-size:clamp(22px,3vw,32px);margin:20px 0}
+.noticeDetail article p{white-space:pre-wrap;line-height:1.85}
+.noticeDetail aside h2{font-size:18px;margin-bottom:16px}
+.noticeDetail aside a{display:flex;gap:8px;justify-content:space-between;align-items:center;font-size:14px;line-height:1.5}
+@media(max-width:740px){
+ .noticeDetail{grid-template-columns:100%;margin-top:16px}
+ .homeSections{gap:16px;margin-top:16px}
+ .letterBox,.schoolNotices,.noticeDetail article,.noticeDetail aside{padding:16px}
+ .letterPaper{padding:16px 12px 16px 34px}
+ .letterTop h2{font-size:17px}.letterTop h2 span{width:34px;height:34px}
+ .letterTop button{font-size:12px;padding:8px}
+}
+
+.raceFilters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}
+.raceFilters button{background:white;border:1px solid #ccdcf3;color:#375478;border-radius:24px;font-size:14px}
+.raceFilters button[aria-pressed=true]{background:#155bc5;color:white;border-color:#155bc5}
+.raceGroup{color:#193b68;margin:26px 0 10px;font-size:17px}
+.pastRace{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;padding:24px}
+.pastRace h3{margin:12px 0 6px;color:#18385f;font-size:20px}
+.pastRace span{background:#eaf0fa;color:#455c79;padding:5px 10px;font-size:12px;font-weight:600;border-radius:14px}
+.pastRace p,.pastRace summary{font-size:14px;color:#536984;white-space:pre-wrap;margin:6px 0}
+.pastRace summary{cursor:pointer;color:#1459b8}

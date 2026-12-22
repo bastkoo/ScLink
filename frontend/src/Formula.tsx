@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom'
 import {MathfieldElement} from 'mathlive'
 import 'mathlive/fonts.css'
 import {Check,Keyboard,X,Sigma} from 'lucide-react'
-import {mathHtml} from './content'
+import {mathHtml} from './math'
 
 MathfieldElement.fontsDirectory=null
 MathfieldElement.soundsDirectory=null

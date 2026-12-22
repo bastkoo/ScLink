@@ -33,4 +33,20 @@ class SessionTest extends TestCase
         $this->postJson($prefix.'login', $data)->assertUnprocessable();
         $this->assertGuest();
     }
+
+    public function test_home_shows_only_the_current_users_profile_and_title(): void
+    {
+        $url = '/api/v1/auth/session?home=1';
+        $this->getJson($url)->assertJsonPath('user', null);
+        $user = User::factory()->create()->refresh();
+        $user->profile()->create(['full_name' => 'Minh Anh']);
+        $user->points()->create(['sch_points' => 42, 'star_points' => 7]);
+        $badge = \App\Models\Badge::create(['name' => 'Chăm chỉ', 'badge_type' => 'streak']);
+        $user->badges()->attach($badge, ['earned_at' => now(), 'is_displayed' => true]);
+        $this->actingAs($user)->getJson($url)->assertOk()
+            ->assertJsonPath('user.name', 'Minh Anh')->assertJsonPath('user.title', 'Chăm chỉ')
+            ->assertJsonPath('user.sch', 42)->assertJsonPath('user.stars', 7)
+            ->assertJsonMissingPath('user.email')->assertJsonMissingPath('user.password');
+        $this->getJson('/api/v1/auth/session')->assertJsonMissingPath('user.title');
+    }
 }

@@ -1,10 +1,10 @@
-.paper{border:1px solid #a3b6b3;border-radius:12px;overflow:hidden;min-width:0}
-.paper:focus-within{border-color:var(--green);box-shadow:0 0 0 2px #0a89771a}
-.formatBar,.groupTabs{display:flex;flex-wrap:wrap;gap:3px;align-items:center;padding:5px;background:#f5f9f8}
+.paper{border:1px solid #adc8e8;border-radius:12px;overflow:hidden;min-width:0}
+.paper:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px #277ade22}
+.formatBar,.groupTabs{display:flex;flex-wrap:wrap;gap:3px;align-items:center;padding:5px;background:var(--soft)}
 .formatBar{border-bottom:1px solid var(--line)}
 .formatBar button{padding:0;width:36px;min-height:35px;border-radius:6px}
 .formatBar button:nth-child(5){margin-left:auto}
-.formatBar button[aria-pressed=true],.groupTabs button[aria-pressed=true]{background:#d2ede6;color:#045c51}
+.formatBar button[aria-pressed=true],.groupTabs button[aria-pressed=true]{background:var(--active);color:var(--accent)}
 .formatBar button:disabled{opacity:.35;cursor:default}
 .writing{position:relative}
 .writing>span{position:absolute;top:13px;left:14px;color:var(--muted);font-weight:400;pointer-events:none}
@@ -12,8 +12,8 @@
 .reply .writing .tiptap{min-height:75px}
 .writing .tiptap p{margin:0;line-height:1.7;font-size:15px;color:inherit}
 .writing em,.rich em{font-style:italic;color:inherit;font-size:inherit}
-.writing .inlineMath{cursor:pointer;border-radius:5px;background:#eef9f6}
-.writing .ProseMirror-selectednode{outline:2px solid var(--green)}
+.writing .inlineMath{cursor:pointer;border-radius:5px;background:var(--soft)}
+.writing .ProseMirror-selectednode{outline:2px solid var(--accent)}
 .insertedPhoto,.postPhoto{display:block;position:relative;max-width:100%;margin:10px auto;padding:0;cursor:zoom-in}
 .insertedPhoto img,.postPhoto img{border-radius:9px;display:block;max-width:100%;height:auto;max-height:480px;object-fit:contain;margin:auto}
 .insertedPhoto button{position:absolute;top:6px;right:6px;border-radius:50%;background:white;min-height:34px;width:34px;box-shadow:0 2px 8px #0002;font-size:23px}
@@ -24,24 +24,54 @@
 .groupTabs button,.mathDialog .tools button{padding:7px 11px;font-size:13px;min-height:38px}
 .symbols{margin:14px 0;gap:6px}
 .mathDialog .symbols button{font:16px Georgia,serif;padding:6px 10px;min-height:39px}
-.mathDialog math-field{font-size:24px;min-height:76px;display:block;padding:12px;border:1px solid #80a59d;margin-bottom:14px}
+.mathDialog math-field{font-size:24px;min-height:76px;display:block;padding:12px;border:1px solid var(--muted);margin-bottom:14px}
 .mathDialog label{font-weight:600;font-size:13px}
-.mathDialog textarea{font:15px/1.6 monospace;resize:vertical;padding:10px;border:1px solid #8daba6;border-radius:9px;width:100%;min-width:0}
+.mathDialog textarea{font:15px/1.6 monospace;resize:vertical;padding:10px;border:1px solid var(--muted);border-radius:9px;width:100%;min-width:0}
 .mathDialog .tools{margin-top:14px;justify-content:space-between}
 .mathKeys{position:relative;min-height:var(--keyboard-height,0px);margin:0 -18px}
 .mathDialog:has(.mathKeys .ML__keyboard.is-visible){padding-bottom:12px}
 @media(max-width:540px){.mathDialog{padding:12px}.mathKeys{margin:0 -10px}.groupTabs button{padding:4px 8px;font-size:12px}.formatBar button{width:33px}.mathDialog .tools button{padding:6px}.writing .tiptap p{font-size:16px}}
 
 .insertedPhoto img,.postPhoto img{height:auto;max-height:none}
-.insertedPhoto .photoSize{display:flex;align-items:center;justify-content:center;gap:10px;font-size:12px;font-weight:500;color:var(--green);padding:4px 0}
-.photoSize input[type=range]{width:min(50%,220px);padding:0;height:32px;margin:0;accent-color:var(--green);cursor:ew-resize}
+.insertedPhoto .photoSize{display:flex;align-items:center;justify-content:center;gap:10px;font-size:12px;font-weight:500;color:var(--accent);padding:4px 0}
+.photoSize input[type=range]{width:min(50%,220px);padding:0;height:32px;margin:0;accent-color:var(--accent);cursor:ew-resize}
 .photoSize output{min-width:4ch;font-variant-numeric:tabular-nums}
 button.postPhoto img{width:100%}
 .commentTools{display:flex;align-items:center;gap:6px}
-.commentTools button,.showComments{font-size:13px;color:var(--green);min-height:36px;padding:0 8px}
+.commentTools button,.showComments{font-size:13px;color:var(--accent);min-height:36px;padding:0 8px}
 .commentTools .like{color:var(--muted)}
 .commentTools .like[aria-pressed=true]{color:#b62852}
-.comment.nested{margin:8px 0 8px 16px;padding:5px 0 0 14px;border-top:0;border-left:2px solid #dcece8}
+.comment.nested{margin:8px 0 8px 16px;padding:5px 0 0 14px;border-top:0;border-left:2px solid var(--line)}
 .comment.compact{margin-left:0;padding-left:0;border-left:0}
 .commentBox{margin-top:8px}
 @media(max-width:600px){.comment.nested{margin-left:6px;padding-left:8px}.comment.nested.compact{margin-left:0;padding-left:0}.commentBox .formatBar button{width:29px}}
+
+.thread{padding:0;overflow:clip}
+.postBody{padding:21px 21px 10px}
+.discussion{background:var(--soft);border-top:1px solid var(--line);padding:16px 21px}
+.discussion>h3{display:flex;gap:8px;align-items:center;color:var(--ink);margin:0;font-size:14px}
+.discussion>h3 span{background:var(--active);border-radius:12px;padding:1px 8px;font-size:12px}
+.discussion>.comment{border:0;background:white;border-radius:10px;padding:12px 14px 6px;margin-top:10px}
+.discussion .portrait{width:31px;height:31px}
+.discussion .by b{font-size:13px}
+.discussion .paper{background:white}
+.discussion .showComments{margin-top:6px}
+.channels{margin:16px 0}
+.channel{padding:26px 24px;background:linear-gradient(110deg,#e4f3ff,#b8deff);border-color:#c7e3fc}
+.channel2{background:linear-gradient(110deg,#edf4ff,#c7dcff)}
+.channel3{background:linear-gradient(110deg,#e3efff,#d8e4ff)}
+.channel h1,.channel p{max-width:58%}
+.channel:not(.channel3)::before{content:'';position:absolute;inset:0;background:url(/campus.svg) right bottom / 46% auto no-repeat;z-index:-1}
+.channel3 h1,.channel3 p{max-width:none}
+.insertedPhoto{padding:6px;border:1px solid var(--line);border-radius:10px;cursor:default}
+.insertedPhoto .photoSize{display:flex;justify-content:flex-start;gap:6px;flex-wrap:wrap;padding:0 35px 6px 4px}
+.insertedPhoto .photoSize button{position:static;width:auto;padding:0 7px;min-height:32px;border-radius:6px;font-size:12px;box-shadow:none;background:var(--canvas)}
+.insertedPhoto .photoSize button[aria-pressed=true]{color:white;background:var(--accent)}
+.insertedPhoto .photoSize input{width:auto;flex:1 1 88px;min-width:72px}
+@media(max-width:600px){
+.postBody{padding:15px 14px 6px}
+.discussion{padding:12px}
+.discussion>.comment{padding:10px}
+.channel{padding:18px 14px}
+.insertedPhoto .photoSize input{flex-basis:45%}
+}

@@ -16,6 +16,15 @@ class Post extends Model
         'user_id', 'post_type', 'title', 'content', 'is_anonymous', 'status',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(function (Post $post) {
+            if ($post->wasRecentlyCreated || $post->wasChanged(['title', 'content'])) {
+                \App\Services\Hashtags::sync($post);
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

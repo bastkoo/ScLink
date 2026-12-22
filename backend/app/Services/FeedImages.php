@@ -48,9 +48,13 @@ class FeedImages
         }
     }
 
-    public function read(string $key): string
+    public function read(string $key, bool $thumb = false): string
     {
-        $url = $this->client()->image(self::FOLDER.$key)->deliveryType('authenticated')->signUrl()->toUrl();
+        $image = $this->client()->image(self::FOLDER.$key)->deliveryType('authenticated')->signUrl();
+        if ($thumb) {
+            $image->resize(\Cloudinary\Transformation\Resize::fill()->width(192)->height(192));
+        }
+        $url = $image->toUrl();
         $response = Http::timeout(20)->connectTimeout(5)->get((string) $url);
         if (! $response->successful() || ! str_starts_with($response->header('Content-Type') ?? '', 'image/')) {
             throw new RuntimeException('Cloudinary image unavailable');

@@ -1,0 +1,56 @@
+import {api,csrf} from './feedApi'
+
+let socket:WebSocket|undefined
+let pending:((status:number)=>void)|undefined
+export const connected=()=>socket?.readyState===WebSocket.OPEN
+function update(peer?:number){
+ window.dispatchEvent(new CustomEvent('chat-update',{detail:peer}))
+ window.dispatchEvent(new Event('inbox-update'))
+}
+
+export function connectChat(){
+ let stopped=false
+ let retry=1000
+ let timer:number
+ function start(){
+   const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/scholink-chat')
+   socket=ws
+   ws.onopen=()=>{retry=1000;update()}
+   ws.onmessage=event=>{
+     const data=JSON.parse(event.data)
+     if(data.read)window.dispatchEvent(new Event('chat-seen'))
+     else if(data.activity)window.dispatchEvent(new Event('social-update'))
+     else if(data.status)pending?.(data.status)
+     else if(data.peer)update(data.peer)
+   }
+   ws.onclose=()=>{
+     if(stopped)return
+     pending?.(0)
+     window.dispatchEvent(new Event('chat-offline'))
+     timer=window.setTimeout(start,retry)
+     retry=Math.min(15000,retry*2)
+   }
+ }
+ start()
+ return ()=>{
+   stopped=true;clearTimeout(timer);pending?.(0)
+   if(socket){socket.onmessage=null;socket.close();socket=undefined}
+ }
+}
+
+export async function sendChat(to:number,content:string){
+ const token=await csrf()
+ const ws=socket
+ if(!ws||ws.readyState!==WebSocket.OPEN){
+   const form=new FormData();form.set('content',content)
+   await api('me/messages/to/'+to,'POST',form)
+   update(to);return
+ }
+ if(pending)throw new Error('Đang gửi tin nhắn trước.')
+ const status=await new Promise<number>(resolve=>{
+   const timer=setTimeout(()=>{pending?.(0);ws.close()},13000)
+   pending=code=>{clearTimeout(timer);pending=undefined;resolve(code)}
+   ws.send(JSON.stringify({to,content,csrf:token}))
+ })
+ if(status!==201)throw new Error(status===429?'Bạn gửi quá nhanh. Hãy thử lại sau.':status?'Không thể gửi. Hãy tải lại trang.':'Mất kết nối. Kiểm tra lịch sử trước khi gửi lại.')
+}

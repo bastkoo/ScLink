@@ -1,27 +1,44 @@
+import Home from './Home'
 import Loading from './Loading'
 import {lazy, Suspense} from 'react'
-import {MessageCircle, ArrowLeft} from 'lucide-react'
 import {sections, paths} from './navigation'
-import {PageHeader, Weekly, Contest} from './Shared'
+import {PageHeader} from './Shared'
 import './home.css'
 
+const Announcement=lazy(()=>import('./Announcement'))
+const Admin=lazy(()=>import('./Admin'))
+const Feature=lazy(()=>import('./Portal').then(m=>({default:m.Feature})))
+const Question=lazy(()=>import('./Question'))
+const ProfilePage=lazy(()=>import('./ProfilePage'))
 const Community = lazy(() => import('./Community'))
-const path=window.location.pathname.replace(/\/+$/,'') || '/'
-const page=path==='/cong-dong' ? 0 : paths.indexOf(path)
-document.title=(sections[page] ?? (path==='/'?'Trang chủ':'Không tìm thấy trang'))+' · SchoLink'
+const path=window.location.pathname.replace(/^\/tam-chuyen(?=\/|$)/,'/bang-tin').replace(/\/+$/,'') || '/'
+const Quiz=lazy(()=>import('./Quiz'))
+const exam=path.match(/^\/cuoc-thi\/([1-9]\d{0,15})\/(thi|bxh)$/)
+const contestSettings=path.match(/^\/quan-ly\/cuoc-thi\/([1-9]\d{0,15})\/cai-dat$/)?.[1]
+const announcement=path.match(/^\/thong-bao\/([1-9]\d{0,17})$/)?.[1]
+const member=path.match(/^\/trang-ca-nhan\/([1-9]\d{0,17})$/)?.[1]
+const channel=paths.indexOf('/'+path.split('/')[1])
+const questionId=channel>=1&&channel<=3?(path.slice(paths[channel].length).match(/^\/([1-9]\d{0,17})$/)?.[1] ??
+ (path===paths[channel]?new URLSearchParams(location.search).get('post')?.match(/^[1-9]\d{0,17}$/)?.[0]:undefined)):undefined
+const page=(path==='/cong-dong') ? 2 : paths.indexOf(path)
+const personal=exam?'Phòng thi':contestSettings?'Cài đặt cuộc thi':announcement?'Thông báo':path==='/quan-ly'?'Quản lý':path==='/tai-khoan'?'Thông tin tài khoản':path==='/trang-ca-nhan'||member?'Trang cá nhân':null
+document.title=(questionId?(channel===1?'Chi tiết câu hỏi':'Chi tiết bài viết'):personal ?? sections[page] ?? (path==='/'?'Trang chủ':'Không tìm thấy trang'))+' · SchoLink'
 
 export default function App(){
 
- if(page>=0 && page<=3)return <Suspense fallback={<Loading label="Đang tải bảng tin"/>}><Community page={page}/></Suspense>
+ if(exam)return <><PageHeader/><Suspense fallback={<Loading/>}><Quiz id={Number(exam[1])} board={exam[2]==='bxh'}/></Suspense></>
+ if(announcement)return <Suspense fallback={<Loading/>}><Announcement id={announcement}/></Suspense>
+ if(contestSettings||path==='/quan-ly')return <Suspense fallback={<Loading/>}><Admin contestId={contestSettings?Number(contestSettings):undefined}/></Suspense>
+ if(questionId)return <Suspense fallback={<Loading/>}><Question channel={channel} id={questionId}/></Suspense>
+ if(personal||page===4)return <Suspense fallback={<Loading/>}><ProfilePage member={member} path={path}/></Suspense>
+ if(page===3){location.replace('/#confession');return <Loading/>}
+ if(page===0)return <Home/>
+ if(page>=1 && page<=3)return <Suspense fallback={<Loading label="Đang tải bảng tin"/>}><Community page={page}/></Suspense>
  return <>
    <PageHeader/>
-   <main className="feature">
-    <a href="/"><ArrowLeft size={18}/> Trang chủ</a>
-    <h1>{sections[page] ?? 'Không tìm thấy trang'}</h1>
-    {page===4&&<section className="panel"><MessageCircle/><p>Nhắn tin cá nhân và nhóm đang được phát triển.</p></section>}
-    {page===5&&<Contest/>}
-    {page===6&&<Weekly/>}
-    {page>=5&&<p>Dữ liệu minh họa · Tính năng đang phát triển</p>}
+   <main className={page===5?'feature competitionPage':'feature'}>
+    {page!==5&&<h1>{sections[page] ?? 'Không tìm thấy trang'}</h1>}
+    {page>=5&&<Suspense fallback={<Loading/>}><Feature page={page}/></Suspense>}
    </main>
  </>
 }

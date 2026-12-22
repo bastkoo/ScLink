@@ -17,10 +17,33 @@ class SessionController extends Controller
             return $this->logout($request);
         }
 
+        $user = $request->user();
+        $account = $user?->only(['id', 'username']);
+        if ($user) {
+            $account['rights'] = \App\Services\Access::rights($user);
+            $account['birthdayToday'] = $user->profile?->celebratesToday() ?? false;
+            $account['avatar'] = $user->profile?->avatar;
+        }
+        if ($user && $request->boolean('home')) {
+            $user->loadMissing(['profile.school:id,name', 'profile.classRoom:id,name', 'points']);
+            $account += [
+                'name' => $user->profile?->full_name,
+                'school' => $user->profile?->school?->name,
+                'className' => $user->profile?->classRoom?->name,
+                'sch' => $user->points?->sch_points ?? 0,
+                'hearts' => \App\Services\SocialActivity::hearts($user->id),
+                'stars' => $user->points?->star_points ?? 0,
+                'title' => $user->badges()->where('badges.is_active', true)
+                    ->orderByPivot('is_displayed', 'desc')->orderByPivot('earned_at', 'desc')
+                    ->value('badges.name'),
+            ];
+        }
+
         return response()->json([
-            'user' => $request->user()?->only(['id', 'username']),
+            'user' => $account,
             'csrf' => csrf_token(),
-        ])->header('Cache-Control', 'no-store');
+        ])->header('Cache-Control', 'no-store')
+            ->header('X-Activity-Key', $user && $request->hasHeader('X-Live-Session') ? \App\Services\SocialActivity::channel($user->id) : '');
     }
 
     public function register(Request $request): JsonResponse
@@ -69,6 +92,7 @@ class SessionController extends Controller
         }
         $request->session()->regenerate();
 
+        \App\Services\Daily::record($request->user()->id,'login');
         return $this->current($request);
     }
 

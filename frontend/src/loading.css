@@ -1,6 +1,6 @@
 .loading{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:14px;font-weight:500}
 .loading svg{animation:turn .8s linear infinite;stroke-width:2.6}
-#root>.loading,.listState .loading{color:var(--green);padding:14px}
+#root>.loading,.listState .loading{color:var(--accent);padding:14px}
 #root>.loading{display:flex;min-height:70vh}
 @keyframes turn{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.loading svg{animation:none}}

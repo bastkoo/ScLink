@@ -1,0 +1,92 @@
+html{scroll-padding-top:94px}
+#root>header{position:sticky;top:0;z-index:30;box-shadow:0 2px 12px #13396809}
+.toolbar{display:flex;align-items:center;gap:9px;position:relative}
+.toolbar .utility,.toolbar .accountTrigger{display:flex;align-items:center;justify-content:center;position:relative;height:42px;padding:0;color:#274c7a}
+.toolbar .utility{width:42px;background:#edf5ff;border-radius:50%}
+.toolbar .utility:hover,.toolbar .utility[aria-expanded=true]{background:#d7eaff;color:#185bc5}
+.utility span{position:absolute;top:-5px;right:-6px;border:2px solid white;border-radius:15px;min-width:21px;text-align:center;font:700 11px/17px system-ui;background:#cc254a;color:white;padding:0 4px}
+.toolbar .accountTrigger{gap:4px;margin-left:5px;border-radius:24px}
+.accountTrigger img,.accountTrigger span{display:grid;place-items:center;object-fit:cover;width:40px;height:40px;border-radius:50%;background:#185bc5;color:white;font-size:15px}
+.profileIcon,.face,.pictureField img.avatar{aspect-ratio:1/1;flex-shrink:0;position:relative;overflow:hidden;border-radius:50%;clip-path:circle(50%);box-sizing:border-box}
+.profileIcon img,.face img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center;border-radius:50%}
+.pictureField img.avatar{width:76px;height:76px;object-fit:cover}
+.toolbar .popover{position:absolute;right:0;top:calc(100% + 11px);width:min(310px,93vw);max-height:65dvh;overflow:auto;background:white;color:#183450;border:1px solid #dce6f2;border-radius:15px;padding:8px;box-shadow:0 12px 42px #152e5121}
+.userMenu strong,.alerts h2{display:block;padding:11px 13px;border-bottom:1px solid var(--line);margin-bottom:5px;overflow-wrap:anywhere}
+.userMenu a,.userMenu button,.alerts a{display:flex;justify-content:flex-start;align-items:center;gap:11px;min-height:45px;padding:9px 12px;border-radius:9px;font-weight:500;font-size:14px}
+.userMenu a:hover,.alerts a:hover{background:#edf5ff;color:#185bc5}
+.userMenu button{color:#ae243f;width:100%}
+.userMenu svg{width:19px}
+.toolbar .alerts{width:min(356px,93vw)}
+.alerts a{display:block}
+.alerts small{display:block;margin-top:4px}
+.alerts p,.alerts .loading{padding:14px}
+.returnLink,.profileIntro a{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:14px;color:var(--accent);min-height:44px}
+.memberPage{width:min(778px,94%);margin:12px auto 68px;overflow-wrap:anywhere}
+.memberPage>.returnLink{margin-bottom:6px}
+.memberPage .panel{margin-top:0}
+.memberPage h1{font-size:25px}
+.personalCard{overflow:hidden;background:white;border:1px solid var(--line);border-radius:18px}
+.cover{height:175px;background:url(/campus.svg) right bottom / auto 100% no-repeat,linear-gradient(110deg,#e1f5ff,#acd8ff)}
+.cover img{width:100%;height:100%;object-fit:cover}
+.profileIntro{padding:0 24px 20px}
+.face{margin-top:-49px;position:relative;width:98px;height:98px;border:4px solid white;border-radius:50%;background:#d9ebff;color:#185bc5;display:grid;place-items:center;margin-bottom:10px}
+.profileIntro a{float:right;padding:0 12px;background:#edf5ff;border-radius:10px;margin-left:8px}
+.profileIntro p{margin-top:5px;color:var(--muted)}
+.profileIntro .bio{margin-top:13px;white-space:pre-wrap;color:var(--ink)}
+.personalCard dl{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;border-top:1px solid var(--line);margin:0;padding:17px 0}
+.personalCard dl>div+div{border-left:1px solid var(--line)}
+.personalCard dt{color:var(--muted);font-size:13px}
+.personalCard dd{margin:4px 0 0;font-weight:700;font-size:21px}
+.memberPage .achievements{margin:18px 0 26px}
+.achievements h2:nth-of-type(2){margin-top:18px;border-top:1px solid var(--line);padding-top:18px}
+.achievements span{display:inline-flex;padding:6px 11px;margin:10px 6px 0 0;background:#fff3cf;color:#764711;border-radius:9px;font-weight:600}
+#my-posts .tabs{margin:12px 0}
+.pageNumbers{display:flex;align-items:center;justify-content:center;gap:12px;margin:20px auto}
+.pageNumbers button{background:white;color:var(--accent);border:1px solid var(--line)}
+.pageNumbers button:disabled{cursor:default}
+.settings .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.settings label,.settings input,.settings select,.settings textarea{min-width:0;width:100%}
+.settings label{font-weight:500}
+.settings select,.settings textarea{padding:11px;border:1px solid #808998;border-radius:8px;font:inherit;font-weight:400;background:white;color:inherit}
+.settings .pictureField{align-content:start}
+.pictureField span{display:flex;gap:6px;align-items:center}
+.pictureField img{object-fit:cover;height:76px}
+.pictureField .avatar{width:76px;border-radius:50%}
+.pictureField .cover_image{width:100%;border-radius:9px}
+.settings input[type=file]{padding:7px;font-size:13px}
+.settings h2{border-top:1px solid var(--line);padding-top:18px}
+.settings p{margin-top:0}
+.settings p[role=alert]{color:#af2440}
+.inboxPage>button{margin-top:10px;color:var(--accent)}
+.inboxPage>div:not(.pageNumbers){border-top:1px solid var(--line);padding:15px}
+.inboxPage .unread{background:#edf5ff;border-left:3px solid #2268d9}
+.inboxPage p{white-space:pre-wrap}
+.inboxPage time{color:var(--muted);font-size:12px}
+@media(max-width:760px){
+html{scroll-padding-top:120px}
+.toolbar{gap:5px}
+.toolbar .utility{width:36px;height:36px}
+.toolbar .accountTrigger{padding:0;margin-left:2px}
+.accountTrigger img,.accountTrigger span{width:36px;height:36px}
+.accountTrigger svg{display:none}
+.memberPage .pair{grid-template-columns:1fr}
+.personalCard dt{font-size:11px}
+.profileIntro{padding:0 14px 16px}
+.cover{height:130px}
+.memberPage h1{font-size:21px}
+.profileIntro a{font-size:12px}
+.memberPage .settings{padding:16px}
+}
+
+.personalCard dl:has(>div:nth-child(2):last-child){grid-template-columns:repeat(2,1fr)}
+
+.toolbar .alerts{height:min(540px,68dvh);overscroll-behavior:contain;padding-top:0}
+.alerts h2{position:sticky;top:0;background:white;z-index:1;margin-top:0}
+.alerts a{line-height:1.55;overflow-wrap:anywhere}
+.alerts b{color:#1354b1}
+
+.alerts .bellHead{position:sticky;top:0;z-index:2;background:white;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.bellHead h2{font-size:15px;position:static;border:0;margin:0}
+.bellHead button{font-size:12px;color:#1759bd}
+.alerts .newNotice{background:#edf5ff;margin:3px 0}
+.alerts .newNotice:before{content:'';display:block;float:right;margin:6px 0 0 8px;border-radius:50%;width:8px;height:8px;background:#1966db}
