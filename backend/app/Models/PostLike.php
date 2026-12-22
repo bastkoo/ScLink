@@ -9,7 +9,10 @@ class PostLike extends Model
 {
     public const UPDATED_AT = null;
 
+    protected $hidden = ['guest_id'];
+
     protected $fillable = [
+        'guest_id',
         'post_id', 'user_id',
     ];
 

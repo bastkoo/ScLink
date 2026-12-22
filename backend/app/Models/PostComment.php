@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PostComment extends Model
 {
+    protected $hidden = ['guest_id'];
+
     protected $fillable = [
+        'guest_id',
         'post_id', 'user_id', 'parent_id', 'content',
     ];
 
@@ -30,5 +33,10 @@ class PostComment extends Model
     public function replies(): HasMany
     {
         return $this->hasMany(PostComment::class, 'parent_id');
+    }
+
+    public function likes(): HasMany
+    {
+        return $this->hasMany(CommentLike::class, 'comment_id');
     }
 }

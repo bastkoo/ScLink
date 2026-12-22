@@ -1,3 +1,4 @@
+import Loading from './Loading'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Eye, EyeOff, LogOut, X } from 'lucide-react'
 import confetti from 'canvas-confetti'
@@ -55,6 +56,7 @@ export default function Account(){
      body.set('_token',session.csrf)
      const data=await request(event?mode:'logout',body)
      setUser(data.user)
+     window.dispatchEvent(new Event('account-change'))
      dialog.current?.close()
      setNotice(!event?'Đã đăng xuất.':register?'Đăng ký thành công! Chào mừng bạn đến SchoLink.':'Đăng nhập thành công!')
      if(event&&register)celebrate()
@@ -76,7 +78,7 @@ export default function Account(){
  <label>Mật khẩu<span className="pass"><input type={visible?'text':'password'} autoComplete={register?'new-password':'current-password'} required minLength={register?8:1} name="password" placeholder={register?'Tối thiểu 8 ký tự':'Nhập mật khẩu'}/><button type="button" aria-label={visible?'Ẩn mật khẩu':'Hiện mật khẩu'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></span></label>
  {register&&<label>Xác nhận mật khẩu<input type={visible?'text':'password'} autoComplete="new-password" required name="password_confirmation" placeholder="Nhập lại mật khẩu"/></label>}
  {error&&<p role="alert">{error}</p>}
- <button className="primary" disabled={pending}>{pending?'Đang xử lý…':register?'Đăng ký':'Đăng nhập'}</button>
+ <button className="primary" disabled={pending}>{pending?<Loading label="?ang x? l?"/>:register?'Đăng ký':'Đăng nhập'}</button>
  </form>
  <button className="switch" disabled={pending} onClick={()=>open(register?'login':'register')}>{register?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'}</button>
  </dialog></div>

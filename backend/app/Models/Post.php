@@ -9,7 +9,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Post extends Model
 {
+    protected $hidden = ['guest_id'];
+
     protected $fillable = [
+        'guest_id',
         'user_id', 'post_type', 'title', 'content', 'is_anonymous', 'status',
     ];
 

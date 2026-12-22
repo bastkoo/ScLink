@@ -1,3 +1,4 @@
+import Loading from './Loading'
 import {lazy, Suspense} from 'react'
 import {MessageCircle, ArrowLeft} from 'lucide-react'
 import {sections, paths} from './navigation'
@@ -11,7 +12,7 @@ document.title=(sections[page] ?? (path==='/'?'Trang chủ':'Không tìm thấy 
 
 export default function App(){
 
- if(page>=0 && page<=3)return <Suspense fallback={<p role="status">Đang tải bảng tin…</p>}><Community page={page}/></Suspense>
+ if(page>=0 && page<=3)return <Suspense fallback={<Loading label="Đang tải bảng tin"/>}><Community page={page}/></Suspense>
  return <>
    <PageHeader/>
    <main className="feature">
