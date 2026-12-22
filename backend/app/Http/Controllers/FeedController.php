@@ -49,7 +49,7 @@ class FeedController extends Controller
             'avatar' => $anonymous && $sameAuthor ? null : $item->user?->profile?->avatar,
             'birthdayToday' => !($anonymous && $sameAuthor) && ($item->user?->profile?->celebratesToday() ?? false),
             'profile_id' => $anonymous && $sameAuthor ? null : $item->user?->id,
-            'author' => $anonymous && $sameAuthor ? 'Ẩn danh' : ($item->user?->username ?? 'Khách'),
+            'author' => $anonymous && $sameAuthor ? ($post->post_type === 'confession' ? 'SchoLink CONFESSTIONS' : 'Ẩn danh') : ($item->user?->username ?? 'Khách'),
             'content' => $item->content,
             'created_at' => $item->created_at,
             'likes' => (int) $item->likes_count,
@@ -64,6 +64,9 @@ class FeedController extends Controller
             'parent_id' => $item->parent_id,
             'replies' => (int) $item->replies_count,
         ] : $data + [
+            'grade' => $post->grade,
+            'subject_code' => $post->subject_code,
+            'subject' => $post->subject_name,
             'can_manage' => $this->canManage($post),
             'preview' => $post->comments->map(fn ($comment) => $this->present($comment, $post)),
             'roots' => $post->roots_count,
@@ -116,7 +119,10 @@ class FeedController extends Controller
 
     public function update(Request $request, int $post, FeedImages $cloud)
     {
-        abort_unless($this->canManage(Post::where('status', 'published')->findOrFail($post)), 403);
+        $current = Post::where('status', 'published')->findOrFail($post);
+        abort_unless($this->canManage($current), 403);
+        $classification = $current->grade && ! $request->hasAny(['grade', 'subject_code'])
+            ? [] : $this->classification($request, $current->post_type);
         $data = $request->validate([
             'content' => 'required|string|max:10000',
             'remove' => 'sometimes|array',
@@ -129,7 +135,7 @@ class FeedController extends Controller
             foreach ($data['images'] ?? [] as $upload) {
                 $files[] = $cloud->upload($upload->getRealPath());
             }
-            DB::transaction(function () use ($post, $data, $files) {
+            DB::transaction(function () use ($post, $data, $files, $classification) {
                 $item = $this->manageable($post);
                 $images = $item->images()->orderBy('sort_order')->get();
                 $remove = $data['remove'] ?? [];
@@ -144,7 +150,7 @@ class FeedController extends Controller
                 foreach ($files as $url) {
                     $item->images()->create(['image_url' => $url, 'sort_order' => $position++]);
                 }
-                $item->update(['content' => $data['content']]);
+                $item->update(['content' => $data['content']] + $classification);
             });
         } catch (Throwable $error) {
             foreach ($files as $url) {
@@ -156,9 +162,41 @@ class FeedController extends Controller
         return response()->json($this->present($this->posts()->findOrFail($post)));
     }
 
+    public function curriculum()
+    {
+        $subjects = DB::table('grade_subjects as gs')
+            ->join('subjects as s', 's.code', '=', 'gs.subject_code')
+            ->orderBy('s.name')->get(['gs.grade', 's.code', 's.name'])->groupBy('grade');
+
+        return DB::table('grades')->orderBy('grade')->get()->map(fn ($grade) => [
+            'grade' => $grade->grade, 'name' => $grade->name,
+            'subjects' => $subjects->get($grade->grade, collect())->map(fn ($s) => ['code' => $s->code, 'name' => $s->name]),
+        ]);
+    }
+
+    private function classification(Request $request, string $type): array
+    {
+        if ($type !== 'qa') {
+            return [];
+        }
+        $data = $request->validate([
+            'grade' => 'required|integer|between:1,12',
+            'subject_code' => 'required|string|max:32',
+        ], [
+            'grade.*' => 'Hãy chọn lớp từ 1 đến 12.',
+            'subject_code.*' => 'Hãy chọn môn học.',
+        ]);
+        if (! DB::table('grade_subjects')->where($data)->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['subject_code' => 'Môn học không phù hợp với lớp đã chọn.']);
+        }
+
+        return $data;
+    }
+
     private function posts()
     {
         return $this->withActivity(Post::where('status', 'published'))
+            ->addSelect(['subject_name' => DB::table('subjects')->select('name')->whereColumn('code', 'posts.subject_code')])
             ->withCount(['comments', 'comments as roots_count' => fn ($q) => $q->whereNull('parent_id')])
             ->with([
                 'images',
@@ -171,13 +209,13 @@ class FeedController extends Controller
     {
         $request->validate(['tag' => ['nullable','string','regex:/^[\pL\pM\pN_]{1,64}$/u']]);
         $tag = mb_strtolower($request->input('tag') ?? '');
-        $base = Hashtags::yearPosts()->whereIn('p.post_type',['qa','chat']);
+        $base = Hashtags::yearPosts()->whereIn('p.post_type',['qa','chat','confession']);
         $rank = (clone $base)->selectRaw('h.tag, count(*) as total')->groupBy('h.tag')
             ->orderByDesc('total')->orderBy('h.tag')->limit(10)->get();
         $related = $channels = [];
         if ($tag !== '') {
-            $channels = (clone $base)->where('h.tag',$tag)->groupBy('p.post_type')
-                ->selectRaw('p.post_type, count(*) as total')->pluck('total','post_type');
+            $channels = (clone $base)->where('h.tag',$tag)->selectRaw("CASE WHEN p.post_type = 'confession' THEN 'chat' ELSE p.post_type END AS channel, count(*) as total")
+                ->groupBy('channel')->pluck('total','channel');
             $prefix = addcslashes(mb_substr(Str::ascii($tag, 'vi'),0,3),'\\%_').'%';
             $related = $base->leftJoin('post_hashtags as selected', fn ($join) =>
                 $join->on('selected.post_id','=','h.post_id')->where('selected.tag',$tag))
@@ -234,13 +272,14 @@ class FeedController extends Controller
         $pending = $request->routeIs('confessions.submit');
         if ($pending) $data['type']='confession';
         elseif ($data['type']==='confession') Access::check('confessions.publish');
+        $classification = $this->classification($request, $data['type']);
         $files = [];
         try {
             foreach ($data['images'] ?? [] as $upload) {
                 $files[] = $cloud->upload($upload->getRealPath());
             }
-            $post = DB::transaction(function () use ($actor, $data, $files, $pending) {
-                $post = Post::create($actor + [
+            $post = DB::transaction(function () use ($actor, $data, $files, $pending, $classification) {
+                $post = Post::create($actor + $classification + [
                     'status' => $pending?'hidden':'published',
                     'post_type' => $data['type'],
                     'content' => $data['content'],

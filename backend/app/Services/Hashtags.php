@@ -19,6 +19,10 @@ class Hashtags
                 }
             }
         }
+        if (($post->post_type ?? null) === 'confession') {
+            // The generated issue number and submission references are not topics.
+            $text = preg_replace('/^(?:CONFESTION #\d+|#CFS\d+)[ \t]*$/mi', '', $text);
+        }
         $text = preg_replace('/\$\$.*?\$\$|\$[^$\n]+\$/s', ' ', $post->title.' '.$text);
         preg_match_all('/(?<![\pL\pN_#])#([\pL\pM\pN_]{1,64})(?![\pL\pM\pN_])/u', $text, $matches);
         $tags = array_unique(array_map('mb_strtolower', $matches[1]));

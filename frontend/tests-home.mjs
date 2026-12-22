@@ -11,13 +11,13 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  const {document}=window
  class Socket {close(){}}
  Object.assign(globalThis,{window,document,IS_REACT_ACT_ENVIRONMENT:true,WebSocket:Socket})
- for(const key of ['FormData','location','localStorage','HTMLElement','Node','Event','CustomEvent'])globalThis[key]=window[key]
+ for(const key of ['FormData','location','localStorage','HTMLElement','Node','Event','CustomEvent','DOMParser','MutationObserver','getComputedStyle','requestAnimationFrame','cancelAnimationFrame'])globalThis[key]=window[key]
  const {createRoot}=await import('react-dom/client')
  const root=createRoot(document.getElementById('root'))
  t.after(async()=>{await act(()=>root.unmount());window.close()})
  const {default:Home}=await vite.ssrLoadModule('/src/Home.tsx')
  await vite.ssrLoadModule('/src/Portal.tsx')
- const data={signedIn:true,contests:[],announcements:[{id:3,title:'Tin',content:'Nội dung'}],latest:{id:1,comments:0,images:[],content:'Confession'}}
+ const data={signedIn:true,contests:[],announcements:[{id:3,title:'Tin',content:'Nội dung'}],latest:{id:1,comments:0,images:[],content:'Confession #confestion #học_tập'}}
  let registered=false
  globalThis.fetch=async url=>{
    if(url.endsWith('competitions/7/register'))registered=true
@@ -33,6 +33,16 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.ok(one('.topRoutes a[href="/bang-tin"]'))
  assert.ok(one('.topRoutes a[href="/cuoc-thi"]'))
  assert.ok(!one('.raceSection,.quickLinks,.portalMain,.liveFire,.taskLine'))
+ assert.equal(one('.confessionSender').textContent,'SchoLink CONFESSTIONS')
+ assert.deepEqual([...document.querySelectorAll('.letterLink .postHashtag')].map(n=>n.textContent),['#confestion','#học_tập'])
+ window.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+ window.HTMLDialogElement.prototype.close=function(){this.open=false}
+ await vite.ssrLoadModule('/src/Editor.tsx')
+ await act(async()=>one('.letterTop button').click())
+ await wait()
+ assert.ok(one('dialog.confessionDialog[open] .editor'))
+ await act(async()=>one('.closeLetter').click())
+ assert.equal(one('.confessionDialog'),null)
  assert.equal(one('.letterLink').getAttribute('href'),'/confession/1?reply=1')
  assert.equal(one('.schoolNotices a').getAttribute('href'),'/thong-bao/3')
  const date=ms=>new Date(Date.now()+ms).toISOString().slice(0,19).replace('T',' ')

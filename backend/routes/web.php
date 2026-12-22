@@ -18,6 +18,7 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\FeedController::class)
     Route::get('questions/{id}', 'question')->whereNumber('id');
     Route::get('profiles/{id}', [\App\Http\Controllers\ProfileController::class, 'publicProfile'])->whereNumber('id');
     Route::get('profiles/{id}/posts', 'mine')->whereNumber('id');
+    Route::get('curriculum', 'curriculum');
     Route::get('posts', 'index');
     Route::post('confessions', 'store')->middleware('throttle:5,1')->name('confessions.submit');
     Route::post('posts', 'store')->middleware('throttle:10,1');
@@ -38,6 +39,8 @@ Route::prefix('api/v1/me')->middleware(\App\Http\Middleware\ActiveAccount::class
     Route::get('posts', [\App\Http\Controllers\FeedController::class, 'mine']);
     Route::post('notifications/read', [\App\Http\Controllers\InboxController::class, 'readNotifications']);
     Route::get('inbox', [\App\Http\Controllers\InboxController::class, 'overview']);
+    Route::post('connections', [\App\Http\Controllers\ConnectionController::class, 'sync'])->middleware('throttle:100,1,connection-');
+    Route::match(['put','delete'],'chats/{id}/block',[\App\Http\Controllers\ConnectionController::class,'block'])->whereNumber('id')->middleware('throttle:30,1,block-');
     Route::get('chats', [\App\Http\Controllers\InboxController::class, 'chats']);
     Route::get('chats/{id}', [\App\Http\Controllers\InboxController::class, 'history'])->whereNumber('id');
     Route::post('chats/{id}/read', [\App\Http\Controllers\InboxController::class, 'readChat'])->whereNumber('id');

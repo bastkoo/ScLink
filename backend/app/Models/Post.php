@@ -13,7 +13,7 @@ class Post extends Model
 
     protected $fillable = [
         'guest_id',
-        'user_id', 'post_type', 'title', 'content', 'is_anonymous', 'status',
+        'user_id', 'post_type', 'grade', 'subject_code', 'title', 'content', 'is_anonymous', 'status',
     ];
 
     protected static function booted(): void

@@ -87,3 +87,13 @@ button.postPhoto img{width:100%}
 .postTools button:last-child{color:#ba3030}
 .postEdit>button{width:auto;margin-left:auto}
 .postEdit .editor{margin:12px 0 0;box-shadow:none}
+
+.questionFields{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,2fr);gap:12px}
+.questionFields label{display:grid;gap:6px;font-weight:600;color:#314967;font-size:14px;min-width:0}
+.editor .questionFields select{width:100%;padding:11px 10px;color:#183a62;background:white;border:1px solid #bdd2eb;font-weight:500;text-overflow:ellipsis}
+.editor .questionFields select:disabled{background:#f3f7fc;color:#617891}
+.questionFields [role=alert]{grid-column:1/-1}
+.questionTags{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.questionTags span{padding:5px 10px;font-size:13px;border-radius:8px;background:#ebf3ff;color:#1859a3;font-weight:600}
+.questionTags span+span{background:#e1f6f3;color:#126059}
+@media(max-width:440px){.questionFields{grid-template-columns:1fr;gap:8px}}

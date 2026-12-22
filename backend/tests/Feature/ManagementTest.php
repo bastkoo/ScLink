@@ -41,10 +41,14 @@ class ManagementTest extends TestCase
         $this->actingAs($author)->postJson('/api/v1/confessions', ['type' => 'confession', 'content' => $text.'2'])->assertStatus(202);
         $other = DB::table('posts')->where('content', $text.'2')->value('id');
         $before = DB::table('posts')->where('post_type', 'confession')->where('status', 'published')->count();
+        $previous = $this->getJson('/api/v1/hashtags?tag=confestion')->json('channels.chat') ?? 0;
         $number = 1 + (int) DB::table('posts')->max('confession_number');
         $this->actingAs($this->root())->postJson('/api/v1/admin/reviews', ['ids' => [$id, $other], 'approve' => true])->assertOk()->assertJsonPath('number', $number);
         $this->assertSame($before + 1, DB::table('posts')->where('post_type', 'confession')->where('status', 'published')->count());
         $expected = "CONFESTION #$number\n\n#CFS$id\n$text\n\n#CFS$other\n".$text."2\n\n#confestion";
+        $this->getJson('/api/v1/hashtags?tag=confestion')->assertOk()->assertJsonPath('channels.chat', $previous + 1);
+        $this->getJson('/api/v1/posts?type=chat&board=1&q=%23confestion')->assertJsonPath('items.0.author', 'SchoLink CONFESSTIONS')
+            ->assertJsonPath('items.0.profile_id', null)->assertJsonPath('items.0.content', $expected);
         $this->postJson($url, ['approve' => false])->assertConflict();
         $this->getJson('/api/v1/community')->assertJsonPath('latest.content', $expected)->assertJsonMissingPath('latest.user_id');
         $this->postJson('/api/v1/confessions', ['type' => 'chat', 'content' => $text.'x'])->assertStatus(202);

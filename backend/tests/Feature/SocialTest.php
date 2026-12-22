@@ -15,7 +15,7 @@ class SocialTest extends TestCase
         $tag = 'toán'.bin2hex(random_bytes(3));
         $other = 'học'.bin2hex(random_bytes(3));
         $content = "#$tag #".mb_strtoupper($tag)." #$other";
-        $this->postJson('/api/v1/posts', ['type'=>'qa','content'=>$content])->assertCreated();
+        $this->postJson('/api/v1/posts', ['type'=>'qa','grade'=>7,'subject_code'=>'math','content'=>$content])->assertCreated();
         $this->postJson('/api/v1/posts', ['type'=>'chat','content'=>'SL1:'.json_encode([['t',"#$tag",1],['m',"#$other"]])])->assertCreated();
         $hidden = \App\Models\Post::create(['user_id'=>User::factory()->create()->id,'post_type'=>'qa','content'=>$content,'status'=>'hidden']);
         $old = \App\Models\Post::create(['user_id'=>$hidden->user_id,'post_type'=>'qa','content'=>$content]);

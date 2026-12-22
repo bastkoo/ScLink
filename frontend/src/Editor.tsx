@@ -33,8 +33,11 @@ const marks=[
   ['underline','Gạch dưới',Underline],['strike','Gạch ngang',Strikethrough]
 ] as const
 
+type Grade={grade:number;name:string;subjects:{code:string;name:string}[]}
+let curriculum:Grade[]|undefined
+
 type EditorProps={
-  initial?:{content:string;images:string[]}
+  initial?:{content:string;images:string[];grade?:number|null;subject_code?:string|null}
   page?:number;comment?:boolean;onSend:(body:FormData)=>Promise<void>
 }
 
@@ -71,6 +74,24 @@ function MentionList({editor}:{editor:TipEditor}){
 
 function Composer({page=0,comment=false,initial,onSend}:EditorProps){
  const kind=page||1
+ const question=!comment&&kind===1
+ const [grades,setGrades]=useState(curriculum)
+ const [grade,setGrade]=useState(String(initial?.grade??''))
+ const [subject,setSubject]=useState(initial?.subject_code??'')
+ const [loadError,setLoadError]=useState(false)
+ const [retry,setRetry]=useState(0)
+ useEffect(()=>{
+   if(!question||grades)return
+   const ctrl=new AbortController()
+   api<Grade[]>('curriculum','GET',undefined,ctrl.signal).then(rows=>{
+     if(ctrl.signal.aborted)return
+     if(!rows.length)throw new Error()
+     curriculum=rows;setGrades(rows)
+   }).catch(()=>{if(!ctrl.signal.aborted)setLoadError(true)})
+   return ()=>ctrl.abort()
+ },[question,grades,retry])
+ const subjects=grades?.find(row=>row.grade===Number(grade))?.subjects??[]
+ const missing=question&&!subjects.some(item=>item.code===subject)
  const [error,setError]=useState('')
  const [pending,setPending]=useState(false)
  const [formula,setFormula]=useState<{from:number;to:number;initial:string}|null>(null)
@@ -130,12 +151,16 @@ function Composer({page=0,comment=false,initial,onSend}:EditorProps){
  }
  async function submit(event:FormEvent){
    event.preventDefault()
-   if(!editor||pending||formula)return
+   if(!editor||pending||formula||missing)return
    const {content,empty}=pack(editor.getJSON())
    if((empty&&!images.length)||content.length>max){setError('Nhập nội dung hợp lệ, tối đa '+max+' ký tự tính cả định dạng.');return}
    const data=new FormData()
    data.set('content',empty?'SL1:[]':content)
    if(!comment)data.set('type',types[kind])
+   if(question){
+     data.set('grade',grade)
+     data.set('subject_code',subject)
+   }
    if(initial){
      data.set('_method','PATCH')
      for(const src of initial.images)if(!images.includes(src))data.append('remove[]',src)
@@ -157,10 +182,23 @@ function Composer({page=0,comment=false,initial,onSend}:EditorProps){
  return <form className={comment?'editor reply':'editor panel'} onSubmit={submit}>
    <fieldset disabled={pending}>
      {!comment&&<>
-       <div className="composerHead"><h2>{initial?'Chỉnh sửa bài viết':kind===1?'Đặt câu hỏi':kind===2?'Tạo bài viết':'Gửi confession'}</h2>
+       <div className="composerHead"><h2>{initial?'Chỉnh sửa bài viết':kind===1?'Đặt câu hỏi':kind===2?'Tạo bài viết':'Gửi Confession'}</h2>
          <span className={'badge b'+kind}>{sections[kind]}</span>
        </div>
-       {kind===3&&<div className="privacy"><MailHeart size={18}/>Tên bạn sẽ được ẩn. Tránh để lộ danh tính trong ảnh và nội dung.</div>}
+       {question&&<div className="questionFields">
+         <label>Lớp<select name="grade" required disabled={!grades} value={grade} onChange={e=>{
+           setGrade(e.target.value);setSubject('')
+         }}>
+           <option value="">{grades||loadError?'Chọn lớp':'Đang tải…'}</option>
+           {grades?.map(row=><option key={row.grade} value={row.grade}>{row.name}</option>)}
+         </select></label>
+         <label>Môn học<select name="subject_code" required disabled={!subjects.length} value={subject} onChange={e=>setSubject(e.target.value)}>
+           <option value="">{grade?'Chọn môn học':'Chọn lớp trước'}</option>
+           {subjects.map(item=><option key={item.code} value={item.code}>{item.name}</option>)}
+         </select></label>
+         {loadError&&<div role="alert">Chưa tải được danh sách lớp và môn. <button type="button" onClick={()=>{setLoadError(false);setRetry(n=>n+1)}}>Thử lại</button></div>}
+       </div>}
+       {kind===3&&<div className="privacy"><MailHeart size={18}/>Sau khi duyệt, bài sẽ hiển thị dưới tên SchoLink CONFESSTIONS. Hãy giữ kín thông tin cá nhân.</div>}
      </>}
      <div className="paper">
        <div className="formatBar" role="group" aria-label="Định dạng văn bản" onMouseDown={e=>e.preventDefault()}>
@@ -194,7 +232,7 @@ function Composer({page=0,comment=false,initial,onSend}:EditorProps){
          const {from,to}=editor.state.selection
          setFormula({from,to,initial:''})
        }}><Sigma size={19}/>LaTeX</button>
-       <button className="primary" disabled={pending||(editor.isEmpty&&!images.length)||!!formula}>{pending?<Loading label="Đang gửi"/>:<><Send size={16}/>{initial?'Lưu thay đổi':comment?'Gửi':kind===1?'Đăng câu hỏi':kind===3?'Gửi Confession':'Đăng bài'}</>}</button>
+       <button className="primary" disabled={pending||missing||(editor.isEmpty&&!images.length)||!!formula}>{pending?<Loading label="Đang gửi"/>:<><Send size={16}/>{initial?'Lưu thay đổi':comment?'Gửi':kind===1?'Đăng câu hỏi':kind===3?'Gửi Confession':'Đăng bài'}</>}</button>
      </div>
    </fieldset>
    {formula&&<Suspense fallback={<Loading label="Đang mở trình soạn toán"/>}>

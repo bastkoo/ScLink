@@ -160,6 +160,8 @@ class InboxController extends Controller
         $user = $request->user()->id;
         $peer = $this->people($user)->where('u.id', $id)->first();
         abort_unless($peer, 404);
+        $peer->blocked = DB::table('message_blocks')->where(['user_id'=>$user,'peer_id'=>$id])->exists();
+        $peer->restricted = $peer->blocked || DB::table('message_blocks')->where(['user_id'=>$id,'peer_id'=>$user])->exists();
         $rows = $this->rooms($user)->where('peer.user_id', $id)
             ->join('messages as m', 'm.conversation_id', '=', 'c.id')
             ->whereColumn('m.created_at', '>=', 'me.joined_at')
@@ -201,6 +203,7 @@ class InboxController extends Controller
             $members = DB::table('users')->whereIn('id', [$sender, $id])->where('status', 'active')
                 ->orderBy('id')->lockForUpdate()->pluck('id');
             abort_unless($members->count() === 2, 404);
+            abort_if(DB::table('message_blocks')->whereIn('user_id',$members)->whereIn('peer_id',$members)->exists(),403);
             $room = DB::table('conversations as c')
                 ->join('conversation_members as m', 'c.id', '=', 'm.conversation_id')
                 ->where('c.type', 'private')->groupBy('c.id')

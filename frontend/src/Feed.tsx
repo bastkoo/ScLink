@@ -31,7 +31,7 @@ function Like({item,comment=false}:{item:Entry;comment?:boolean}){
 }
 
 function By({item,kind}:{item:Entry;kind?:number}){
- const Icon=item.author==='Ẩn danh'?MailHeart:UserRound
+ const Icon=item.author==='SchoLink CONFESSTIONS'||item.author==='Ẩn danh'?MailHeart:UserRound
  return <div className="by"><span className="portrait">{item.avatar?<img src={item.avatar} loading="lazy" alt=""/>:<Icon size={20}/>}{item.birthdayToday&&<PartyHat/>}</span>
  <div><b>{item.profile_id?<a href={'/trang-ca-nhan/'+item.profile_id}>{item.author}</a>:item.author}</b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
  {kind&&<span className={'badge b'+kind}>{sections[kind]}</span>}</div>
@@ -186,6 +186,9 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
        </div>
      </details>}
    </div>
+   {!editing&&post.type==='qa'&&post.grade&&post.subject&&<div className="questionTags">
+     <span>Lớp {post.grade}</span><span>{post.subject}</span>
+   </div>}
    {failure&&<p role="alert">{failure}</p>}
    {editing?<div className="postEdit">
      <Editor initial={post} page={types.indexOf(post.type)} onSend={async body=>{

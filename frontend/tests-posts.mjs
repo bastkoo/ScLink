@@ -43,4 +43,22 @@ test('post controls, rich content, save and delete',async t=>{
  await act(async()=>one('.postTools button:last-child').click())
  assert.equal(sent[1].method,'DELETE')
  assert.equal(one('.thread'),null)
+ globalThis.fetch=async()=>Response.json([
+   {grade:9,name:'Lớp 9',subjects:[{code:'natural_science',name:'Khoa học tự nhiên'}]},
+   {grade:10,name:'Lớp 10',subjects:[{code:'physics',name:'Vật lí'}]}
+ ])
+ const {default:Editor}=await vite.ssrLoadModule('/src/Editor.tsx')
+ let submitted
+ await act(async()=>root.render(createElement(Editor,{page:1,initial:{...post,grade:9,subject_code:'natural_science'},onSend:async body=>{submitted=body}})))
+ const grade=one('select[name=grade]')
+ const subject=one('select[name=subject_code]')
+ assert.equal(subject.value,'natural_science')
+ await act(async()=>{grade.value='10';grade.dispatchEvent(new Event('change',{bubbles:true}))})
+ assert.equal(subject.value,'')
+ assert.equal(one('option[value=natural_science]'),null)
+ assert.ok(one('.editor .primary').disabled)
+ await act(async()=>{subject.value='physics';subject.dispatchEvent(new Event('change',{bubbles:true}))})
+ await act(async()=>one('form.editor').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+ assert.equal(submitted.get('grade'),'10')
+ assert.equal(submitted.get('subject_code'),'physics')
 })

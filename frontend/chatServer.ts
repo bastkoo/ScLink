@@ -1,3 +1,4 @@
+import {randomRelay} from './randomServer.ts'
 import {createHmac} from 'node:crypto'
 import {WebSocket,WebSocketServer} from 'ws'
 import type {IncomingMessage} from 'node:http'
@@ -13,6 +14,7 @@ export function refreshActivity(tags:string,read=false){
  for(const listener of listeners)listener(tags,read)
 }
 export function attachChat(server:ChatHost,api='http://127.0.0.1:8000/api/v1/'){
+ const relay=randomRelay(api)
  const sockets=new WebSocketServer({noServer:true,maxPayload:24576})
  const users=new Map<WebSocket,number>()
  const keys=new WeakMap<WebSocket,string>()
@@ -23,6 +25,7 @@ export function attachChat(server:ChatHost,api='http://127.0.0.1:8000/api/v1/'){
    }
  }
  server.on('upgrade',async(req,socket,head)=>{
+   if(req.url==='/scholink-random')return relay.upgrade(req,socket,head)
    if(req.url!=='/scholink-chat')return
    const origin=req.headers.origin
    if(!origin||!['http://'+req.headers.host,'https://'+req.headers.host].includes(origin)||!req.headers.cookie){
@@ -80,5 +83,5 @@ export function attachChat(server:ChatHost,api='http://127.0.0.1:8000/api/v1/'){
      else if(ws.readyState===WebSocket.OPEN){waiting.add(ws);ws.ping()}
    }
  },25000)
- server.once('close',()=>{listeners.delete(refresh);clearInterval(heartbeat);for(const ws of users.keys())ws.terminate();sockets.close()})
+ server.once('close',()=>{relay.close();listeners.delete(refresh);clearInterval(heartbeat);for(const ws of users.keys())ws.terminate();sockets.close()})
 }

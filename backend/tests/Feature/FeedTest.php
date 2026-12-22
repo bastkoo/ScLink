@@ -19,6 +19,20 @@ class FeedTest extends TestCase
         \App\Models\Role::firstOrCreate(['name'=>'admin'])->users()->attach($user,['assigned_at'=>now()]);
     }
 
+    public function test_question_curriculum(): void
+    {
+        $this->getJson('/api/v1/curriculum')->assertOk()->assertJsonCount(12)->assertJsonPath('11.grade', 12);
+        $url = '/api/v1/posts';
+        $body = ['type'=>'qa','content'=>'Question'];
+        $this->postJson($url, $body)->assertJsonValidationErrors(['grade','subject_code']);
+        $this->postJson($url, $body+['grade'=>2,'subject_code'=>'physics'])->assertUnprocessable();
+        $id = $this->postJson($url, $body+['grade'=>5,'subject_code'=>'primary_science'])
+            ->assertCreated()->assertJsonPath('subject','Khoa học')->json('id');
+        $this->patchJson("$url/$id", $body+['grade'=>9,'subject_code'=>'physics'])->assertUnprocessable();
+        $this->patchJson("$url/$id", $body+['grade'=>10,'subject_code'=>'physics'])->assertOk()->assertJsonPath('grade',10);
+        $this->getJson("/api/v1/questions/$id")->assertJsonPath('question.subject','Vật lí');
+    }
+
     public function test_post_changes_are_scoped_to_the_guest_session(): void
     {
         $id = $this->postJson('/api/v1/posts', ['type'=>'chat','content'=>'before'])->assertCreated()->assertJsonPath('can_manage',true)->json('id');
@@ -33,7 +47,7 @@ class FeedTest extends TestCase
     {
         $author=User::factory()->create()->refresh();
         $other=User::factory()->create()->refresh();
-        $id=$this->actingAs($author)->postJson('/api/v1/posts',['type'=>'qa','content'=>'#before'])->assertCreated()->json('id');
+        $id=$this->actingAs($author)->postJson('/api/v1/posts',['type'=>'qa','grade'=>7,'subject_code'=>'math','content'=>'#before'])->assertCreated()->json('id');
         $url="/api/v1/posts/$id";
         $item=Post::findOrFail($id);
         $item->images()->create(['image_url'=>'/image1','sort_order'=>0]);
@@ -61,7 +75,7 @@ class FeedTest extends TestCase
     {
         $base = '/api/v1/posts';
         $this->postJson($base, ['type' => 'qa', 'content' => '  '])->assertUnprocessable();
-        $post = $this->postJson($base, ['type' => 'qa', 'content' => 'Tính $x^2$'])
+        $post = $this->postJson($base, ['type' => 'qa', 'grade'=>8, 'subject_code'=>'math', 'content' => 'Tính $x^2$'])
             ->assertCreated()->assertJsonPath('author', 'Khách')->assertJsonMissingPath('guest_id')->json('id');
         $comment = $this->postJson("$base/$post/comments", ['content' => 'Đáp án'])
             ->assertCreated()->assertJsonPath('likes', 0)->json('id');
@@ -92,15 +106,15 @@ class FeedTest extends TestCase
         $cloud->shouldReceive('read')->once()->andReturn(file_get_contents($file->getRealPath()));
         $response = $this->postJson('/api/v1/posts', [
             'type' => 'confession', 'content' => 'Xin chào', 'images' => [$file],
-        ])->assertCreated()->assertJsonPath('author', 'Ẩn danh')->assertJsonMissingPath('user_id');
+        ])->assertCreated()->assertJsonPath('author', 'SchoLink CONFESSTIONS')->assertJsonMissingPath('user_id');
         $id = $response->json('id');
         $image = $response->json('images.0');
         $etag = $this->get($image)->assertOk()->headers->get('ETag');
         $this->assertNotEmpty($etag);
         $this->get($image, ['If-None-Match' => $etag])->assertStatus(304);
         $this->postJson("/api/v1/posts/$id/comments", ['content' => 'Xin chào'])
-            ->assertCreated()->assertJsonPath('author', 'Ẩn danh');
-        $this->getJson('/api/v1/posts?type=confession&q=Xin')->assertJsonPath('items.0.author', 'Ẩn danh');
+            ->assertCreated()->assertJsonPath('author', 'SchoLink CONFESSTIONS');
+        $this->getJson('/api/v1/posts?type=confession&q=Xin')->assertJsonPath('items.0.author', 'SchoLink CONFESSTIONS');
         Post::findOrFail($id)->update(['status' => 'hidden']);
         $this->get($image, ['If-None-Match' => $etag])->assertNotFound();
         $this->putJson("/api/v1/posts/$id/like")->assertNotFound();
@@ -138,7 +152,7 @@ class FeedTest extends TestCase
         $term = bin2hex(random_bytes(8));
         $this->admin(User::factory()->create()->refresh());
         foreach (['qa', 'chat', 'confession'] as $type) {
-            $this->postJson('/api/v1/posts', ['type' => $type, 'content' => $term])->assertCreated();
+            $this->postJson('/api/v1/posts', ['type' => $type, 'content' => $term] + ($type === 'qa' ? ['grade'=>3,'subject_code'=>'math'] : []))->assertCreated();
         }
         foreach (['', 'qa', 'chat', 'confession'] as $type) {
             $this->getJson("/api/v1/posts?q=$term".($type ? "&type=$type" : ''))

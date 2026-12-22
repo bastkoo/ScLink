@@ -17,6 +17,9 @@ export interface CommentItem extends Entry {
   replies:number
 }
 export interface Post extends Entry {
+  grade:number|null
+  subject_code:string|null
+  subject:string|null
   can_manage:boolean
   roots:number
   preview:CommentItem[]

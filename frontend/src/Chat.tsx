@@ -2,10 +2,11 @@ import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {ArrowLeft,MessageCircle,Search,Send,Smile,Sticker,X} from 'lucide-react'
 import {api,message} from './feedApi'
 import {connected,sendChat} from './live'
+import RandomRoom from './RandomRoom'
 import Loading from './Loading'
 import './chat.css'
 
-type Peer={id:number;username:string;full_name:string|null;avatar:string|null;unread?:number;content?:string;created_at?:string;sender_id?:number}
+type Peer={blocked?:boolean;restricted?:boolean;id:number;username:string;full_name:string|null;avatar:string|null;unread?:number;content?:string;created_at?:string;sender_id?:number}
 type Line={seen:boolean;id:number;sender_id:number;content:string|null;created_at:string}
 type History={peer:Peer;items:Line[];more:boolean}
 const stickers=[
@@ -140,13 +141,14 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
        if(last)setLines(prev=>prev.map(m=>m.id<=last.id&&m.sender_id!==id?{...m,seen:true}:m))
      }).catch(()=>{})
    }
+   window.addEventListener('social-update',refresh)
    window.addEventListener('chat-seen',seen)
    window.addEventListener('chat-bottom',bottom)
    void refresh()
    window.addEventListener('chat-update',refresh)
    document.addEventListener('visibilitychange',refresh)
    const timer=setInterval(refresh,live?45000:4000)
-   return ()=>{ctrl.abort();clearInterval(timer);window.removeEventListener('chat-bottom',bottom);window.removeEventListener('chat-seen',seen);window.removeEventListener('chat-update',refresh);document.removeEventListener('visibilitychange',refresh)}
+   return ()=>{ctrl.abort();clearInterval(timer);window.removeEventListener('chat-bottom',bottom);window.removeEventListener('social-update',refresh);window.removeEventListener('chat-seen',seen);window.removeEventListener('chat-update',refresh);document.removeEventListener('visibilitychange',refresh)}
  },[path,id,live])
  async function older(){
    setBusy(true)
@@ -164,6 +166,15 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
  return <section className="chatRoom">
    <header><button aria-label="Danh sách trò chuyện" onClick={back}><ArrowLeft/></button>
      {peer&&<a href={'/trang-ca-nhan/'+id}><Avatar peer={peer}/><div><b>{name(peer)}</b><small>@{peer.username}</small></div></a>}
+     {peer&&<button className="blockPeer" disabled={busy} onClick={async()=>{
+       if(!peer.blocked&&!window.confirm('Chặn tin nhắn với '+name(peer)+'? Hai bên sẽ không thể nhắn tin cho nhau.'))return
+       setBusy(true)
+       try{
+         await api(path+'/block',peer.blocked?'DELETE':'PUT')
+         window.dispatchEvent(new Event('chat-update'))
+       }catch(e){setError(message(e))}
+       finally{setBusy(false)}
+     }}>{peer.blocked?'Bỏ chặn':'Chặn tin nhắn'}</button>}
    </header>
    {error&&<div role="alert">{error}<button onClick={()=>window.dispatchEvent(new Event('chat-update'))}>Thử lại</button></div>}
    {peer?<><div className="chatLog" onScroll={e=>{
@@ -188,11 +199,12 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
          </div>
        </div>
      })}
-   </div><Composer to={id}/></>:!error&&<Loading/>}
+   </div>{peer.restricted?<p className="blockedNotice">{peer.blocked?'Bạn đã chặn tin nhắn với người này.':'Không thể gửi tin nhắn trong cuộc trò chuyện này.'}</p>:<Composer to={id}/>}</>:!error&&<Loading/>}
  </section>
 }
 
 function selected(){
+ if(new URLSearchParams(location.search).has('connect'))return -1
  const value=Number(new URLSearchParams(location.search).get('to'))
  return Number.isSafeInteger(value)&&value>0?value:0
 }
@@ -210,7 +222,7 @@ export default function Chat(){
  const [live,setLive]=useState(connected)
  const [error,setError]=useState('')
  function choose(next:number){
-   history.pushState(null,'',next?'/nhan-tin?to='+next:'/nhan-tin')
+   history.pushState(null,'',next===-1?'/nhan-tin?connect':next?'/nhan-tin?to='+next:'/nhan-tin')
    setId(next);setQuery('')
  }
  useEffect(()=>{
@@ -242,6 +254,7 @@ export default function Chat(){
    <aside>
      <h1>Tin nhắn</h1>
      <small className={live?'isLive':''}>{live?'Đã kết nối':'Đang kết nối lại…'}</small>
+     <button className="randomTab" aria-pressed={id===-1} onClick={()=>choose(-1)}>Kết nối ngẫu nhiên</button>
      <label><Search size={18}/><input value={query} maxLength={50} onChange={e=>setQuery(e.target.value)} placeholder="Tìm bạn học…" aria-label="Tìm bạn học"/>
        {query&&<button aria-label="Xóa tìm kiếm" onClick={()=>setQuery('')}><X size={16}/></button>}</label>
      <div className="chatList">
@@ -255,6 +268,6 @@ export default function Chat(){
          })}
      </div>
    </aside>
-   {id?<Room key={id} id={id} live={live} back={()=>choose(0)}/>:<div className="chatHint"><MessageCircle size={44}/><b>Trò chuyện cùng bạn học</b>Chọn một cuộc trò chuyện hoặc tìm bạn mới.</div>}
+   {id===-1?<RandomRoom back={()=>choose(0)}/>:id?<Room key={id} id={id} live={live} back={()=>choose(0)}/>:<div className="chatHint"><MessageCircle size={44}/><b>Trò chuyện cùng bạn học</b>Chọn một cuộc trò chuyện hoặc tìm bạn mới.</div>}
  </div>
 }

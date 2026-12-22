@@ -8,7 +8,8 @@ function equation(code:string,index:number,block=false){
 
 function textRun(text:string,mask:number){
   let body:ReactNode=text.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g).map((part,i)=>{
-    if(i%2===0)return part.split(/((?<![\p{L}\p{N}_@])@[a-zA-Z0-9_-]{1,50}(?![\p{L}\p{N}_-]))/u).map((word,j)=>j%2?<strong key={j} className="mention">{word}</strong>:word)
+    if(i%2===0)return part.split(/((?<![\p{L}\p{N}_@])@[a-zA-Z0-9_-]{1,50}(?![\p{L}\p{N}_-])|(?<![\p{L}\p{M}\p{N}_#])#[\p{L}\p{M}\p{N}_]{1,64}(?![\p{L}\p{M}\p{N}_]))/u)
+      .map((word,j)=>j%2?<strong key={j} className={word.startsWith('#')?'postHashtag':'mention'}>{word}</strong>:word)
     if(part.length>1004||i>99)return part
     const block=part.startsWith('$$')
     return equation(part.slice(block?2:1,block?-2:-1),i,block)

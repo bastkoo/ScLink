@@ -1,7 +1,7 @@
 import {FinalBoard} from './Quiz'
 import MailHeart from './MailHeart'
-import {useEffect,useState} from 'react'
-import {Flame,Megaphone,Trophy,MessageCircle,ArrowUpRight} from 'lucide-react'
+import {useEffect,useRef,useState} from 'react'
+import {X,Flame,Megaphone,Trophy,MessageCircle,ArrowUpRight} from 'lucide-react'
 import {api,message} from './feedApi'
 import Editor from './LazyEditor'
 import RichText from './RichText'
@@ -129,6 +129,25 @@ export function Feature({page}:{page:number}){
  const {data,state}=usePortal(page===5)
  return data?page===5?<Contest data={data} history/>:<Daily data={data}/>:state
 }
+function ConfessionDialog({close,sent}:{close:()=>void;sent:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null)
+ const [sending,setSending]=useState(false)
+ useEffect(()=>{
+   const el=dialog.current!
+   el.showModal()
+   return ()=>el.close()
+ },[])
+ return <dialog className="confessionDialog" aria-label="Gửi Confession" ref={dialog}
+   onCancel={e=>{e.preventDefault();if(!sending)close()}}>
+   <button type="button" className="closeLetter" aria-label="Đóng" disabled={sending} onClick={close}><X size={20}/></button>
+   <Editor page={3} onSend={async body=>{
+     setSending(true)
+     try{await api('confessions','POST',body);sent()}
+     finally{setSending(false)}
+   }}/>
+ </dialog>
+}
+
 function Confession({data}:{data:Data}){
  const [open,setOpen]=useState(false)
  const [sent,setSent]=useState(false)
@@ -137,13 +156,13 @@ function Confession({data}:{data:Data}){
  return <section className="letterBox" id="confession">
    <div className="letterTop">
      <h2><span><MailHeart size={30}/></span>Confession</h2>
-     <button aria-expanded={open} onClick={()=>{setOpen(!open);setSent(false)}}>{open?'Đóng':'+ Thêm Confession'}</button>
+     <button aria-haspopup="dialog" onClick={()=>{setOpen(true);setSent(false)}}>Gửi Confession</button>
    </div>
    {sent&&<p role="status">Đã gửi đến quản trị viên. Bài chỉ hiển thị sau khi được duyệt.</p>}
-   {open&&<><p>Quản trị viên sẽ xem nội dung trước khi đăng ẩn danh.</p>
-     <Editor page={3} onSend={async body=>{await api('confessions','POST',body);setSent(true);setOpen(false)}}/></>}
+   {open&&<ConfessionDialog close={()=>setOpen(false)} sent={()=>{setSent(true);setOpen(false)}}/>}
    {latest?<div className="letterPaper">
      <a href={'/confession/'+latest.id+'?reply=1'} className="letterLink">
+       <b className="confessionSender">SchoLink CONFESSTIONS</b>
        <RichText text={latest.content}/>
        <span><MessageCircle size={18}/>{latest.comments?latest.comments+' bình luận':'Viết bình luận'} <ArrowUpRight size={17}/></span>
      </a>

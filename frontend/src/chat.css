@@ -63,3 +63,32 @@
 .chatPage .chatShell{height:calc(100dvh - var(--chat-header,72px));min-height:0;border-radius:0;border:0}
 .chatLine .seen{font-size:11px;color:#34649b}
 .chatLine time{margin-top:6px}
+
+.chatRoom header button.blockPeer{display:flex;flex:none;margin-left:auto;color:#a03248;font-size:13px;background:#fff0f3;border-radius:10px;padding:0 12px}
+.chatRoom header a{flex:1}
+.blockedNotice,.randomRoom [role=alert]{margin:0;background:#fff4f4;padding:16px;text-align:center;color:#92334c;font-size:14px}
+.chatShell .randomTab,.randomLobby .startRandom,.randomActions button{display:flex;align-items:center;gap:8px;border-radius:12px;font-size:14px;padding:10px 16px;background:#ecf4ff;font-weight:600}
+.chatShell .randomTab{margin:14px 4px 0}
+.chatShell .randomTab[aria-pressed=true],.randomLobby .startRandom{background:#175ec9;color:#fff}
+.randomRoom{background:linear-gradient(#fff,#f1f7ff);color:#153666}
+.randomLobby{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-height:0;overflow:auto;text-align:center;padding:24px;gap:16px}
+.randomLobby>div{display:grid;place-items:center;background:#dbeafe;width:84px;height:84px;border-radius:50%;color:#1a63bf;flex:none}
+.randomLobby h2{font-size:clamp(19px,3vw,26px);margin:0}
+.randomLobby p,.randomLobby small{max-width:440px;line-height:1.65;color:#465e7c;margin:0}
+.randomLobby small{font-size:13px}
+.randomActions{display:flex;gap:8px;padding:10px 14px;background:white}
+.randomActions button[aria-pressed=true]{background:#dcf7e9;color:#126844}
+.randomActions button:last-child{margin-left:auto}
+.randomRoom .chatWrite input{background:#eff5fc;border-radius:18px;padding:0 14px}
+.randomRoom .balloon{overflow-wrap:anywhere}
+.randomRoom .chatWrite{background:white}
+@media(prefers-reduced-motion:no-preference){
+ .searchPulse{animation:randomPulse 1.7s ease-out infinite}
+ @keyframes randomPulse{from{box-shadow:0 0 0 0 #467fdf55}to{box-shadow:0 0 0 24px #467fdf00}}
+}
+@media(max-width:540px){
+ .randomActions button,.chatRoom header button.blockPeer{font-size:12px;padding:8px}
+ .randomLobby{justify-content:safe center}
+ .randomRoom header{gap:6px}
+ .randomRoom header>div{min-width:0}
+}
