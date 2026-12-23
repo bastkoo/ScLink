@@ -20,7 +20,7 @@ type Board={year:number;rank:Tag[];related:Tag[];channels:Record<string,number>}
 
 export default function Community({page}:{page:number}){
  const [user,setUser]=useState<User|null>(null)
- const [query,setQuery]=useState(()=>new URLSearchParams(location.search).get('tag')?'#'+new URLSearchParams(location.search).get('tag'):'')
+ const [query,setQuery]=useState(()=>new URLSearchParams(location.search).get('tag')?'#'+new URLSearchParams(location.search).get('tag'):new URLSearchParams(location.search).get('q')??'')
  const tag=query.trim().match(/^#([\p{L}\p{M}\p{N}_]{1,64})$/u)?.[1]?.toLowerCase()??''
  const [board,setBoard]=useState<Board>()
  const [failed,setFailed]=useState(false)
@@ -43,6 +43,7 @@ export default function Community({page}:{page:number}){
    setQuery(text);setMenu(false)
    const url=new URL(location.href)
    url.searchParams.delete('tag')
+   url.searchParams.delete('q')
    if(text.startsWith('#')&&text.length>1)url.searchParams.set('tag',text.slice(1))
    history.replaceState(null,'',url)
  }

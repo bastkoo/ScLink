@@ -36,6 +36,7 @@ const rights:Record<string,string>={'clubs.manage':'Gỡ logo và giải tán CL
 const actions:Record<string,string>={daily_checkin:'Điểm danh',login:'Đăng nhập',create_post:'Đăng bài công khai',create_qa:'Đặt câu hỏi',create_comment:'Viết bình luận',like_post:'Thích bài viết',connect_friend:'Kết nối với bạn khác nhau'}
 const statuses:Record<string,string>={draft:'Bản nháp',open:'Đã mở',ongoing:'Đang diễn ra',finished:'Kết thúc',cancelled:'Đã hủy'}
 const isAdmin=(name:string)=>['admin','super_admin'].includes(name)
+const vietnamDay=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'})
 const fields=(form:HTMLFormElement)=>Object.fromEntries(new FormData(form))
 const userStatus={active:'Hoạt động',locked:'Đã khóa',banned:'Đã cấm'}
 const roleLabels:Record<string,string>={super_admin:'Quản trị cao nhất',admin:'Quản trị viên',student:'Học sinh',moderator:'Kiểm duyệt viên',competition_creator:'Tạo cuộc thi',sch_manager:'Quản lý Sch'}
@@ -478,9 +479,14 @@ function Workspace(){
      {current[0]==='roles.manage'&&<Roles data={data} save={save}/>}
      {current[0]==='announcements.publish'&&<form onSubmit={async e=>{
        e.preventDefault();const form=e.currentTarget
-       if(await save('announcements',fields(form),'Đã đăng thông báo lên trang chủ.'))form.reset()
+       if(await save('announcements',fields(form),'Đã đăng thông báo lên trang chủ.')){
+         form.reset()
+         window.dispatchEvent(new Event('announcements-change'))
+       }
      }}><label>Tiêu đề<input required name="title" maxLength={255}/></label>
      <label>Nội dung<textarea required rows={7} name="content" maxLength={5000}/></label>
+     <label>Ngày kết thúc hiển thị (không bắt buộc)<input type="date" name="display_until" min={vietnamDay()}/></label>
+     <small>Chọn ngày để ghim dưới thanh điều hướng đến hết ngày đó theo giờ Việt Nam. Để trống để chỉ đăng trong danh sách thông báo.</small>
      <button className="primary">Đăng thông báo</button></form>}
      {current[0]==='competition.create'&&<Competitions data={data} save={save}/>}
      {current[0]==='pets.manage'&&<ManagePets pets={data.pets} save={save}/>}

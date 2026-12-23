@@ -209,9 +209,6 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
        </div>
      </details>}
    </div>
-   {!editing&&post.type==='qa'&&post.grade&&post.subject&&<div className="questionTags">
-     <span>Lớp {post.grade}</span><span>{post.subject}</span>
-   </div>}
    {failure&&<p role="alert">{failure}</p>}
    {editing?<div className="postEdit">
      <Editor initial={post} page={types.indexOf(post.type)} onSend={async body=>{
@@ -225,12 +222,17 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
      <a href={paths[types.indexOf(post.type)]+'/'+post.id} className="questionLink">
        {post.title&&<p>{post.title}</p>}
        <RichText text={post.content}/>
-       <span>Xem chi tiết {post.type==='qa'?'câu hỏi':'bài viết'} <ArrowUpRight size={16}/></span>
      </a>:<>
        {post.title&&<p>{post.title}</p>}
        <RichText text={post.content}/>
      </>}
    <Attachments images={post.images}/>
+   {post.type==='qa'&&post.grade&&post.subject&&<div className="questionTags">
+     <span>Lớp {post.grade}</span><span>{post.subject}</span>
+   </div>}
+   {!detail&&<a className="questionLink postReadMore" href={paths[types.indexOf(post.type)]+'/'+post.id}>
+       <span>Xem chi tiết {post.type==='qa'?'câu hỏi':'bài viết'} <ArrowUpRight size={16}/></span>
+   </a>}
    </>}
    <div className="actions"><Like item={post}/><button aria-expanded={open} onClick={()=>setOpen(!open)}>
      <MessageCircle size={18}/>{open?'Đóng ô nhập':'Bình luận'}</button></div>

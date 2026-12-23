@@ -205,6 +205,17 @@ export default function Portal(){
  const {data,state}=usePortal()
  if(!data)return state
  return <div className="homeSections">
+   <div className="homeShortcuts">
+   <a href="/nhan-tin?connect" className="connectBanner">
+     <ChatFriends/>
+     <div>
+       <strong>Kết nối ngẫu nhiên</strong>
+       <small>Nhắn tin, trò chuyện qua mic</small>
+       {data.tasks.filter(task=>task.action==='connect_friend').map((task,i)=>
+         <span className="connectChallenge" key={i}>{task.title} · {task.progress}/{task.target} người {task.progress>=task.target?'✓':''}</span>)}
+     </div>
+     <ArrowUpRight size={18}/>
+   </a>
    <a className="clubBanner" href="/clb">
      <svg viewBox="0 0 140 92" aria-hidden="true">
        <path d="M14 86L33 21L98 4L131 80Z" fill="#ffffff24"/>
@@ -215,21 +226,10 @@ export default function Portal(){
        </g>
        <circle cx="23" cy="12" r="4" fill="#8af1dd"/><path d="M103 72h15m-8-7v15" stroke="#fff" strokeWidth="4" strokeLinecap="round"/>
      </svg>
-     <div><strong>Câu lạc bộ</strong><small>Tìm bạn cùng sở thích và cùng nhau chinh phục Top 20.</small></div>
-     <span>Khám phá <ArrowUpRight size={18}/></span>
+     <div><strong>Câu lạc bộ</strong><small>Tìm bạn cùng sở thích</small></div>
+     <ArrowUpRight size={18}/>
    </a>
-   <div className="homeShortcuts">
-   <a href="/nhan-tin?connect" className="connectBanner">
-     <ChatFriends/>
-     <div>
-       <strong>Kết nối bạn bè ngẫu nhiên</strong>
-       <small>Gặp bạn mới, nhắn tin hoặc trò chuyện qua mic.</small>
-       {data.tasks.filter(task=>task.action==='connect_friend').map((task,i)=>
-         <span className="connectChallenge" key={i}>{task.title} · {task.progress}/{task.target} người {task.progress>=task.target?'✓':''}</span>)}
-     </div>
-     <span className="connectGo">Kết nối <ArrowUpRight size={18}/></span>
-   </a>
-   <a className="pomodoroLink" href="/pomodoro"><TomatoClock/><span>Pomodoro<small>Hẹn giờ học</small></span><ArrowUpRight size={17}/></a>
+   <a className="pomodoroLink" href="/pomodoro"><TomatoClock/><span>Pomodoro<small>Hẹn giờ học cùng âm nhạc</small></span><ArrowUpRight size={17}/></a>
    </div>
    <Contest data={data} home/>
    <Confession data={data}/>

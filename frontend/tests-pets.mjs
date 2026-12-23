@@ -46,11 +46,10 @@ test('pet wallet, paid adoption, feeding and visibility',async t=>{
  const one=s=>document.querySelector(s)
  const click=s=>act(async()=>one(s).click())
  await act(async()=>root.render(createElement(Home)))
- for(let i=0;i<12&&!one('.beanBalance a');i++)await act(async()=>new Promise(r=>setTimeout(r,60)))
- assert.match(one('.beanBalance').textContent,/10.000/)
+ for(let i=0;i<12&&!one('.accountTrigger');i++)await act(async()=>new Promise(r=>setTimeout(r,60)))
+ assert.equal(one('.beanBalance'),null)
  await click('.accountTrigger')
  assert.equal(one('.openPet').pathname,'/thu-cung')
- assert.equal(one('.beanBalance a').pathname,'/thu-cung')
  const {default:ProfilePage}=await vite.ssrLoadModule('/src/ProfilePage.tsx')
  const renderPet=async()=>{
    await act(async()=>root.render(createElement(ProfilePage,{path:'/thu-cung',key:data.sch})))

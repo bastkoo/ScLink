@@ -69,6 +69,15 @@ class ManagementTest extends TestCase
         $this->postJson('/api/v1/admin/roles', ['name' => 'anything', 'permissions' => []])->assertForbidden();
         $this->postJson('/api/v1/admin/announcements', ['title' => 'Hello', 'content' => $name])->assertOk();
         $this->getJson('/api/v1/community')->assertJsonPath('announcements.0.content', $name);
+        $today = now('Asia/Ho_Chi_Minh');
+        $notice = ['title' => $name, 'content' => 'News'];
+        $this->postJson('/api/v1/admin/announcements', $notice + ['display_until' => $today->copy()->subDay()->toDateString()])->assertUnprocessable();
+        $this->postJson('/api/v1/admin/announcements', $notice + ['display_until' => $today->toDateString()])->assertOk();
+        $this->getJson('/api/v1/announcements/active')->assertJsonPath('0.title', $name)->assertJsonMissing(['title' => 'Hello', 'display_until' => null]);
+        $this->travel(1)->day();
+        $this->getJson('/api/v1/announcements/active')->assertJsonMissing(['title' => $name]);
+        $this->getJson('/api/v1/community')->assertJsonPath('announcements.0.content', $name);
+        $this->travelBack();
         $this->actingAs($admin)->postJson("/api/v1/admin/accounts/$b->id", ['status' => 'locked'])->assertOk();
         $this->actingAs($b->fresh())->getJson('/api/v1/admin')->assertForbidden();
     }

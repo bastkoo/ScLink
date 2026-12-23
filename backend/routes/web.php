@@ -54,6 +54,7 @@ Route::prefix('api/v1/me')->middleware(\App\Http\Middleware\ActiveAccount::class
 });
 
 Route::prefix('api/v1')->controller(\App\Http\Controllers\ManagementController::class)->group(function () {
+    Route::get('announcements/active', 'activeAnnouncements');
     Route::get('announcements/{id}','announcementDetail')->whereNumber('id');
     Route::get('competitions/{id}/board', [\App\Http\Controllers\QuizController::class,'board'])->whereNumber('id');
     Route::get('community', 'community');

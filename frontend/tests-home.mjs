@@ -22,6 +22,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  globalThis.fetch=async url=>{
    if(url.endsWith('competitions/7/register'))registered=true
    if(url.includes('/auth/session'))return Response.json({user:{username:'student',birthdayToday:true},csrf:'token'})
+   if(url.endsWith('/announcements/active'))return Response.json([{id:9,title:'Thông báo mới',display_until:'2099-12-31'},{id:10,title:'Tin tiếp theo',display_until:'2099-12-31'}])
    if(url.endsWith('/community'))return Response.json({...data,serverTime:Date.now()})
    return Response.json({unread:0,notifications:[],registered})
  }
@@ -30,6 +31,12 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  await wait();await wait();await wait()
  const one=s=>document.querySelector(s)
  assert.ok(one('.profileIcon .partyHat'))
+ assert.equal(one('.noticeStrip a').pathname,'/thong-bao/9')
+ assert.equal(one('.studySearch').getAttribute('action'),'/hoi-dap')
+ assert.equal(one('.noticeStrip button'),null)
+ await act(async()=>new Promise(resolve=>setTimeout(resolve,5100)))
+ assert.equal(one('.noticeStrip a').pathname,'/thong-bao/10')
+ assert.equal(one('.noticeStrip span').textContent,'Tin tiếp theo')
  assert.ok(one('.topRoutes a[href="/bang-tin"]'))
  assert.ok(one('.topRoutes a[href="/cuoc-thi"]'))
  assert.equal(one('.topRoutes a[href="/clb"]').textContent,'Câu lạc bộ')

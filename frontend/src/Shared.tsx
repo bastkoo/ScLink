@@ -1,3 +1,4 @@
+import NoticeStrip from './NoticeStrip'
 import type {ReactNode} from 'react'
 import {BookOpen,Newspaper,Trophy,UsersRound} from 'lucide-react'
 import Account, {type AccountProps} from './Account'
@@ -12,5 +13,5 @@ export function PageHeader({children,onUser}:{children?:ReactNode}&AccountProps)
    </nav>
    {children}
    <Account onUser={onUser}/>
- </div></header>
+ </div><NoticeStrip/></header>
 }

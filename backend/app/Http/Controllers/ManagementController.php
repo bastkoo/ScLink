@@ -42,7 +42,7 @@ class ManagementController extends Controller
             ->get(['m.competition_id', 'm.medal', 'b.image_url'])->groupBy('competition_id');
 
         return response()->json([
-            'announcements' => DB::table('announcements')->latest('id')->limit(10)->get(['id', 'title', 'content'])->map(fn ($a) => [
+            'announcements' => $this->visibleAnnouncements()->latest('id')->limit(10)->get(['id', 'title', 'content'])->map(fn ($a) => [
                 'id' => $a->id, 'title' => $a->title, 'content' => Str::limit(Str::squish($a->content), 150, '…'),
             ]),
             'latest' => $latest ? ['id' => $latest->id, 'comments' => $latest->comments()->count(), 'content' => $latest->content, 'images' => $latest->images->sortBy('sort_order')->pluck('image_url')->values()] : null,
@@ -60,11 +60,23 @@ class ManagementController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
+    private function visibleAnnouncements()
+    {
+        return DB::table('announcements')->where(fn ($q) => $q->whereNull('display_until')
+            ->orWhere('display_until', '>=', now('Asia/Ho_Chi_Minh')->toDateString()));
+    }
+
+    public function activeAnnouncements()
+    {
+        return response()->json($this->visibleAnnouncements()->whereNotNull('display_until')
+            ->latest('id')->get(['id', 'title', 'display_until']))->header('Cache-Control', 'no-store');
+    }
+
     public function announcementDetail(int $id)
     {
         $item = DB::table('announcements')->select('id', 'title', 'content', 'created_at')->find($id);
         abort_unless($item, 404);
-        $recent = DB::table('announcements')->where('id', '<>', $id)->latest('id')->limit(6)->get(['id', 'title']);
+        $recent = $this->visibleAnnouncements()->where('id', '<>', $id)->latest('id')->limit(6)->get(['id', 'title']);
 
         return response()->json(compact('item', 'recent'));
     }
@@ -194,7 +206,11 @@ class ManagementController extends Controller
     public function announcement(Request $request)
     {
         Access::check('announcements.publish');
-        $values = $request->validate(['title' => 'required|string|max:255', 'content' => 'required|string|max:5000']);
+        $values = $request->validate([
+            'title' => 'required|string|max:255',
+            'content' => 'required|string|max:5000',
+            'display_until' => 'nullable|date_format:Y-m-d|after_or_equal:'.now('Asia/Ho_Chi_Minh')->toDateString(),
+        ], ['display_until.after_or_equal' => 'Ngày kết thúc phải từ hôm nay trở đi.']);
         DB::table('announcements')->insert($values + ['author_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
 
         return ['ok' => true];

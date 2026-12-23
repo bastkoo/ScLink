@@ -95,3 +95,5 @@ h3 .rich{font-size:18px;line-height:1.45}
 .equation,.inlineMath{padding-block:5px;vertical-align:middle}
 .equation .katex-display{margin:.4em 0}
 math-field,math-field::part(content){scrollbar-width:none}
+
+.postReadMore{width:fit-content;margin-top:6px}
