@@ -98,3 +98,9 @@ a.playerAvatar:is(:hover,:focus-visible) .playerPhoto{outline:2px solid #2168cd;
 .quizAudio[aria-pressed=false]{position:relative}
 .quizAudio[aria-pressed=false]::after{content:"";position:absolute;width:23px;height:2px;background:currentColor;transform:rotate(45deg);box-shadow:0 1px white}
 .quizRoom>header{flex-wrap:wrap}
+
+.quizPause{text-align:center;padding:32px 12px;color:#174e91;background:#f0f7ff;border-radius:16px;margin:22px 0}
+.quizPause h2{font-size:21px}
+.quizPause p{margin:12px 0 24px;color:#45617e}
+.quizPause b{font-variant-numeric:tabular-nums}
+.quizPause progress{display:block;width:80%;margin:16px auto}

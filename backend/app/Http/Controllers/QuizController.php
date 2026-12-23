@@ -11,12 +11,6 @@ use Illuminate\Validation\ValidationException;
 
 class QuizController extends Controller
 {
-    private function deadline($race, $attempt): Carbon
-    {
-        return Carbon::parse($attempt->started_at, 'UTC')->addMinutes($race->duration_minutes)
-            ->min(Carbon::parse($race->end_at, 'UTC'));
-    }
-
     public function play(Request $request, int $id)
     {
         $data = $request->validate([
@@ -38,38 +32,42 @@ class QuizController extends Controller
             }
             $now = now('UTC');
             $closed = $race->status === 'finished' || $now->gte($race->end_at);
-            abort_if($race->status !== 'ongoing' && $now->lt($race->start_at), 409);
+            $entered = Carbon::parse($race->start_at, 'UTC');
+            abort_if($now->lt($entered), 409);
             $questions = DB::table('competition_questions')->where('competition_id', $id)->orderBy('sort_order')->orderBy('id')->get();
             abort_if($questions->isEmpty(), 409);
             if (! $attempt) {
                 abort_if($closed || $data['action'] !== 'start' || $registration->status !== 'registered', 409);
-                $attempts->insert($key + ['started_at' => $now, 'created_at' => $now, 'updated_at' => $now, 'status' => 'in_progress']);
+                $attempts->insert($key + ['saved_ms' => 0, 'started_at' => $now, 'created_at' => $now, 'updated_at' => $now, 'status' => 'in_progress']);
                 $attempt = $attempts->first();
             }
             abort_unless($attempt->status === 'in_progress', 409);
-            $deadline = $this->deadline($race, $attempt);
-            if ($closed || $now->gte($deadline)) {
-                return $this->finish($attempt, $deadline);
+            if ($closed) {
+                return $this->finish($attempt, Carbon::parse($race->end_at, 'UTC'));
             }
-            $saved = DB::table('competition_answers')->where('submission_id', $attempt->id)->get()->keyBy('question_id');
-            $entered = Carbon::parse($attempt->started_at, 'UTC');
-            $respond = $data['action'] === 'answer';
             foreach ($questions as $index => $q) {
-                if ($previous = $saved->get($q->id)) {
-                    $entered = Carbon::parse($previous->created_at, 'UTC')->max($entered);
-
+                $until = $entered->copy()->addSeconds($q->time_seconds);
+                if ($now->gte($until)) {
+                    $entered = $until;
                     continue;
                 }
-                $until = $entered->copy()->addSeconds($q->time_seconds)->min($deadline);
-                $expired = $now->gte($until);
-                $options = DB::table('competition_options')->where('question_id', $q->id)->orderBy('option_label')->get();
-                if (! $expired && (! $respond || (int) $data['question_id'] !== $q->id)) {
-                    return ['number' => $index + 1, 'total' => $questions->count(), 'seconds' => $until->timestamp - $now->timestamp,
-                        'duration' => $until->timestamp - $entered->timestamp,
-                        'question' => ['id' => $q->id, 'text' => $q->question_text, 'points' => $q->points,
-                            'options' => $options->map(fn ($o) => ['id' => $o->id, 'label' => $o->option_label.'. '.$o->option_text])]];
+                $saved = DB::table('competition_answers')->where('submission_id', $attempt->id)->where('question_id', $q->id)->exists();
+                $respond = $data['action'] === 'answer' && (int) $data['question_id'] === $q->id;
+                $remaining = $until->getTimestampMs() - $now->getTimestampMs();
+                $timing = ['number' => $index + 1, 'total' => $questions->count(), 'seconds' => (int) ceil($remaining / 1000),
+                    'remaining_ms' => $remaining, 'duration' => $q->time_seconds];
+                if ($saved) {
+                    return $timing + ['waiting' => true];
                 }
-                $value = $expired ? '' : trim($data['value'] ?? '');
+                $options = DB::table('competition_options')->where('question_id', $q->id)->orderBy('option_label')->get();
+                if (! $respond) {
+                    return $timing + ['question' => ['id' => $q->id, 'text' => $q->question_text, 'points' => $q->points,
+                        'options' => $options->map(fn ($o) => ['id' => $o->id, 'label' => $o->option_label.'. '.$o->option_text])]];
+                }
+                $value = trim($data['value'] ?? '');
+                if ($value === '') {
+                    throw ValidationException::withMessages(['value' => 'Vui lòng nhập câu trả lời.']);
+                }
                 $option = null;
                 $correct = false;
                 if ($value !== '' && $q->question_type === 'choice') {
@@ -83,11 +81,15 @@ class QuizController extends Controller
                         ->contains(fn ($k) => $k->match_mode === 'exact' ? $value === $k->correct_answer :
                             str($value)->squish()->lower()->toString() === str($k->correct_answer)->squish()->lower()->toString());
                 }
-                $entered = $expired ? $until : $now;
                 DB::table('competition_answers')->insert(['submission_id' => $attempt->id, 'question_id' => $q->id,
                     'selected_option_id' => $option?->id, 'answer_text' => $q->question_type === 'text' && $value !== '' ? $value : null,
-                    'is_correct' => $correct, 'earned_points' => $correct ? $q->points : 0, 'created_at' => $entered, 'updated_at' => $now]);
-                $respond = false;
+                    'is_correct' => $correct, 'earned_points' => $correct ? $q->points : 0, 'created_at' => $now, 'updated_at' => $now]);
+                $attempts->update(['saved_ms' => (int) $attempt->saved_ms + $remaining, 'waiting_until' => $until, 'updated_at' => $now]);
+                if ($index + 1 === $questions->count()) {
+                    return $this->finish($attempt, $now);
+                }
+
+                return $timing + ['waiting' => true];
             }
 
             return $this->finish($attempt, $entered);
@@ -127,7 +129,7 @@ class QuizController extends Controller
 
         return [
             'title' => $race->title, 'ended' => $ended,
-            'upcoming' => ! $ended && $race->status !== 'ongoing' && now('UTC')->lt($race->start_at),
+            'upcoming' => ! $ended && now('UTC')->lt($race->start_at),
             'serverTime' => now()->getTimestampMs(),
             'end' => Carbon::parse($race->end_at, 'UTC')->toIso8601String(),
             'start' => Carbon::parse($race->start_at, 'UTC')->toIso8601String(),

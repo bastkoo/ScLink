@@ -86,11 +86,17 @@ test('birthday, home layout, countdown and contest registration',async t=>{
    {...data.contests[0],id:8,registered:true,start_at:date(-10000),end_at:date(90000)},
    {...data.contests[0],id:9,start_at:date(-100000),end_at:date(-9000)}]}
  window.confirm=()=>true
+ let auto=false,answered=false
  const previous=globalThis.fetch
  globalThis.fetch=async(url,init)=>{
-   if(url.endsWith('/board'))return Response.json({ended:url.includes('/9/'),title:'Quiz',rows:[{user_id:1,avatar:'/lan.png',name:'Lan',mine:true,score:5,seconds:25},{user_id:2,name:'An',score:4,seconds:30},{user_id:3,name:'Vy',score:3,seconds:20}]})
+   if(url.endsWith('/board'))return Response.json({registered:auto,ended:url.includes('/9/'),title:'Quiz',rows:[{user_id:1,avatar:'/lan.png',name:'Lan',mine:true,score:5,seconds:25},{user_id:2,name:'An',score:4,seconds:30},{user_id:3,name:'Vy',score:3,seconds:20}]})
    if(url.endsWith('/play')){
      const {action,value}=JSON.parse(init.body)
+     if(auto&&action==='answer'){
+       answered=true
+       return Response.json({waiting:true,seconds:1,remaining_ms:100,duration:30,number:1,total:2})
+     }
+     if(auto&&answered)return Response.json({seconds:20,duration:20,number:2,total:2,question:{id:2,text:'Next',points:2,options:[]}})
      if(action==='start')return Response.json({seconds:24,duration:80,number:1,total:1,question:{id:1,text:'Chọn A',points:5,options:[{id:4,label:'A'}]}})
      assert.equal(value,'4')
      return Response.json({score:5})
@@ -125,6 +131,15 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.equal(one('.quizRoom'),null)
  assert.equal(one('.quizResults .primary'),null)
 
+ auto=true
+ await act(async()=>root.render(createElement(Quiz,{key:'auto',id:8,board:true})))
+ assert.ok(one('.quizOption'))
+ await act(async()=>one('.quizOption').click())
+ assert.ok(one('.quizPause'))
+ assert.equal(one('.quizOption'),null)
+ await act(async()=>new Promise(resolve=>setTimeout(resolve,400)))
+ assert.match(one('.quizProgress').textContent,/2\/2/)
+ auto=false
  window.HTMLElement.prototype.scrollIntoView=()=>{}
  const many={...races,contests:Array.from({length:7},(_,i)=>({...races.contests[0],id:100+i}))}
  await act(()=>root.render(createElement(Contest,{key:'many',data:many,history:true})))

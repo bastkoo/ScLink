@@ -13,16 +13,26 @@ class CompetitionAwards
     {
         $id = $race->id;
         $entries = DB::table('competition_submissions as s')->where('s.competition_id', $id);
-        // Include timed-out drafts at their cutoff even if the participant closed the tab.
-        $cutoff = "LEAST(s.started_at + interval '".(int) $race->duration_minutes." minutes', ?::timestamp)";
+        // Subtract only the waiting time already spent, even during the current question.
+        $now = now('UTC')->min($race->end_at)->getTimestampMs();
+        $start = strtotime($race->start_at.' UTC') * 1000;
 
         return $entries->join('users as u', 'u.id', '=', 's.user_id')
             ->leftJoin('user_profiles as profile', 'profile.user_id', '=', 'u.id')
             ->whereIn('s.status', ['graded', 'in_progress'])
-            ->select('u.username', 'profile.avatar', 's.user_id', 's.started_at')
-            ->selectRaw("COALESCE(s.submitted_at,LEAST($cutoff, ?::timestamp)) as done, CASE WHEN s.status='graded' THEN s.score ELSE (SELECT COALESCE(SUM(earned_points),0) FROM competition_answers WHERE submission_id=s.id) END AS total", [$race->end_at, now()])
-            ->get()->map(fn ($r) => ['name' => $r->username, 'avatar' => $r->avatar, 'user_id' => $r->user_id, 'score' => (float) $r->total,
-                'seconds' => strtotime($r->done) - strtotime($r->started_at)])
+            ->select('u.username', 'profile.avatar', 's.user_id', 's.started_at', 's.submitted_at', 's.saved_ms', 's.waiting_until')
+            ->selectRaw("CASE WHEN s.status='graded' THEN s.score ELSE (SELECT COALESCE(SUM(earned_points),0) FROM competition_answers WHERE submission_id=s.id) END AS total")
+            ->get()->map(function ($r) use ($now, $start) {
+                if ($r->saved_ms === null) {
+                    $elapsed = ($r->submitted_at ? strtotime($r->submitted_at.' UTC') * 1000 : $now) - strtotime($r->started_at.' UTC') * 1000;
+                } else {
+                    $until = $r->waiting_until ? strtotime($r->waiting_until.' UTC') * 1000 : 0;
+                    $elapsed = max($now, $until) - $start - $r->saved_ms;
+                }
+
+                return ['name' => $r->username, 'avatar' => $r->avatar, 'user_id' => $r->user_id,
+                    'score' => (float) $r->total, 'seconds' => max(0, $elapsed) / 1000];
+            })
             ->sortBy([['score', 'desc'], ['seconds', 'asc'], ['name', 'asc'], ['user_id', 'asc']])->unique('user_id')->values();
 
     }

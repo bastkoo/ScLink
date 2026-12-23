@@ -38,7 +38,7 @@ class ManagementController extends Controller
             ->whereIn('status', $history ? ['open', 'ongoing', 'finished'] : ['open', 'ongoing'])
             ->when(! $history, fn ($q) => $q->where('end_at', '>', now()));
         $contests = $contests
-            ->orderBy('start_at')->select('id', 'title', 'status', 'description', 'start_at', 'end_at', 'duration_minutes', 'max_participants', 'prizes')
+            ->orderBy('start_at')->select('id', 'title', 'status', 'description', 'start_at', 'end_at', 'max_participants', 'prizes')
             ->selectRaw("(SELECT COUNT(*) FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.status <> 'cancelled') AS occupied")
             ->selectRaw("EXISTS(SELECT 1 FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.user_id=? AND r.status <> 'cancelled') AS registered", [$user?->id])
             ->selectRaw('(SELECT s.status FROM competition_submissions s WHERE s.competition_id=competitions.id AND s.user_id=? ORDER BY s.id DESC LIMIT 1) AS attempt', [$user?->id])
@@ -152,7 +152,7 @@ class ManagementController extends Controller
         }
         if (in_array('competition.create', $rights) || in_array('competition.manage', $rights)) {
             $data['competitions'] = DB::table('competitions')->when(! in_array('competition.manage', $rights), fn ($q) => $q->where('creator_id', $request->user()->id))
-                ->latest('id')->select('id', 'title', 'status', 'duration_minutes', 'start_at', 'end_at')
+                ->latest('id')->select('id', 'title', 'status', 'start_at', 'end_at')
                 ->selectRaw('(SELECT count(*) FROM competition_questions q WHERE q.competition_id=competitions.id) AS question_count')->get();
         }
 
@@ -304,7 +304,7 @@ class ManagementController extends Controller
             if (DB::table('competition_registrations')->where('competition_id', $id)->where('status', '<>', 'cancelled')->count() > $values['max_participants']) {
                 throw ValidationException::withMessages(['max_participants' => 'Đã có nhiều người đăng ký hơn giới hạn này.']);
             }
-            DB::table('competitions')->where('id', $id)->update($values + ['updated_at' => now()]);
+            DB::table('competitions')->where('id', $id)->update($values + $this->schedule($id, $values['start_at']) + ['updated_at' => now()]);
 
             return ['ok' => true];
         });
@@ -314,21 +314,22 @@ class ManagementController extends Controller
     {
         $data = $request->validate([
             'title' => 'required|string|max:255', 'description' => 'nullable|string|max:5000',
-            'max_participants' => 'required|integer|min:1|max:100000', 'duration_minutes' => 'required|integer|min:1|max:1440',
-            'start_at' => 'required|date_format:Y-m-d\TH:i', 'end_at' => 'required|date_format:Y-m-d\TH:i|after:start_at',
+            'max_participants' => 'required|integer|min:1|max:100000',
+            'start_at' => 'required|date_format:Y-m-d\TH:i',
             'questions' => 'prohibited',
         ]);
         unset($data['questions']);
-        $data['duration_minutes'] = $request->integer('duration_minutes');
         $data['max_participants'] = $request->integer('max_participants');
-        foreach (['start_at', 'end_at'] as $field) {
-            $data[$field] = Carbon::parse($data[$field], 'Asia/Ho_Chi_Minh')->utc();
-        }
-        if ($data['start_at']->copy()->addMinutes($data['duration_minutes'])->gt($data['end_at']) || $data['end_at']->isPast()) {
-            throw ValidationException::withMessages(['end_at' => 'Kiểm tra lại thời gian kết thúc và thời lượng làm bài.']);
-        }
+        $data['start_at'] = Carbon::parse($data['start_at'], 'Asia/Ho_Chi_Minh')->utc();
 
         return $data;
+    }
+
+    private function schedule(int $id, $start): array
+    {
+        $seconds = (int) DB::table('competition_questions')->where('competition_id', $id)->sum('time_seconds');
+
+        return ['end_at' => $seconds ? Carbon::parse($start, 'UTC')->addSeconds($seconds) : null];
     }
 
     private const MEDALS = ['gold' => 'Vàng', 'silver' => 'Bạc', 'bronze' => 'Đồng'];
@@ -375,7 +376,7 @@ class ManagementController extends Controller
                 $contest = $this->contest($request, $id, true);
                 if ($request->has('prizes')) {
                     $prizes = array_map(fn ($row) => array_map('intval', $row), $request->input('prizes'));
-                    if ($contest->prizes_paid_at || $contest->status === 'finished' || now()->gte($contest->end_at)) {
+                    if ($contest->prizes_paid_at || $contest->status === 'finished' || ($contest->status !== 'draft' && now()->gte($contest->end_at))) {
                         if ($prizes != json_decode($contest->prizes, true)) {
                             throw ValidationException::withMessages(['prizes' => 'Cuộc thi đã kết thúc hoặc đã trao thưởng.']);
                         }
@@ -424,7 +425,7 @@ class ManagementController extends Controller
         ]);
         $items = $data['questions'];
         DB::transaction(function () use ($request, $id, $items, $data) {
-            $this->contest($request, $id, true);
+            $contest = $this->contest($request, $id, true);
             $existing = DB::table('competition_questions')->where('competition_id', $id)->count();
             $edit = $data['edit'] ?? null;
             if ($edit) {
@@ -469,6 +470,7 @@ class ManagementController extends Controller
                 }
                 DB::table('competition_options')->whereIn('id', $remove)->delete();
             }
+            DB::table('competitions')->where('id', $id)->update($this->schedule($id, $contest->start_at));
 
             return $id;
         });
@@ -490,7 +492,7 @@ class ManagementController extends Controller
         }
 
         $contest->prizes = json_decode($contest->prizes);
-        $contest->prizes_locked = $contest->prizes_paid_at || $contest->status === 'finished' || now()->gte($contest->end_at);
+        $contest->prizes_locked = $contest->prizes_paid_at || $contest->status === 'finished' || ($contest->status !== 'draft' && now()->gte($contest->end_at));
         return response()->json(compact('contest', 'questions', 'medals'))->header('Cache-Control', 'private, no-store');
     }
 
@@ -498,15 +500,21 @@ class ManagementController extends Controller
     {
         Access::check('competition.manage');
         $request->validate(['status' => 'required|in:open,cancelled']);
-        $query = DB::table('competitions')->where('id', $id);
-        if ($request->status === 'open') {
-            $query->where('status', 'draft')->where('end_at', '>', now());
-            abort_unless(DB::table('competition_questions')->where('competition_id', $id)->exists(), 422);
-        } else {
-            $query->whereIn('status', Access::roles($request->user()->id)->contains('super_admin') ? ['draft', 'open', 'ongoing'] : ['draft']);
-        }
-        abort_unless($query->update(['status' => $request->status, 'updated_at' => now()]), 409);
+        return DB::transaction(function () use ($request, $id) {
+            $contest = $this->contest($request, $id, true);
+            $changes = ['status' => $request->status, 'updated_at' => now()];
+            if ($request->status === 'open') {
+                abort_unless($contest->status === 'draft', 409);
+                $changes += $this->schedule($id, $contest->start_at);
+                if (! $changes['end_at'] || $changes['end_at']->isPast()) {
+                    throw ValidationException::withMessages(['start_at' => 'Cần có câu hỏi và lịch thi chưa kết thúc. Hãy kiểm tra giờ bắt đầu.']);
+                }
+            } else {
+                abort_unless(in_array($contest->status, ['draft', 'open', 'ongoing']), 409);
+            }
+            DB::table('competitions')->where('id', $id)->update($changes);
 
-        return ['ok' => true];
+            return ['ok' => true];
+        });
     }
 }

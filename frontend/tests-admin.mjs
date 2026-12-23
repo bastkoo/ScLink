@@ -19,6 +19,7 @@ test('admin tabs, forms and staged publishing',async t=>{
  const {default:Admin}=await vite.ssrLoadModule('/src/Admin.tsx')
  const rights=['users.lock','roles.manage','announcements.publish','competition.create','competition.manage','missions.manage','confessions.publish']
  const data={self:1,root:true,rights,totals:{active:1},accounts:{total:1,current_page:1,last_page:1,data:[{id:2,username:'Test',user_roles:[],status:'active'}]},roles:[],permissions:[],missions:[],reviews:[1,2].map(id=>({id,images:[],content:'Post '+id})),competitions:[]}
+ let settingsReads=0
  const sent=[]
  globalThis.fetch=async (url,{method,body})=>{
    const path=url.split('/api/v1/')[1]
@@ -31,7 +32,8 @@ test('admin tabs, forms and staged publishing',async t=>{
      if(path==='admin/competitions')data.competitions=[{id:1,title:'Test',status:'draft',start_at:'2027-01-01 01:00:00',end_at:'2027-01-02 01:00:00',question_count:0}]
      return Response.json({ok:true})
    }
-   return Response.json(path.startsWith('auth/session')?{user:{username:'TestAdmin',rights},csrf:'token'}:path==='admin'?data:path==='admin/competitions/1'?{contest:data.competitions[0],questions:[],medals:{}}:{unread:0,notifications:[]})
+   if(path==='admin/competitions/1')settingsReads++
+   return Response.json(path.startsWith('auth/session')?{user:{username:'TestAdmin',rights},csrf:'token'}:path==='admin'?data:path==='admin/competitions/1'?{contest:data.competitions[0],questions:sent.some(([path])=>path==='admin/competitions/1/questions')?[{id:1,question_type:'text',time_seconds:20,points:1,question_text:'Question',options:[],answers:[]}]:[],medals:{}}:{unread:0,notifications:[]})
  }
  const wait=()=>act(async()=>{await new Promise(resolve=>setTimeout(resolve,35))})
  const one=selector=>{const el=document.querySelector(selector);assert.ok(el,selector);return el}
@@ -63,6 +65,8 @@ test('admin tabs, forms and staged publishing',async t=>{
  await tab(4)
  assert.equal(document.querySelectorAll('.quizFields').length,0)
  assert.equal(document.querySelectorAll('input[type=file]').length,3)
+ assert.equal(document.querySelector('[name=end_at]'),null)
+ assert.equal(document.querySelector('[name=duration_minutes]'),null)
  await submit(one('.manageGrid form'),'competitions')
  assert.equal(one('.adminItem a').getAttribute('href'),'/quan-ly/cuoc-thi/1/cai-dat')
  assert.equal(document.querySelectorAll('.quizFields').length,0)
@@ -72,6 +76,12 @@ test('admin tabs, forms and staged publishing',async t=>{
  document.querySelectorAll('[name=option]').forEach((el,i)=>el.value='Answer '+i)
  await submit(one('.quizFields').closest('form'),'competitions/1/questions')
  assert.equal(sent.at(-1)[1].questions[0].answer,'Answer 0')
+ await wait()
+ globalThis.confirm=()=>true
+ const before=settingsReads
+ await click(one('.publishContest button'))
+ assert.equal(settingsReads,before)
+ assert.equal(one('.examEditor .examReturn').getAttribute('href'),'/cuoc-thi/1')
  await act(()=>root.render(createElement(Admin)))
  await wait();await wait()
  await tab(5)

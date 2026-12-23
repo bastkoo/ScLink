@@ -50,7 +50,7 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
  const start=Date.parse(race.start_at.replace(' ','T')+'Z')
  const end=Date.parse(race.end_at.replace(' ','T')+'Z')
  const ended=race.status==='finished'||now>=end
- const started=now>=start||race.status==='ongoing'
+ const started=now>=start
  const registered=race.registered||saved
  const full=race.occupied>=race.max_participants
  async function register(){
@@ -67,7 +67,7 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
  if(ended)return <article className="pastRace">
    <div> <span>Đã kết thúc</span><h3><a className="raceDetailLink" href={'/cuoc-thi/'+race.id}>{race.title}</a></h3>
      <p>{local(race.start_at)} – {local(race.end_at)}</p>
-     <p>{race.questions} câu · {race.duration_minutes} phút · {race.occupied} lượt đăng ký</p>
+     <p>{race.questions} câu · {race.occupied} lượt đăng ký</p>
 
    </div>
    <FinalBoard id={race.id}/>
@@ -77,7 +77,7 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
      <div className="raceFlag"><Trophy size={17}/>{started?'Đang diễn ra':'Sắp diễn ra'}</div>
      <h3><a className="raceDetailLink" href={'/cuoc-thi/'+race.id}>{race.title}</a></h3>
      {race.description&&<p>{race.description}</p>}
-     <p>{race.questions} câu · {race.duration_minutes} phút · {race.occupied}/{race.max_participants} đã đăng ký</p>
+     <p>{race.questions} câu · {race.occupied}/{race.max_participants} đã đăng ký</p>
      <div className="prizeLine">{Object.entries({gold:'Vàng',silver:'Bạc',bronze:'Đồng'}).map(([k,label],i)=>{
        const prize=race.prizes?.[i]
        if(!race.medals?.[k]&&!prize?.beans&&!prize?.sch)return null
@@ -88,7 +88,7 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
        {!signedIn?<button className="primary" onClick={()=>window.dispatchEvent(new Event('scholink-login'))}>Đăng nhập để thi</button>
        :registered&&race.attempt!=='graded'?<a className="primary" href={'/cuoc-thi/'+race.id+'/thi'}>{race.attempt==='in_progress'?'Tiếp tục thi':'Vào thi'}</a>
        :<span>{race.attempt==='graded'?'Đã hoàn thành':'Đã đóng đăng ký'}</span>}
-     </div>:registered?<b className="raceJoined">✓ Đã đăng ký</b>:!started&&<button disabled={busy||full} className="primary" onClick={register}>
+     </div>:registered?<a className="raceJoined" href={'/cuoc-thi/'+race.id}>✓ Đã đăng ký · Vào phòng chờ</a>:!started&&<button disabled={busy||full} className="primary" onClick={register}>
        {busy?'Đang đăng ký…':full?'Đã đủ người':'Đăng ký ngay'}</button>}
 
    </div>
@@ -108,9 +108,25 @@ export function Contest({data,home=false,history=false}:{data:Data;home?:boolean
    return ()=>clearInterval(timer)
  },[data.contests.length])
  const now=clock+data.clockOffset
+ const queued=useRef(new Set<number>())
+ useEffect(()=>{
+   if(!home&&!history)return
+   for(const race of data.contests){
+     const start=Date.parse(race.start_at.replace(' ','T')+'Z')
+     const end=Date.parse(race.end_at.replace(' ','T')+'Z')
+     if(!race.registered||race.attempt==='graded'||race.status==='finished'||now>=end){
+       queued.current.delete(race.id)
+     }else if(now<start){
+       queued.current.add(race.id)
+     }else if(queued.current.delete(race.id)){
+       window.location.assign('/cuoc-thi/'+race.id)
+       break
+     }
+   }
+ },[home,history,data.contests,now])
  function phase(c:Race){
    if(c.status==='finished'||Date.parse(c.end_at.replace(' ','T')+'Z')<=now)return 'past'
-   return c.status==='ongoing'||Date.parse(c.start_at.replace(' ','T')+'Z')<=now?'live':'soon'
+   return Date.parse(c.start_at.replace(' ','T')+'Z')<=now?'live':'soon'
  }
  const groups=[
    {key:'live',label:'Đang diễn ra',items:data.contests.filter(c=>phase(c)==='live')},

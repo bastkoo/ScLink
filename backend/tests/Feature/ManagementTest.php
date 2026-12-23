@@ -176,9 +176,10 @@ class ManagementTest extends TestCase
 
     public function test_timed_questions_and_official_lock(): void
     {
+        $this->travelTo(now('UTC')->startOfSecond());
         $creator=User::factory()->create()->refresh();
         Role::firstOrCreate(['name'=>'admin'])->users()->attach($creator,['assigned_at'=>now()]);
-        $id=DB::table('competitions')->insertGetId(['creator_id'=>$creator->id,'title'=>'Timer','duration_minutes'=>5,'max_participants'=>10,'start_at'=>now()->subMinute(),'end_at'=>now()->addHour(),'status'=>'draft']);
+        $id=DB::table('competitions')->insertGetId(['creator_id'=>$creator->id,'title'=>'Timer','duration_minutes'=>5,'max_participants'=>10,'start_at'=>now(),'end_at'=>now()->addHour(),'status'=>'draft']);
         $url="/api/v1/admin/competitions/$id";
         $question=['text'=>'First','answer'=>'Secret','points'=>2,'type'=>'text','seconds'=>15];
         $this->actingAs($creator)->postJson("$url/questions",['questions'=>[$question,array_replace($question,['text'=>'Second'])]])->assertOk();
@@ -193,24 +194,36 @@ class ManagementTest extends TestCase
         DB::table('competition_registrations')->insert(['competition_id'=>$id,'user_id'=>$user->id,'registered_at'=>now(),'status'=>'registered']);
         $play="/api/v1/competitions/$id/play";
         $this->actingAs($user)->postJson($play,['action'=>'start'])->assertOk()->assertJsonPath('seconds',10)->assertJsonMissing(['text'=>'Second'])->assertDontSee('Secret');
-        $this->travel(12)->seconds();
+        $this->assertDatabaseHas('competitions', ['id'=>$id, 'end_at'=>now()->addSeconds(25)]);
+        $fast=User::factory()->create()->refresh();
+        DB::table('competition_registrations')->insert(['competition_id'=>$id,'user_id'=>$fast->id,'registered_at'=>now(),'status'=>'registered']);
+        $this->travel(2)->seconds();
+        $this->actingAs($fast)->postJson($play,['action'=>'start'])->assertJsonPath('seconds',8);
+        $this->postJson($play,['action'=>'answer','question_id'=>$qid,'value'=>'Secret'])->assertJsonPath('waiting',true)->assertJsonMissingPath('question');
+        $this->travel(4)->seconds();
+        $this->postJson($play,['action'=>'start'])->assertJsonPath('waiting',true)->assertJsonPath('seconds',4);
+        $this->getJson("/api/v1/competitions/$id/board")->assertJsonPath('rows.0.seconds',2);
+        $this->actingAs($user);
+        $this->travel(6)->seconds();
         $late=['action'=>'answer','question_id'=>$qid,'value'=>'Secret'];
         $second=$this->postJson($play,$late)->assertJsonPath('number',2)->assertJsonPath('seconds',13)->assertJsonPath('duration',15)->assertDontSee('Secret');
         $this->postJson($play,$late)->assertJsonPath('number',2);
         $this->postJson($play,['action'=>'answer','question_id'=>$second->json('question.id'),'value'=>'Secret'])->assertJsonPath('score',2);
+        $this->actingAs($fast)->postJson($play,['action'=>'answer','question_id'=>$second->json('question.id'),'value'=>'wrong'])->assertJsonPath('score',2);
+        $this->travel(15)->seconds();
+        $this->getJson("/api/v1/competitions/$id/board")->assertJsonPath('rows.0.user_id',$fast->id)
+            ->assertJsonPath('rows.0.seconds',4)->assertJsonPath('rows.1.seconds',12);
     }
 
     public function test_contest_draft_and_publish(): void
     {
-        $payload = ['title' => 'Quiz '.bin2hex(random_bytes(4)), 'duration_minutes' => 10, 'max_participants' => 12,
+        $payload = ['title' => 'Quiz '.bin2hex(random_bytes(4)), 'max_participants' => 12,
             'start_at' => now('Asia/Ho_Chi_Minh')->addDay()->format('Y-m-d\TH:i'),
-            'end_at' => now('Asia/Ho_Chi_Minh')->addDays(2)->format('Y-m-d\TH:i'),
             'questions' => [['text' => 'First', 'type' => 'choice', 'options' => ['Right', 'Wrong'], 'points' => 1, 'answer' => 'Right'],
                 ['text' => 'Second', 'type' => 'text', 'points' => 2, 'answer' => 'Blue']]];
         $questions = $payload['questions'];
         $this->actingAs($this->root())->postJson('/api/v1/admin/competitions', $payload)->assertUnprocessable();
         unset($payload['questions']);
-        $payload['duration_minutes'] = '10';
         $payload['max_participants'] = '12';
         $payload['prizes'] = array_fill(0,3,['sch'=>2,'beans'=>3]);
         $id = $this->post('/api/v1/admin/competitions', $payload, ['Accept' => 'application/json'])->assertOk()->json('id');

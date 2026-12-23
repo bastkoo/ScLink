@@ -6,9 +6,12 @@ import {celebrate,useQuizSound} from './quizEffects'
 import './quiz.css'
 
 type Row={user_id:number;avatar:string|null;name:string;score:number;seconds:number;mine:boolean}
-type Paper={duration:number;number:number;total:number;seconds:number;question:{id:number;text:string;points:number;options:{id:number;label:string}[]}}
+type Paper={duration:number;number:number;total:number;seconds:number;remaining_ms?:number;waiting?:boolean;question?:{id:number;text:string;points:number;options:{id:number;label:string}[]}}
 type Result={score:number}
-const clock=(s:number)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+const clock=(s:number)=>{
+ const ms=Math.round(s*1000)
+ return Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
+}
 
 const boardInterval=60_000
 type Board={end:string;serverTime:number;upcoming:boolean;registered:boolean;start:string;description:string|null;rows:Row[];title:string;ended:boolean}
@@ -136,10 +139,11 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
  const warned=useRef('')
  const finished=useRef(false)
  const duration=paper?.duration??paper?.seconds??0
- const low=!!paper&&left<=duration*.3
- const {muted,setMuted,musicOn,setMusicOn,play}=useQuizSound(!board,!!paper&&!data?.ended&&!error,low)
+ const playing=!!data&&!data.upcoming&&!data.ended&&(!board||data.registered)
+ const low=!!paper&&!paper.waiting&&left<=duration*.3
+ const {muted,setMuted,musicOn,setMusicOn,play}=useQuizSound(playing||score!==undefined,!!paper&&!data?.ended&&!error,low)
  useEffect(()=>{
-   const beat=paper?.question.id+'-'+left
+   const beat=paper?.question?.id+'-'+left
    if(low&&left>0&&paper&&!busy&&!error&&!data?.ended&&warned.current!==beat){
      warned.current=beat
      play('reminder',left)
@@ -162,22 +166,25 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
    }
  },[play])
  useEffect(()=>{
-   if(board)return
+   if(!playing||score!==undefined)return
    const ctrl=new AbortController()
    api<Paper|Result>(endpoint,'POST',{action:'start'},ctrl.signal).then(result=>{
      if(!ctrl.signal.aborted)accept(result)
    }).catch(e=>{if(!ctrl.signal.aborted)setError(message(e))})
    return ()=>ctrl.abort()
- },[endpoint,board,reload,accept])
+ },[endpoint,playing,reload,accept,score])
  useEffect(()=>{
    if(!paper)return
-   const deadline=Date.now()+paper.seconds*1000
-   const timer=window.setInterval(()=>{
-     const seconds=Math.max(0,Math.ceil((deadline-Date.now())/1000))
+   const deadline=Date.now()+(paper.remaining_ms??paper.seconds*1000)
+   let timer:number
+   function tick(){
+     const ms=Math.max(0,deadline-Date.now())
+     const seconds=Math.ceil(ms/1000)
      setLeft(seconds)
-     if(!seconds)window.clearInterval(timer)
-   },200)
-   return ()=>window.clearInterval(timer)
+     if(seconds)timer=window.setTimeout(tick,ms-(seconds-1)*1000)
+   }
+   tick()
+   return ()=>window.clearTimeout(timer)
  },[paper])
  useEffect(()=>{
    if(!paper||left||busy||error)return
@@ -188,27 +195,28 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
    return ()=>ctrl.abort()
  },[paper,left,busy,error,endpoint,accept])
  async function answer(input:string){
-   if(!paper||busy||!left)return
+   if(!paper?.question||busy||!left)return
    setBusy(true);setError('')
    try{
      const result=await api<Paper|Result>(endpoint,'POST',{action:'answer',question_id:paper.question.id,value:input})
-     if(!('score' in result))play('answer')
+     if('waiting' in result&&result.waiting)play('answer')
      accept(result,true)
-     successToast('score' in result?'Đã nộp bài.':'Đã ghi nhận câu trả lời.')
+     if('score' in result)successToast('Đã nộp bài.')
+     else if(!result.waiting)errorToast('Câu trước đã hết giờ. Đã chuyển sang câu hiện tại.')
    }
    catch(e){errorToast(message(e))}
    finally{setBusy(false)}
  }
- if(board||data?.ended)return <main className="quizResults">
+ if(data?.ended||(!playing&&score===undefined))return <main className="quizResults">
    <article className="quizBoard">
      <h1>{data?.title||'Chi tiết cuộc thi'}</h1>
+     {score!==undefined&&<p className="quizScore">Chúc mừng bạn đã hoàn thành cuộc thi! · {score} điểm</p>}
      {warning}
      {!data?!warning&&<p>Đang tải…</p>:data.upcoming?<section>
        <p>{data.description}</p>
        <Waiting data={data}/>
        {data.registered?<strong>Đã đăng ký</strong>:<a href="/cuoc-thi">Xem danh sách để đăng ký</a>}
      </section>:<>
-       {!data.ended&&data.registered&&<a className="primary" href={'/cuoc-thi/'+id+'/thi'}>{data.rows.some(r=>r.mine)?'Tiếp tục thi':'Vào thi'}</a>}
        {data.ended&&<Podium rows={data.rows}/>}
        {(!data.ended||data.rows.length>0)&&<h2><Trophy size={21}/> {data.ended?'Bảng xếp hạng TOP 15':'Bảng xếp hạng'}</h2>}
        {data.rows.length?<Ranking rows={data.ended?data.rows.slice(0,15):data.rows}/>:!data.ended&&<p>Chưa có người vào thi.</p>}
@@ -224,12 +232,17 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
          <button className="quizAudio" aria-label={muted?"Bật âm thanh":"Tắt âm thanh"} title={muted?"Bật âm thanh":"Tắt âm thanh"} onClick={()=>setMuted(!muted)}>{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}</button>
        </div><a href="/cuoc-thi">Cuộc thi vui</a></header>
      {error&&<p role="alert">{error} <button onClick={()=>{setError('');setPaper(undefined);setReload(n=>n+1)}}>Thử lại</button></p>}
-     {score!==undefined?<p className="quizScore">Chúc mừng bạn đã hoàn thành cuộc thi! · {score} điểm</p>:paper&&q?<section>
+     {score!==undefined?<p className="quizScore">Chúc mừng bạn đã hoàn thành cuộc thi! · {score} điểm</p>:paper?.waiting?<section className="quizPause">
+       <h2>Đã ghi nhận câu trả lời</h2>
+       <p>Câu {paper.number}/{paper.total} · Thời gian chờ không tính vào kết quả.</p>
+       <b role="timer">{left?'Câu tiếp theo sau '+left+' giây':'Đang mở câu tiếp theo…'}</b>
+       <progress max={duration} value={left}/>
+     </section>:paper&&q?<section>
        <div className="quizProgress"><b>Câu {paper.number}/{paper.total}</b><b className={low?"quizLow":undefined} role="timer">{left} giây</b></div>
        <progress max={duration} value={left}/>
        <fieldset disabled={busy||!left} key={q.id}>
          <legend>{q.points} điểm</legend><p>{q.text}</p>
-         {q.options.length?<><small>Chọn một phương án để chuyển câu ngay.</small>
+         {q.options.length?<><small>Chọn một phương án. Câu tiếp theo mở cùng lúc cho cả phòng.</small>
            {q.options.map(o=><button key={o.id} className="quizOption" onClick={()=>void answer(String(o.id))}>{o.label}</button>)}</>:
            <form onSubmit={e=>{e.preventDefault();void answer(value)}}>
              <textarea required maxLength={4000} aria-label="Câu trả lời" placeholder="Nhập câu trả lời" value={value} onChange={e=>setValue(e.target.value)}/>

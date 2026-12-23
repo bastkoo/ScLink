@@ -27,7 +27,7 @@ type Data={
  reviews:{id:number;content:string;images:string[]}[]
  pets:PetType[]
  missions:{id:number;title:string;action_type:string;target_count:number;is_active:boolean}[]
- competitions:{question_count:number;id:number;title:string;status:string;duration_minutes:number;start_at:string;end_at:string}[]
+ competitions:{question_count:number;id:number;title:string;status:string;start_at:string;end_at:string|null}[]
 }
 type Save=(path:string,body:Record<string,unknown>|FormData,notice?:string)=>Promise<boolean>
 const panels=[
@@ -151,7 +151,7 @@ function QuestionFields({n,remove,q}:{n:number;remove?:()=>void;q?:Exam['questio
 const medalNames={gold:'Vàng',silver:'Bạc',bronze:'Đồng'}
 type Exam={
  medals:Record<string,string>
- contest:{prizes?:Prize[];prizes_locked?:boolean;title:string;description:string|null;max_participants:number;status:string;start_at:string;end_at:string;duration_minutes:number}
+ contest:{prizes?:Prize[];prizes_locked?:boolean;title:string;description:string|null;max_participants:number;status:string;start_at:string;end_at:string|null}
  questions:{id:number;question_type:string;time_seconds:number;question_text:string;points:number;options:{option_text:string;option_label:string;is_correct:boolean}[];answers:{correct_answer:string}[]}[]
 }
 function Medal({name,title,url,editable}:{name:string;title:string;url?:string;editable:boolean}){
@@ -201,6 +201,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
    }catch(e){errorToast(message(e));return false}
    finally{setBusy(false)}
  }
+ const [published,setPublished]=useState(false)
  const [exam,setExam]=useState<Exam>()
  const [error,setError]=useState('')
  const [version,reload]=useState(0)
@@ -227,6 +228,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
      setKeys([1]);reload(v=>v+1)
    }
  }
+ if(published)return <section className="panel examEditor"><h2>Đã công khai cuộc thi</h2><p>Đề thi đã khóa. Người chơi có thể xem lịch và đăng ký.</p><a className="examReturn" href={'/cuoc-thi/'+id}>Xem cuộc thi ↗</a></section>
  if(error)return <p role="alert">{error}<button onClick={()=>reload(v=>v+1)}>Thử lại</button></p>
  if(!exam)return <Loading/>
 
@@ -241,10 +243,10 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
     <dl>
       <div><dt>Số câu đã lưu</dt><dd>{exam.questions.length} / 100</dd></div>
       <div><dt>Tổng điểm</dt><dd>{points}</dd></div>
-      <div><dt>Thời lượng</dt><dd>{contest.duration_minutes} phút</dd></div>
+      <div><dt>Thời lượng</dt><dd>{exam.questions.reduce((n,q)=>n+q.time_seconds,0)} giây</dd></div>
       <div><dt>Số người tối đa</dt><dd>{contest.max_participants}</dd></div>
     </dl>
-    <p>Bắt đầu · {local(contest.start_at)}<br/>Kết thúc · {local(contest.end_at)}</p>
+    <p>Bắt đầu · {local(contest.start_at)}<br/>Kết thúc · {contest.end_at?local(contest.end_at):'Tự tính khi thêm câu hỏi'}</p>
     <h3>Đi đến câu hỏi</h3>
     <div className="questionIndex">{exam.questions.map((q,i)=><a key={q.id} href={'#saved-'+q.id}>{i+1}</a>)}</div>
     {exam.questions.length<100&&<a className="newQuestionLink" href="#newQuestions">+ Soạn câu hỏi</a>}
@@ -257,7 +259,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
      </div>
      {canPublish&&<button className="primary" disabled={busy||!exam.questions.length} onClick={async()=>{
        if(!confirm('Công khai '+exam.questions.length+' câu đã lưu? Nội dung chưa lưu sẽ bị bỏ qua và đề thi sẽ được khóa.'))return
-       if(await save(path,{status:'open'},'Đã công khai cuộc thi.'))reload(v=>v+1)
+       if(await save(path,{status:'open'},'Đã công khai cuộc thi.'))setPublished(true)
      }}>Công khai cuộc thi</button>}
    </div>:contest.status!=='cancelled'&&<a className="examReturn" href="/cuoc-thi">Xem trong danh sách cuộc thi ↗</a>}
 
@@ -272,8 +274,6 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
        <label>Mô tả<textarea name="description" defaultValue={contest.description??''}/></label>
        <div className="adminCols">
          <label>Bắt đầu<input type="datetime-local" required name="start_at" defaultValue={dateValue(contest.start_at)}/></label>
-         <label>Kết thúc<input type="datetime-local" required name="end_at" defaultValue={dateValue(contest.end_at)}/></label>
-         <label>Thời lượng tối đa (phút)<input type="number" min="1" max="1440" name="duration_minutes" required defaultValue={contest.duration_minutes}/></label>
          <label>Số người tối đa<input type="number" min="1" max="100000" name="max_participants" required defaultValue={contest.max_participants}/></label>
        </div>
        <button className="primary">Lưu thông tin</button>
@@ -330,9 +330,7 @@ function Competitions({data,save}:{data:Data;save:Save}){
    <label>Mô tả<textarea name="description"/></label>
    <div className="adminCols">
     <label>Bắt đầu (giờ Việt Nam)<input required type="datetime-local" name="start_at"/></label>
-    <label>Kết thúc (giờ Việt Nam)<input required type="datetime-local" name="end_at"/></label>
     <label>Số người tối đa<input name="max_participants" type="number" required min="1" defaultValue="100"/></label>
-    <label>Thời lượng (phút)<input name="duration_minutes" type="number" required min="1" max="1440" defaultValue="15"/></label>
    </div>
    <Medals/><ContestPrizes/>
    <button className="primary">Tạo cuộc thi</button>
@@ -340,7 +338,7 @@ function Competitions({data,save}:{data:Data;save:Save}){
  <h3>Danh sách cuộc thi</h3>
  {!data.competitions.length&&<p>Chưa có cuộc thi nào.</p>}
  {data.competitions.map(c=><div className="adminItem" key={c.id}><b>{c.title} · {statuses[c.status]}</b>
-   <p>{local(c.start_at)} – {local(c.end_at)} · {c.duration_minutes} phút · {c.question_count} câu</p>
+   <p>{local(c.start_at)}{c.end_at?' – '+local(c.end_at):''} · {c.question_count} câu</p>
    <div className="adminRow">{c.status==='draft'||data.root?<a className="configLink" href={'/quan-ly/cuoc-thi/'+c.id+'/cai-dat'}>Cài đặt cuộc thi</a>:<span>Đã khóa đề</span>}
    {data.rights.includes('competition.manage')&&<>
     {c.status==='draft'&&<button disabled={!c.question_count} title={!c.question_count?'Cần thêm câu hỏi trước khi mở':undefined} onClick={()=>save('competitions/'+c.id,{status:'open'})}>Mở cuộc thi</button>}
