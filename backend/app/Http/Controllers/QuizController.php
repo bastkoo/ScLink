@@ -65,6 +65,7 @@ class QuizController extends Controller
                 $options = DB::table('competition_options')->where('question_id', $q->id)->orderBy('option_label')->get();
                 if (! $expired && (! $respond || (int) $data['question_id'] !== $q->id)) {
                     return ['number' => $index + 1, 'total' => $questions->count(), 'seconds' => $until->timestamp - $now->timestamp,
+                        'duration' => $until->timestamp - $entered->timestamp,
                         'question' => ['id' => $q->id, 'text' => $q->question_text, 'points' => $q->points,
                             'options' => $options->map(fn ($o) => ['id' => $o->id, 'label' => $o->option_label.'. '.$o->option_text])]];
                 }
@@ -127,6 +128,8 @@ class QuizController extends Controller
         return [
             'title' => $race->title, 'ended' => $ended,
             'upcoming' => ! $ended && $race->status !== 'ongoing' && now('UTC')->lt($race->start_at),
+            'serverTime' => now()->getTimestampMs(),
+            'end' => Carbon::parse($race->end_at, 'UTC')->toIso8601String(),
             'start' => Carbon::parse($race->start_at, 'UTC')->toIso8601String(),
             'description' => $race->description,
             'registered' => $registered,

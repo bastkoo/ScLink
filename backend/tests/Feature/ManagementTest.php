@@ -195,7 +195,7 @@ class ManagementTest extends TestCase
         $this->actingAs($user)->postJson($play,['action'=>'start'])->assertOk()->assertJsonPath('seconds',10)->assertJsonMissing(['text'=>'Second'])->assertDontSee('Secret');
         $this->travel(12)->seconds();
         $late=['action'=>'answer','question_id'=>$qid,'value'=>'Secret'];
-        $second=$this->postJson($play,$late)->assertJsonPath('number',2)->assertJsonPath('seconds',13)->assertDontSee('Secret');
+        $second=$this->postJson($play,$late)->assertJsonPath('number',2)->assertJsonPath('seconds',13)->assertJsonPath('duration',15)->assertDontSee('Secret');
         $this->postJson($play,$late)->assertJsonPath('number',2);
         $this->postJson($play,['action'=>'answer','question_id'=>$second->json('question.id'),'value'=>'Secret'])->assertJsonPath('score',2);
     }

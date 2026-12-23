@@ -1,15 +1,17 @@
 import {successToast,errorToast} from './feedback'
-import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {Trophy,Crown} from 'lucide-react'
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {Trophy,Crown,Music2,Volume2,VolumeX} from 'lucide-react'
 import {api,message} from './feedApi'
+import {celebrate,useQuizSound} from './quizEffects'
 import './quiz.css'
 
 type Row={user_id:number;avatar:string|null;name:string;score:number;seconds:number;mine:boolean}
-type Paper={number:number;total:number;seconds:number;question:{id:number;text:string;points:number;options:{id:number;label:string}[]}}
+type Paper={duration:number;number:number;total:number;seconds:number;question:{id:number;text:string;points:number;options:{id:number;label:string}[]}}
 type Result={score:number}
 const clock=(s:number)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
 
-type Board={upcoming:boolean;registered:boolean;start:string;description:string|null;rows:Row[];title:string;ended:boolean}
+const boardInterval=60_000
+type Board={end:string;serverTime:number;upcoming:boolean;registered:boolean;start:string;description:string|null;rows:Row[];title:string;ended:boolean}
 function useBoard(id:number,refresh=false,once=false){
  const [data,setData]=useState<Board>()
  const [error,setError]=useState('')
@@ -27,12 +29,17 @@ function useBoard(id:number,refresh=false,once=false){
        if(ctrl.signal.aborted)return
        setData(next);setError('')
        if(once||next.ended)return
+       const remaining=Date.parse(next.upcoming?next.start:next.end)-next.serverTime
+       if(remaining>0&&remaining<boardInterval){
+         timer=window.setTimeout(update,remaining+80)
+         return
+       }
      }catch(e){
        if(ctrl.signal.aborted)return
        setError(message(e))
        if(once)return
      }finally{loading=false}
-     timer=window.setTimeout(update,5000)
+     timer=window.setTimeout(update,boardInterval)
    }
    void update()
    return ()=>{ctrl.abort();window.clearTimeout(timer)}
@@ -93,6 +100,30 @@ function Ranking({rows}:{rows:Row[]}){
    </div>)}</div>
 }
 
+export function StartRing({seconds}:{seconds:number}){
+ if(seconds>60||seconds<=0)return null
+ return <div className="startRing" role="timer" aria-label={'Bắt đầu sau '+seconds+' giây'}>
+   <svg viewBox="0 0 100 100" aria-hidden="true">
+     <circle cx="50" cy="50" r="45"/>
+     <circle cx="50" cy="50" r="45" pathLength="60" strokeDasharray="60" strokeDashoffset={60-seconds}/>
+   </svg>
+   <b key={seconds}>{seconds}</b><small>giây</small>
+ </div>
+}
+
+function Waiting({data}:{data:Board}){
+ const [seconds,setSeconds]=useState<number>()
+ useEffect(()=>{
+   const deadline=Date.now()+Date.parse(data.start)-(data.serverTime||Date.now())
+   function tick(){setSeconds(Math.ceil((deadline-Date.now())/1000))}
+   tick()
+   const timer=setInterval(tick,250)
+   return ()=>clearInterval(timer)
+ },[data])
+ if(seconds===undefined||seconds>60)return <p>Bắt đầu lúc {new Date(data.start).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</p>
+ return seconds>0?<div className="quizWaiting">Cuộc thi bắt đầu sau<StartRing seconds={seconds}/></div>:<p>Đang mở cuộc thi…</p>
+}
+
 export default function Quiz({id,board}:{id:number;board:boolean}){
  const [score,setScore]=useState<number>()
  const [paper,setPaper]=useState<Paper>()
@@ -102,15 +133,34 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
  const [busy,setBusy]=useState(false)
  const [reload,setReload]=useState(0)
  const {data,warning}=useBoard(id,score!==undefined)
+ const warned=useRef('')
+ const finished=useRef(false)
+ const duration=paper?.duration??paper?.seconds??0
+ const low=!!paper&&left<=duration*.3
+ const {muted,setMuted,musicOn,setMusicOn,play}=useQuizSound(!board,!!paper&&!data?.ended&&!error,low)
+ useEffect(()=>{
+   const beat=paper?.question.id+'-'+left
+   if(low&&left>0&&paper&&!busy&&!error&&!data?.ended&&warned.current!==beat){
+     warned.current=beat
+     play('reminder',left)
+   }
+ },[low,left,paper,busy,play,error,data?.ended])
+ useEffect(()=>{
+   if(score===undefined||!finished.current)return
+   const ctrl=new AbortController()
+   void celebrate(ctrl.signal).catch(()=>{})
+   return ()=>ctrl.abort()
+ },[score])
  const endpoint='competitions/'+id+'/play'
- function accept(result:Paper|Result){
+ const accept=useCallback((result:Paper|Result,completed=false)=>{
    if('score' in result){
+     if(completed){finished.current=true;play('finish')}
      setScore(result.score);setPaper(undefined)
      window.dispatchEvent(new Event('daily-refresh'))
    }else{
      setPaper(result);setLeft(result.seconds);setValue('')
    }
- }
+ },[play])
  useEffect(()=>{
    if(board)return
    const ctrl=new AbortController()
@@ -118,7 +168,7 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
      if(!ctrl.signal.aborted)accept(result)
    }).catch(e=>{if(!ctrl.signal.aborted)setError(message(e))})
    return ()=>ctrl.abort()
- },[endpoint,board,reload])
+ },[endpoint,board,reload,accept])
  useEffect(()=>{
    if(!paper)return
    const deadline=Date.now()+paper.seconds*1000
@@ -133,16 +183,17 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
    if(!paper||left||busy||error)return
    const ctrl=new AbortController()
    api<Paper|Result>(endpoint,'POST',{action:'start'},ctrl.signal).then(result=>{
-     if(!ctrl.signal.aborted)accept(result)
+     if(!ctrl.signal.aborted)accept(result,true)
    }).catch(e=>{if(!ctrl.signal.aborted)setError(message(e))})
    return ()=>ctrl.abort()
- },[paper,left,busy,error,endpoint])
+ },[paper,left,busy,error,endpoint,accept])
  async function answer(input:string){
    if(!paper||busy||!left)return
    setBusy(true);setError('')
    try{
      const result=await api<Paper|Result>(endpoint,'POST',{action:'answer',question_id:paper.question.id,value:input})
-     accept(result)
+     if(!('score' in result))play('answer')
+     accept(result,true)
      successToast('score' in result?'Đã nộp bài.':'Đã ghi nhận câu trả lời.')
    }
    catch(e){errorToast(message(e))}
@@ -154,13 +205,12 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
      {warning}
      {!data?!warning&&<p>Đang tải…</p>:data.upcoming?<section>
        <p>{data.description}</p>
-       <p>Bắt đầu lúc {new Date(data.start).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</p>
+       <Waiting data={data}/>
        {data.registered?<strong>Đã đăng ký</strong>:<a href="/cuoc-thi">Xem danh sách để đăng ký</a>}
      </section>:<>
        {!data.ended&&data.registered&&<a className="primary" href={'/cuoc-thi/'+id+'/thi'}>{data.rows.some(r=>r.mine)?'Tiếp tục thi':'Vào thi'}</a>}
        {data.ended&&<Podium rows={data.rows}/>}
        {(!data.ended||data.rows.length>0)&&<h2><Trophy size={21}/> {data.ended?'Bảng xếp hạng TOP 15':'Bảng xếp hạng'}</h2>}
-       {!data.ended&&<small>Cập nhật mỗi 5 giây</small>}
        {data.rows.length?<Ranking rows={data.ended?data.rows.slice(0,15):data.rows}/>:!data.ended&&<p>Chưa có người vào thi.</p>}
      </>}
    </article>
@@ -168,11 +218,15 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
  const q=paper?.question
  return <main className="quizLayout">
    <article className="quizRoom">
-     <header><h1>{data?.title||'Phòng thi'}</h1><a href="/cuoc-thi">Cuộc thi vui</a></header>
+     <header><h1>{data?.title||'Phòng thi'}</h1>
+       <div className="quizAudioControls">
+         {paper&&<button className="quizAudio" disabled={muted} aria-pressed={musicOn} aria-label="Nhạc nền" title={musicOn?'Tắt nhạc nền':'Bật nhạc nền'} onClick={()=>setMusicOn(v=>!v)}><Music2 size={18}/></button>}
+         <button className="quizAudio" aria-label={muted?"Bật âm thanh":"Tắt âm thanh"} title={muted?"Bật âm thanh":"Tắt âm thanh"} onClick={()=>setMuted(!muted)}>{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}</button>
+       </div><a href="/cuoc-thi">Cuộc thi vui</a></header>
      {error&&<p role="alert">{error} <button onClick={()=>{setError('');setPaper(undefined);setReload(n=>n+1)}}>Thử lại</button></p>}
-     {score!==undefined?<p className="quizScore">Đã hoàn thành · {score} điểm</p>:paper&&q?<section>
-       <div className="quizProgress"><b>Câu {paper.number}/{paper.total}</b><b role="timer">{left} giây</b></div>
-       <progress max={paper.seconds} value={left}/>
+     {score!==undefined?<p className="quizScore">Chúc mừng bạn đã hoàn thành cuộc thi! · {score} điểm</p>:paper&&q?<section>
+       <div className="quizProgress"><b>Câu {paper.number}/{paper.total}</b><b className={low?"quizLow":undefined} role="timer">{left} giây</b></div>
+       <progress max={duration} value={left}/>
        <fieldset disabled={busy||!left} key={q.id}>
          <legend>{q.points} điểm</legend><p>{q.text}</p>
          {q.options.length?<><small>Chọn một phương án để chuyển câu ngay.</small>
@@ -189,7 +243,6 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
      <h2><Trophy size={21}/> Bảng xếp hạng</h2>
      {warning}
      <>
-       <small>Cập nhật mỗi 5 giây</small>
        {data?data.rows.length?<Ranking rows={data.rows}/>:<p>Chưa có người vào thi.</p>:!warning&&'Đang tải…'}
      </>
    </aside>

@@ -91,7 +91,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
    if(url.endsWith('/board'))return Response.json({ended:url.includes('/9/'),title:'Quiz',rows:[{user_id:1,avatar:'/lan.png',name:'Lan',mine:true,score:5,seconds:25},{user_id:2,name:'An',score:4,seconds:30},{user_id:3,name:'Vy',score:3,seconds:20}]})
    if(url.endsWith('/play')){
      const {action,value}=JSON.parse(init.body)
-     if(action==='start')return Response.json({seconds:80,number:1,total:1,question:{id:1,text:'Chọn A',points:5,options:[{id:4,label:'A'}]}})
+     if(action==='start')return Response.json({seconds:24,duration:80,number:1,total:1,question:{id:1,text:'Chọn A',points:5,options:[{id:4,label:'A'}]}})
      assert.equal(value,'4')
      return Response.json({score:5})
    }
@@ -108,12 +108,17 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.equal(one('.live .raceDetailLink').getAttribute('href'),'/cuoc-thi/8')
  assert.equal(one('.live .quizLink'),null)
  assert.equal(one('.live .primary').getAttribute('href'),'/cuoc-thi/8/thi')
+ const soon={...races,contests:[{...races.contests[0],start_at:date(45000)}]}
+ await act(()=>root.render(createElement(Contest,{data:soon,home:true})))
+ assert.ok(one('.startRing'))
+ assert.equal(one('.raceClock'),null)
  const {default:Quiz}=await vite.ssrLoadModule('/src/Quiz.tsx')
  await act(async()=>root.render(createElement(Quiz,{id:8,board:false})))
  assert.ok(one('.rankCards'))
+ assert.match(one('.quizLow').textContent,/24/)
  await act(async()=>one('.quizOption').click())
 
- assert.match(one('.quizScore').textContent,/5/)
+ assert.match(one('.quizScore').textContent,/Chúc mừng.*5/)
  assert.match(one('.quizMine .playerAvatar').getAttribute('aria-label'),/Lan/)
  await act(async()=>root.render(createElement(Quiz,{key:'watch',id:8,board:true})))
  assert.ok(one('.quizResults .rankCards'))

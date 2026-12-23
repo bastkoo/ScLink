@@ -1,6 +1,6 @@
 import {successToast,errorToast} from './feedback'
 import PageNav from './PageNav'
-import {FinalBoard} from './Quiz'
+import {FinalBoard,StartRing} from './Quiz'
 import MailHeart from './MailHeart'
 import {useEffect,useRef,useState} from 'react'
 import ChatFriends from './ChatFriends'
@@ -36,6 +36,7 @@ export function Daily({data}:{data:Data}){
 }
 function Countdown({label,until,now}:{label:string;until:number;now:number}){
  const seconds=Math.max(0,Math.ceil((until-now)/1000))
+ if(label==='Bắt đầu sau'&&seconds>0&&seconds<=60)return <div className="quizWaiting">{label}<StartRing seconds={seconds}/></div>
  const values=[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60]
  return <div className="raceClock">
    <b>{label}</b><time>{new Date(until).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'short'})}</time>

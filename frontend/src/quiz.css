@@ -75,3 +75,26 @@ a.quizLink:hover{background:#d9ecff}
 .place1 .playerAvatar .playerPhoto{width:clamp(52px,7vw,66px);box-shadow:0 0 0 3px #efb122}
 .place3 .playerAvatar .playerPhoto{box-shadow:0 0 0 3px #d28a56}
 a.playerAvatar:is(:hover,:focus-visible) .playerPhoto{outline:2px solid #2168cd;outline-offset:4px}
+
+.quizAudio{display:grid;place-items:center;flex:none;border-radius:50%;width:38px;height:38px;background:#eaf3ff;color:#195bc2;margin-left:auto}
+.quizProgress b.quizLow{background:#ffebef;color:#bf1638;border-radius:10px;padding:5px 10px;font-variant-numeric:tabular-nums}
+.quizRoom .quizProgress:has(.quizLow)+progress{accent-color:#e33251}
+.quizWaiting{text-align:center;align-self:center;margin:auto;color:#2056b4;font-size:14px;font-weight:650}
+.startRing{position:relative;width:116px;aspect-ratio:1;margin:10px auto;display:flex;flex-direction:column;justify-content:center;align-items:center;border-radius:50%;background:white;box-shadow:0 6px 24px #2761cb17}
+.startRing svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke:#dfebff;stroke-width:6}
+.startRing circle+circle{stroke:#2671eb;stroke-linecap:round;transition:stroke-dashoffset .5s}
+.startRing b{font-size:36px;line-height:1.1;font-variant-numeric:tabular-nums}
+.startRing small{font-size:12px}
+.briefRaces .startRing{width:86px}
+.briefRaces .startRing b{font-size:26px}
+@media(prefers-reduced-motion:no-preference){
+ .startRing b{animation:quizPop .36s ease-out}
+ .quizLow{animation:quizPop .45s ease-out}
+ @keyframes quizPop{from{transform:scale(.8);opacity:.5}65%{transform:scale(1.08)}to{transform:scale(1);opacity:1}}
+}
+
+.quizAudioControls{display:flex;align-items:center;gap:6px;margin-left:auto}
+.quizAudio[aria-pressed=false],.quizAudio:disabled{background:#f2f4f8;color:#697991}
+.quizAudio[aria-pressed=false]{position:relative}
+.quizAudio[aria-pressed=false]::after{content:"";position:absolute;width:23px;height:2px;background:currentColor;transform:rotate(45deg);box-shadow:0 1px white}
+.quizRoom>header{flex-wrap:wrap}
