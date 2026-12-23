@@ -3,6 +3,10 @@
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 
+Artisan::command('clubs:award', function () {
+    \App\Services\ClubAwards::settle();
+})->purpose('Close completed club seasons')->hourly()->timezone('Asia/Ho_Chi_Minh');
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');

@@ -38,7 +38,7 @@ let curriculum:Grade[]|undefined
 
 type EditorProps={
   initial?:{content:string;images:string[];grade?:number|null;subject_code?:string|null}
-  loginRequired?:boolean;page?:number;comment?:boolean;onSend:(body:FormData)=>Promise<void>
+  club?:boolean;loginRequired?:boolean;page?:number;comment?:boolean;onSend:(body:FormData)=>Promise<void>
 }
 
 export default function Editor(props:EditorProps){
@@ -72,7 +72,7 @@ function MentionList({editor}:{editor:TipEditor}){
  </div>
 }
 
-function Composer({loginRequired=false,page=0,comment=false,initial,onSend}:EditorProps){
+function Composer({club=false,loginRequired=false,page=0,comment=false,initial,onSend}:EditorProps){
  const kind=page||1
  const question=!comment&&kind===1
  const [grades,setGrades]=useState(curriculum)
@@ -183,8 +183,8 @@ function Composer({loginRequired=false,page=0,comment=false,initial,onSend}:Edit
  return <form noValidate={loginRequired} className={comment?'editor reply':'editor panel'} onSubmit={submit}>
    <fieldset disabled={pending}>
      {!comment&&<>
-       <div className="composerHead"><h2>{initial?'Chỉnh sửa bài viết':kind===1?'Đặt câu hỏi':kind===2?'Tạo bài viết':'Gửi Confession'}</h2>
-         <span className={'badge b'+kind}>{sections[kind]}</span>
+       <div className="composerHead"><h2>{club?'Bài viết của Ban chủ nhiệm':initial?'Chỉnh sửa bài viết':kind===1?'Đặt câu hỏi':kind===2?'Tạo bài viết':'Gửi Confession'}</h2>
+         {!club&&<span className={'badge b'+kind}>{sections[kind]}</span>}
        </div>
        {question&&<div className="questionFields">
          <label>Lớp<select name="grade" required disabled={!grades} value={grade} onChange={e=>{

@@ -3,7 +3,7 @@ import {Trophy,Crown} from 'lucide-react'
 import {api,message} from './feedApi'
 import './quiz.css'
 
-type Row={name:string;score:number;seconds:number;mine:boolean}
+type Row={user_id:number;avatar:string|null;name:string;score:number;seconds:number;mine:boolean}
 type Paper={number:number;total:number;seconds:number;question:{id:number;text:string;points:number;options:{id:number;label:string}[]}}
 type Result={score:number}
 const clock=(s:number)=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
@@ -39,6 +39,15 @@ function useBoard(id:number,refresh=false,once=false){
  return {data,warning:error&&<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Thử lại</button></p>}
 }
 
+function PlayerAvatar({row}:{row:Row}){
+ const [failed,setFailed]=useState(false)
+ const label=row.name+(row.mine?' (bạn)':'')
+ return <a className="playerAvatar" href={'/trang-ca-nhan/'+row.user_id} aria-label={label} title={label}>
+   <span className="playerPhoto" aria-hidden="true">{row.avatar&&!failed?<img src={row.avatar} alt="" onError={()=>setFailed(true)}/>:row.name.slice(0,1).toUpperCase()}</span>
+   <strong className="playerName">{label}</strong>
+ </a>
+}
+
 function Podium({rows}:{rows:Row[]}){
  if(!rows.length)return <p>Chưa có bài nộp để xếp hạng.</p>
  return <div className="podium" aria-label="Top 3 cuộc thi">
@@ -46,7 +55,7 @@ function Podium({rows}:{rows:Row[]}){
      const r=rows[rank-1]
      return <div key={rank} className={'place place'+rank}>
        {rank===1&&r&&<Crown size={26} aria-hidden="true"/>}
-       <strong>{r?.name??'—'}</strong>
+       {r?<PlayerAvatar key={r.user_id} row={r}/>:<strong>—</strong>}
        <small>{r?r.score+' điểm':'Trống'}</small>
        <b aria-label={'Hạng '+rank}>{rank}</b>
      </div>
@@ -78,8 +87,8 @@ function Ranking({rows}:{rows:Row[]}){
    last.current=next
  },[rows])
  return <div className="rankCards" ref={list}>{rows.map((r,i)=>
-   <div key={r.name} data-player={r.name} className={r.mine?'quizMine':''}>
-     <b>{i+1}</b><strong>{r.name}{r.mine?' (bạn)':''}</strong><small>{clock(r.seconds)}</small><b>{r.score} đ</b>
+   <div key={r.user_id} data-player={r.user_id} className={r.mine?'quizMine':''}>
+     <b>{i+1}</b><PlayerAvatar row={r}/><small>{clock(r.seconds)}</small><b>{r.score} đ</b>
    </div>)}</div>
 }
 

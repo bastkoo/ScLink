@@ -35,12 +35,12 @@ class Access
         }
         $roles = self::roles($user->id);
         if ($roles->intersect(['super_admin', 'admin'])->isNotEmpty()) {
-            return ['users.lock', 'roles.manage', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage', 'pets.manage', 'confessions.publish'];
+            return ['clubs.manage', 'clubs.settings', 'clubs.gift', 'users.lock', 'roles.manage', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage', 'pets.manage', 'confessions.publish'];
         }
 
         return DB::table('user_roles as ur')->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')
             ->join('permissions as p', 'p.id', '=', 'rp.permission_id')->where('ur.user_id', $user->id)
-            ->whereIn('p.name', ['users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])
+            ->whereIn('p.name', ['clubs.manage', 'clubs.settings', 'clubs.gift', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])
             ->distinct()->pluck('p.name')->all();
     }
 

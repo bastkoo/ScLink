@@ -8,6 +8,7 @@ import {PartyHat} from './Birthday'
 import Loading from './Loading'
 
 const events={
+  club_invite:'đã mời bạn tham gia CLB',
   mention:'đã nhắc đến bạn',
   reply:'đã trả lời bình luận của bạn',
   comment:'đã bình luận bài viết của bạn',
@@ -15,7 +16,7 @@ const events={
   comment_like:'đã thích bình luận của bạn',
   badge:'Bạn nhận được huy hiệu'
 }
-type Notice={is_read:boolean;event:number;actor:string;comment_id:number|null;kind:keyof typeof events;happened:string;channel:string;post_id:number;badge:string}
+type Notice={club_id?:number;is_read:boolean;event:number;actor:string;comment_id:number|null;kind:keyof typeof events;happened:string;channel:string;post_id:number;badge:string}
 type Inbox={notificationUnread:number;more:boolean;unread:number;notifications:Notice[]}
 
 export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void;pending:boolean}){
@@ -152,7 +153,7 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
      {error?<p role="alert">{error}</p>:!inbox?<Loading/>:!inbox.notifications.length?<p>Chưa có thông báo mới.</p>:
      inbox.notifications.map(notice=>{
        const tab=types.indexOf(notice.channel)
-       const href=notice.post_id?paths[tab]+'/'+notice.post_id+(notice.comment_id?'?comment='+notice.comment_id:''):'/trang-ca-nhan'
+       const href=notice.club_id?'/clb/'+notice.club_id:notice.post_id?paths[tab]+'/'+notice.post_id+(notice.comment_id?'?comment='+notice.comment_id:''):'/trang-ca-nhan'
        return <a key={key(notice)} href={href} className={notice.is_read?'':'newNotice'} onClick={e=>{
            if(!notice.is_read&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();void markRead(notice,href)}
          }}>

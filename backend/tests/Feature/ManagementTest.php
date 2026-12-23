@@ -185,8 +185,9 @@ class ManagementTest extends TestCase
         unset($payload['questions']);
         $payload['duration_minutes'] = '10';
         $payload['max_participants'] = '12';
+        $payload['prizes'] = array_fill(0,3,['sch'=>2,'beans'=>3]);
         $id = $this->post('/api/v1/admin/competitions', $payload, ['Accept' => 'application/json'])->assertOk()->json('id');
-        $this->getJson("/api/v1/admin/competitions/$id")->assertJsonCount(0, 'questions');
+        $this->getJson("/api/v1/admin/competitions/$id")->assertJsonCount(0, 'questions')->assertJsonPath('contest.prizes.0.sch', 2);
         $this->postJson("/api/v1/admin/competitions/$id", ['status' => 'open'])->assertUnprocessable();
         $cloud = $this->mock(FeedImages::class);
         $cloud->shouldReceive('upload')->times(3)->andReturnUsing(fn () => FeedImages::PREFIX.bin2hex(random_bytes(16)));

@@ -1,6 +1,7 @@
+import SchIcon from './SchIcon'
 import {BeanBalance} from './Pets'
 import {lazy,Suspense,useState} from 'react'
-import {ArrowUpRight, Award, Coins, GraduationCap, Heart} from 'lucide-react'
+import {ArrowUpRight, Award, GraduationCap, Heart} from 'lucide-react'
 import {PageHeader} from './Shared'
 import type {User} from './Account'
 import Loading from './Loading'
@@ -53,7 +54,7 @@ function Profile({user}:{user:User|null|undefined}){
      </div>
      <dl>
        <div><dt><Award/>Danh hiệu</dt><dd>{user.title||'Chưa có danh hiệu'}</dd></div>
-       <div><dt><Coins/>Điểm Sch</dt><dd>{(user.sch??0).toLocaleString('vi-VN')}</dd></div>
+       <div><dt><SchIcon/>Điểm Sch</dt><dd>{(user.sch??0).toLocaleString('vi-VN')}</dd></div>
        <div><dt><Heart/>Lượt thích</dt><dd>{(user.hearts??0).toLocaleString('vi-VN')}</dd></div>
        <BeanBalance key={user.username}/>
      </dl>

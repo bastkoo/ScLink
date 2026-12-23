@@ -118,3 +118,9 @@
 .publishContest>div{flex:1 1 240px}
 .publishContest p{margin:5px 0 0}
 .publishContest button:disabled{opacity:.55;cursor:not-allowed}
+
+.contestPrizes{border:1px solid #d8e5f4;border-radius:14px;padding:12px;min-width:0;margin:12px 0}
+.contestPrizes legend{font-weight:700;color:#174679}
+.contestPrizes>div{display:grid;grid-template-columns:60px repeat(2,minmax(0,1fr));gap:10px;align-items:center;margin-bottom:10px}
+.contestPrizes label{display:grid;min-width:0;gap:4px}
+.contestPrizes input{width:100%;min-width:0}

@@ -40,9 +40,7 @@ class SocialActivity
 
     public static function hearts(int $id): int
     {
-        return DB::table('comment_likes as l')->join('post_comments as c', 'c.id', '=', 'l.comment_id')
-            ->join('posts as p', 'p.id', '=', 'c.post_id')->where('p.status', 'published')
-            ->where('c.user_id', $id)->where('l.user_id', '<>', $id)->count();
+        return DB::table('like_rewards')->where('recipient', $id)->count();
     }
 
     public static function days(int $id)

@@ -1,10 +1,12 @@
+import ClubChampion from './ClubChampion'
+import SchIcon from './SchIcon'
 import RoleLabel from './RoleLabel'
 import ProfileMonkey from './ProfileMonkey'
 import ProfileBird from './ProfileBird'
 import {PetPage} from './Pets'
 import type {Companion,PetState} from './petTypes'
-import {useEffect,useState,type FormEvent} from 'react'
-import {Award,Camera,Paperclip,Image as ImageIcon,LockKeyhole,Save,Coins,Heart,MessageCircle,Flame,Settings,UserRound} from 'lucide-react'
+import {useEffect,useState,useRef,type FormEvent} from 'react'
+import {ChevronLeft,ChevronRight,Award,CircleHelp,Camera,Paperclip,Image as ImageIcon,LockKeyhole,Save,Heart,MessageCircle,Flame,Settings,UserRound} from 'lucide-react'
 import {api,message,type Post} from './feedApi'
 import {PageHeader} from './Shared'
 import type {User} from './Account'
@@ -22,9 +24,9 @@ type Details={
  bio:string|null;school_id:number|null;class_id:number|null
 }
 type School={id:number;name:string}
-type Profile={role_label?:string|null;pet?:Companion|null;birthdayToday:boolean;title:string|null;self?:boolean;
+type Profile={club?:{id:number;name:string;logo:string|null;description:string}|null;role_label?:string|null;pet?:Companion|null;birthdayToday:boolean;title:string|null;self?:boolean;
  username:string;email:string;profile:Details|null;school:string|null;class_name:string|null;sch:number;hearts:number;activity:Record<string,number>;
- questions:number;answers:number;streak:number;longest:number;badges:{id:number;image:string|null;name:string;earned:string}[];
+ club_years?:number[];questions:number;answers:number;streak:number;longest:number;badges:{medal:'gold'|'silver'|'bronze';competition_id:number;competition_title:string;id:number;image:string|null;name:string;earned:string}[];
  schools:School[];classes:(School&{school_id:number})[]
 }
 function useData<T>(path:string){
@@ -50,35 +52,85 @@ function History({member}:{member?:string}){
  </section>
 }
 
+function alignMedal({currentTarget}:{currentTarget:HTMLAnchorElement}){
+ const left=currentTarget.getBoundingClientRect().left
+ currentTarget.style.setProperty('--tip-offset',Math.min(0,window.innerWidth-left-256)+'px')
+}
+
+function MedalShelf({years,medals}:{years:number[];medals:Profile['badges']}){
+ const shelf=useRef<HTMLElement>(null)
+ const [count,setCount]=useState(1)
+ const [page,setPage]=useState(0)
+ const total=years.length+medals.length
+ useEffect(()=>{
+   const el=shelf.current
+   if(!el)return
+   const measure=()=>setCount(Math.max(1,Math.floor((el.clientWidth-52)/84)))
+   measure()
+   if(typeof ResizeObserver==='undefined'){
+     window.addEventListener('resize',measure)
+     return ()=>window.removeEventListener('resize',measure)
+   }
+   const observer=new ResizeObserver(measure)
+   observer.observe(el)
+   return ()=>observer.disconnect()
+ },[total])
+ if(!total)return null
+ const current=Math.min(page,Math.ceil(total/count)-1)
+ const entries=[
+   ...years.map(year=><ClubChampion year={year} key={'club'+year}/>),
+   ...medals.map(b=>{
+       const label='Huy chương '+({gold:'Vàng',silver:'Bạc',bronze:'Đồng'}[b.medal])+' - '+b.competition_title
+       return <a key={b.id} href={'/cuoc-thi/'+b.competition_id} aria-label={label} className={'prize '+b.medal} onMouseEnter={alignMedal} onFocus={alignMedal}>
+         {b.image?<img src={b.image} alt="" loading="lazy"/>:<Award size={34}/>}
+         <span aria-hidden="true">{label}</span>
+       </a>
+   })
+ ]
+ return <section ref={shelf} className="showcase" aria-label="Huy chương">
+   {current>0&&<button className="medalPrev" aria-label="Huy hiệu trước" onClick={()=>setPage(current-1)}><ChevronLeft/></button>}
+   {entries.slice(current*count,(current+1)*count)}
+   {(current+1)*count<total&&<button className="medalNext" aria-label="Huy hiệu tiếp theo" onClick={()=>setPage(current+1)}><ChevronRight/></button>}
+ </section>
+}
+
 function Personal({info,member,signedIn}:{info:Profile;member?:string;signedIn:boolean}){
  const profile=info.profile
- const stats=[['Câu hỏi',info.questions],['Câu trả lời',info.answers]]
+ const medals=info.badges.filter(b=>b.competition_id&&b.medal&&b.competition_title)
+ const stats=[
+   {label:'Điểm Sch',value:info.sch,Icon:SchIcon,style:'sch'},
+   {label:'Lượt thích',value:info.hearts,Icon:Heart,style:'hearts'},
+   {label:'Streak',value:info.streak,Icon:Flame,style:'streak'},
+   {label:'Câu hỏi',value:info.questions,Icon:CircleHelp,style:'questions'},
+   {label:'Câu trả lời',value:info.answers,Icon:MessageCircle,style:'answers'}
+ ]
  return <>
    {info.birthdayToday&&<BirthdayConfetti/>}
    <section className="personalCard">
      <div className="cover">{profile?.cover_image&&<img src={profile.cover_image} alt=""/>}</div>
      <div className="profileIntro">
        <div className="face">{info.birthdayToday&&<PartyHat/>}{profile?.avatar?<img alt="" src={profile.avatar}/>:<UserRound size={44}/>}</div>
-       {(!member||info.self)&&<a href="/tai-khoan"><Settings size={17}/> Chỉnh sửa</a>}
-       <h1>{profile?.full_name||info.username}<RoleLabel role={info.role_label}/></h1>
-       <p>@{info.username}</p>
-       <p>{[info.class_name,info.school].filter(Boolean).join(' · ')}</p>
-       {member&&!info.self&&<div className="profileChat"><a href={'/nhan-tin?to='+member}><MessageCircle size={18}/>{signedIn?'Nhắn tin':'Đăng nhập để nhắn tin'}</a></div>}
+       <div className="profileName">
+         <h1>{profile?.full_name||info.username}<RoleLabel role={info.role_label}/></h1>
+         <p>@{info.username}</p>
+         {(info.class_name||info.school)&&<p>{[info.class_name,info.school].filter(Boolean).join(' · ')}</p>}
+       </div>
+       {(!member||info.self)?<a href="/tai-khoan"><Settings size={17}/> Chỉnh sửa</a>:
+         <a className="profileChat" href={'/nhan-tin?to='+member}><MessageCircle size={18}/>{signedIn?'Nhắn tin':'Đăng nhập để nhắn tin'}</a>}
        {profile?.bio&&<p className="bio">{profile.bio}</p>}
      </div>
-     <dl>{stats.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+     <dl className="profileStats" aria-label="Điểm và hoạt động">
+       {stats.map(({label,value,Icon,style})=><div key={style} className={style}>
+         <dt><Icon size={16} aria-hidden="true"/>{label}</dt>
+         <dd>{value.toLocaleString('vi-VN')}</dd>
+         {style==='streak'&&<dd className="bestStreak">Kỷ lục {info.longest}</dd>}
+       </div>)}
+     </dl>
    </section>
-   <section className="showcase" aria-label="Thành tích">
-     <header><span><Award size={32}/></span><div><small>Danh hiệu hiện tại</small>
-       <h2>{info.title||'Chưa có danh hiệu'}</h2></div></header>
-     <div className="scoreLine">
-       <div><Coins/><span>Điểm Sch</span><strong>{Number(info.sch).toLocaleString('vi-VN')}</strong></div>
-       <div><Heart/><span>Lượt thích</span><strong>{Number(info.hearts).toLocaleString('vi-VN')}</strong></div>
-       <div><Flame/><span>Streak</span><strong>{info.streak}</strong><small>Kỷ lục {info.longest}</small></div>
-     </div>
-     <h3>Bộ sưu tập huy hiệu · {info.badges.length}</h3>
-     {info.badges.length?<ul>{info.badges.map(b=><li key={b.id}>{b.image?<img className="earnedMedal" src={b.image} alt={b.name} loading="lazy"/>:<Award/>}<div>{b.name}<small>{new Date(b.earned).toLocaleDateString('vi-VN')}</small></div></li>)}</ul>:<p>Chưa nhận được huy hiệu nào.</p>}
-   </section>
+   {info.club&&<a className="profileClub" href={'/clb/'+info.club.id}>
+     {info.club.logo&&<img src={info.club.logo} alt=""/>}<div><small>Câu lạc bộ</small><strong>{info.club.name}</strong></div><span>Đến CLB →</span>
+   </a>}
+   <MedalShelf years={info.club_years??[]} medals={medals}/>
    <Activity days={info.activity}/>
    <History member={member}/>
    <VisiblePet info={info} own={!member||!!info.self}/>

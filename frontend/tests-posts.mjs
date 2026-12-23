@@ -19,10 +19,11 @@ test('post controls, rich content, save and delete',async t=>{
  const {pack,editableDocument,unpack}=await vite.ssrLoadModule('/src/content.ts')
  const rich='SL1:'+JSON.stringify([['t','abc',7],['m','x^2'],['t','\n',0],['t','def',0]])
  assert.deepEqual(unpack(pack(editableDocument(rich)).content),unpack(rich))
- const post={id:12,author:'Test',role_label:'Manager',created_at:new Date().toISOString(),content:'Test content',type:'chat',images:['/photo'],likes:0,comments:0,preview:[],roots:0}
+ const post={id:12,author:'Test',role_label:'Manager',club:{id:5,logo:'/club.png',name:'CLB'},created_at:new Date().toISOString(),content:'Test content',type:'chat',images:['/photo'],likes:0,comments:0,preview:[],roots:0}
  const one=s=>document.querySelector(s)
  const render=can_manage=>act(()=>root.render(createElement(Thread,{post:{...post,can_manage}})))
  await render(false)
+ assert.equal(document.querySelector('.clubPin').pathname,'/clb/5')
  assert.equal(document.querySelector('.roleLabel')?.textContent,'Manager')
  assert.equal(document.querySelector('.badge.b2'),null)
  assert.equal(one('.postTools'),null)

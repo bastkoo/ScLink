@@ -78,8 +78,12 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
      <h3><a className="raceDetailLink" href={'/cuoc-thi/'+race.id}>{race.title}</a></h3>
      {race.description&&<p>{race.description}</p>}
      <p>{race.questions} câu · {race.duration_minutes} phút · {race.occupied}/{race.max_participants} đã đăng ký</p>
-     <div className="prizeLine">{Object.entries({gold:'Vàng',silver:'Bạc',bronze:'Đồng'}).map(([k,label])=>race.medals?.[k]&&
-       <div key={k}><img alt={'Huy hiệu '+label} src={race.medals[k]} loading="lazy"/>{label}</div>)}</div>
+     <div className="prizeLine">{Object.entries({gold:'Vàng',silver:'Bạc',bronze:'Đồng'}).map(([k,label],i)=>{
+       const prize=race.prizes?.[i]
+       if(!race.medals?.[k]&&!prize?.beans&&!prize?.sch)return null
+       return <div key={k}>{race.medals?.[k]&&<img alt={'Huy hiệu '+label} src={race.medals[k]} loading="lazy"/>}{label}
+         {!!prize?.beans&&<small>{prize.beans} Đậu</small>}{!!prize?.sch&&<small>{prize.sch} Sch</small>}</div>
+     })}</div>
      {started?<div>
        {!signedIn?<button className="primary" onClick={()=>window.dispatchEvent(new Event('scholink-login'))}>Đăng nhập để thi</button>
        :registered&&race.attempt!=='graded'?<a className="primary" href={'/cuoc-thi/'+race.id+'/thi'}>{race.attempt==='in_progress'?'Tiếp tục thi':'Vào thi'}</a>
@@ -180,10 +184,41 @@ function Confession({data}:{data:Data}){
    </div>:<p>Chưa có Confession được duyệt.</p>}
  </section>
 }
+function TomatoClock(){
+ return <svg className="tomatoClock" viewBox="0 0 84 82" aria-hidden="true">
+   <ellipse cx="42" cy="75" rx="25" ry="4" fill="#db8167" opacity=".25"/>
+   <g className="tomatoBody">
+     <path d="M42 19C12 9 3 40 15 60Q25 76 42 71Q60 76 70 59C81 32 66 11 42 19" fill="#f26353" stroke="#b63d35" strokeWidth="2.5"/>
+     <path d="M14 43Q16 18 35 24" fill="none" stroke="#ffad8d" strokeWidth="5" strokeLinecap="round"/>
+     <path d="M42 18Q34 7 22 10L32 19L25 24Q37 25 42 20Q47 26 59 23L53 18L62 10Q51 8 44 16L46 5" fill="#66b96a" stroke="#286a4b" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>
+     <circle cx="42" cy="46" r="21" fill="#fffcf1" stroke="#a5312d" strokeWidth="2.5"/>
+     <path d="M42 29v3m17 14h-3M42 63v-3M25 46h3" stroke="#ac5246" strokeWidth="2.5" strokeLinecap="round"/>
+     <path d="M42 46l-7-6" stroke="#773034" strokeWidth="3.5" strokeLinecap="round"/>
+     <path className="tomatoHand" d="M42 46V34" stroke="#eb493c" strokeWidth="3" strokeLinecap="round"/>
+     <circle cx="42" cy="46" r="3" fill="#773034"/>
+   </g>
+   <path className="tomatoSpark" d="M7 20v9m-4-5h8m63-10v11m-5-6h10" stroke="#df8423" strokeWidth="3" strokeLinecap="round"/>
+ </svg>
+}
+
 export default function Portal(){
  const {data,state}=usePortal()
  if(!data)return state
  return <div className="homeSections">
+   <a className="clubBanner" href="/clb">
+     <svg viewBox="0 0 140 92" aria-hidden="true">
+       <path d="M14 86L33 21L98 4L131 80Z" fill="#ffffff24"/>
+       <g transform="rotate(-12 70 45)">
+         <path d="M31 78V19" stroke="white" strokeWidth="5" strokeLinecap="round"/>
+         <path d="M33 18Q53 5 78 17T121 16L110 38L121 53Q100 66 76 54T33 55Z" fill="#ffd66c"/>
+         <path d="M61 22L66 31L77 32L69 40L70 50L61 45L51 49L53 38L45 31L56 30Z" fill="#e87940"/>
+       </g>
+       <circle cx="23" cy="12" r="4" fill="#8af1dd"/><path d="M103 72h15m-8-7v15" stroke="#fff" strokeWidth="4" strokeLinecap="round"/>
+     </svg>
+     <div><strong>Câu lạc bộ</strong><small>Tìm bạn cùng sở thích và cùng nhau chinh phục Top 20.</small></div>
+     <span>Khám phá <ArrowUpRight size={18}/></span>
+   </a>
+   <div className="homeShortcuts">
    <a href="/nhan-tin?connect" className="connectBanner">
      <ChatFriends/>
      <div>
@@ -194,6 +229,8 @@ export default function Portal(){
      </div>
      <span className="connectGo">Kết nối <ArrowUpRight size={18}/></span>
    </a>
+   <a className="pomodoroLink" href="/pomodoro"><TomatoClock/><span>Pomodoro<small>Hẹn giờ học</small></span><ArrowUpRight size={17}/></a>
+   </div>
    <Contest data={data} home/>
    <Confession data={data}/>
    <section className="schoolNotices">

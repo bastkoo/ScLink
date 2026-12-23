@@ -117,7 +117,6 @@ class QuizController extends Controller
         $user = $request->user();
         $rows = CompetitionAwards::standings($race)->map(function ($row) use ($user) {
             $row['mine'] = $row['user_id'] === $user?->id;
-            unset($row['user_id']);
 
             return $row;
         });

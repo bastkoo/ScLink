@@ -43,6 +43,8 @@ Route::prefix('api/v1/me')->middleware(\App\Http\Middleware\ActiveAccount::class
     Route::get('inbox', [\App\Http\Controllers\InboxController::class, 'overview']);
     Route::post('connections', [\App\Http\Controllers\ConnectionController::class, 'sync'])->middleware('throttle:100,1,connection-');
     Route::match(['put','delete'],'chats/{id}/block',[\App\Http\Controllers\ConnectionController::class,'block'])->whereNumber('id')->middleware('throttle:30,1,block-');
+    Route::get('club-chat/{id}',[\App\Http\Controllers\ClubChatController::class,'history'])->whereNumber('id');
+    Route::post('club-chat/{id}/{read?}',[\App\Http\Controllers\ClubChatController::class,'write'])->whereNumber('id')->where('read','read')->middleware('throttle:120,1,club-chat-');
     Route::get('chats', [\App\Http\Controllers\InboxController::class, 'chats']);
     Route::get('chats/{id}', [\App\Http\Controllers\InboxController::class, 'history'])->whereNumber('id');
     Route::post('chats/{id}/read', [\App\Http\Controllers\InboxController::class, 'readChat'])->whereNumber('id');
@@ -74,5 +76,15 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\ManagementController::
         Route::post('admin/competitions/{id}/questions','questions')->whereNumber('id');
         Route::post('admin/reviews','review');
         Route::post('admin/reviews/{id}', 'review')->whereNumber('id');
+    });
+});
+
+Route::prefix('api/v1/clubs')->controller(\App\Http\Controllers\ClubController::class)->group(function () {
+    Route::get('/', 'show');
+    Route::get('{id}', 'show')->whereNumber('id');
+    Route::middleware([\App\Http\Middleware\ActiveAccount::class, 'throttle:60,1'])->group(function () {
+        Route::post('/', 'create')->middleware('throttle:5,1');
+        Route::post('settings', 'settings');
+        Route::post('{id}', 'action')->whereNumber('id');
     });
 });

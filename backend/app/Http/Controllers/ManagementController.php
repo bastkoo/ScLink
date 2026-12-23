@@ -47,11 +47,12 @@ class ManagementController extends Controller
             ]),
             'latest' => $latest ? ['id' => $latest->id, 'comments' => $latest->comments()->count(), 'content' => $latest->content, 'images' => $latest->images->sortBy('sort_order')->pluck('image_url')->values()] : null,
             'contests' => $contests
-                ->orderBy('start_at')->select('id', 'title', 'status', 'description', 'start_at', 'end_at', 'duration_minutes', 'max_participants')
+                ->orderBy('start_at')->select('id', 'title', 'status', 'description', 'start_at', 'end_at', 'duration_minutes', 'max_participants', 'prizes')
                 ->selectRaw("(SELECT COUNT(*) FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.status <> 'cancelled') AS occupied")
                 ->selectRaw("EXISTS(SELECT 1 FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.user_id=? AND r.status <> 'cancelled') AS registered", [$user?->id])
                 ->selectRaw('(SELECT s.status FROM competition_submissions s WHERE s.competition_id=competitions.id AND s.user_id=? ORDER BY s.id DESC LIMIT 1) AS attempt', [$user?->id])
                 ->selectRaw('(SELECT COUNT(*) FROM competition_questions q WHERE q.competition_id=competitions.id) AS questions')->get()->each(function ($contest) use ($medals) {
+                    $contest->prizes = json_decode($contest->prizes);
                     $contest->medals = $medals->get($contest->id, collect())->pluck('image_url', 'medal');
                 }),
             'serverTime' => now()->getTimestampMs(),
@@ -122,7 +123,7 @@ class ManagementController extends Controller
             $data['roles'] = Role::with('permissions:id,name')->orderBy('id')->get();
         }
         if (in_array('roles.manage', $rights)) {
-            $data['permissions'] = DB::table('permissions')->whereIn('name', ['posts.moderate', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->orderBy('id')->get();
+            $data['permissions'] = DB::table('permissions')->whereIn('name', ['clubs.manage', 'clubs.settings', 'clubs.gift', 'posts.moderate', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->orderBy('id')->get();
         }
         if (in_array('confessions.publish', $rights)) {
             $data['reviews'] = Post::whereIn('id', DB::table('confession_reviews')->whereNull('approved')->select('post_id'))
@@ -179,7 +180,7 @@ class ManagementController extends Controller
         Access::check('roles.manage');
         $data = $request->validate(['name' => 'required|string|max:50|alpha_dash:ascii', 'permissions' => 'present|array', 'permissions.*' => 'integer|distinct|exists:permissions,id']);
         abort_if(in_array(strtolower($data['name']), ['admin', 'super_admin']), 403);
-        $editable = DB::table('permissions')->whereIn('name', ['posts.moderate', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->pluck('id');
+        $editable = DB::table('permissions')->whereIn('name', ['clubs.manage', 'clubs.settings', 'clubs.gift', 'posts.moderate', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->pluck('id');
         abort_if(array_diff($data['permissions'], $editable->all()), 403);
         DB::transaction(function () use ($data, $editable) {
             $role = Role::firstOrCreate(['name' => $data['name']]);
@@ -299,10 +300,16 @@ class ManagementController extends Controller
         $files = $request->validate(array_fill_keys(array_keys(self::MEDALS), $rule));
         if ($id !== null) {
             $this->contest($request, $id);
-            if (! $files) {
+            if (! $files && ! $request->has('prizes')) {
                 throw ValidationException::withMessages(['medal' => 'Hãy chọn ít nhất một ảnh huy hiệu.']);
             }
         }
+        $request->validate([
+            'prizes' => 'sometimes|array|list|size:3',
+            'prizes.*' => 'required|array:sch,beans',
+            'prizes.*.sch' => 'required|integer|min:0|max:1000000',
+            'prizes.*.beans' => 'required|integer|min:0|max:1000000',
+        ]);
         $uploads = [];
         try {
             foreach ($files as $name => $file) {
@@ -314,6 +321,16 @@ class ManagementController extends Controller
                     $id = DB::table('competitions')->insertGetId($values + $stamp + ['creator_id' => $request->user()->id, 'status' => 'draft']);
                 }
                 $contest = $this->contest($request, $id, true);
+                if ($request->has('prizes')) {
+                    $prizes = array_map(fn ($row) => array_map('intval', $row), $request->input('prizes'));
+                    if ($contest->prizes_paid_at || $contest->status === 'finished' || now()->gte($contest->end_at)) {
+                        if ($prizes != json_decode($contest->prizes, true)) {
+                            throw ValidationException::withMessages(['prizes' => 'Cuộc thi đã kết thúc hoặc đã trao thưởng.']);
+                        }
+                    } else {
+                        DB::table('competitions')->where('id', $id)->update(['prizes' => json_encode($prizes)]);
+                    }
+                }
                 foreach ($uploads as $name => $url) {
                     $key = ['competition_id' => $id, 'medal' => $name];
                     $badge = DB::table('competition_medals')->where($key)->value('badge_id');
@@ -420,6 +437,8 @@ class ManagementController extends Controller
             $question->answers = $answers->get($question->id, []);
         }
 
+        $contest->prizes = json_decode($contest->prizes);
+        $contest->prizes_locked = $contest->prizes_paid_at || $contest->status === 'finished' || now()->gte($contest->end_at);
         return response()->json(compact('contest', 'questions', 'medals'))->header('Cache-Control', 'private, no-store');
     }
 

@@ -73,7 +73,7 @@ class HomeTest extends TestCase
                 'submitted_at' => now()->subMinutes(115)]);
         }
         $this->getJson("/api/v1/competitions/$id/board")->assertOk()->assertJsonPath('ended', true)
-            ->assertJsonCount(15, 'rows')->assertJsonPath('rows.0.score', 16)->assertJsonPath('rows.14.score', 2);
+            ->assertJsonStructure(['rows' => [['user_id', 'avatar']]])->assertJsonCount(15, 'rows')->assertJsonPath('rows.0.score', 16)->assertJsonPath('rows.14.score', 2);
     }
 
     public function test_medals_follow_the_final_ranking_and_are_not_duplicated(): void
@@ -87,6 +87,7 @@ class HomeTest extends TestCase
                 'score' => [1, 8, 8, 4][$i], 'status' => 'graded', 'started_at' => now()->subHour(),
                 'submitted_at' => now()->subMinutes(54 + $i)]);
         }
+        DB::table('competitions')->where('id',$id)->update(['prizes'=>json_encode([['sch'=>14,'beans'=>17],['sch'=>8,'beans'=>11],['sch'=>2,'beans'=>5]])]);
         $badges = [];
         foreach (['gold','silver','bronze'] as $medal) {
             $bid = DB::table('badges')->insertGetId(['name'=>$medal,'badge_type'=>'competition','image_url'=>"/$medal.png"]);
@@ -95,10 +96,16 @@ class HomeTest extends TestCase
         }
         $this->assertSame(0, \App\Services\CompetitionAwards::distribute(contest: $id));
         $this->travel(2)->minutes();
-        $this->getJson("/api/v1/profiles/{$users[2]->id}")->assertOk()->assertJsonPath('badges.0.image','/gold.png');
+        $this->getJson("/api/v1/profiles/{$users[2]->id}")->assertOk()->assertJsonPath('sch',14)->assertJsonPath('badges.0.image','/gold.png')
+            ->assertJsonPath('badges.0.competition_id', $id)->assertJsonPath('badges.0.medal', 'gold')
+            ->assertJsonPath('badges.0.competition_title', DB::table('competitions')->where('id', $id)->value('title'));
         $this->actingAs($users[1]->refresh())->getJson('/api/v1/me')->assertOk()->assertJsonPath('badges.0.image','/silver.png');
         $this->assertSame(0, \App\Services\CompetitionAwards::distribute(contest: $id));
         $this->assertDatabaseHas('user_badges',['user_id'=>$users[3]->id,'badge_id'=>$badges[2]]);
+        foreach ([2=>[14,17],1=>[8,11],3=>[2,5],0=>[0,0]] as $i=>[$sch,$beans]) {
+            $this->assertEquals($sch,\App\Services\PetCare::sch($users[$i]->id));
+            $this->assertEquals($beans,\App\Services\PetCare::balance($users[$i]->id));
+        }
         $this->assertSame(3,DB::table('user_badges')->whereIn('badge_id',$badges)->count());
     }
 

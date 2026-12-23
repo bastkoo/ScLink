@@ -31,7 +31,7 @@ class FeedController extends Controller
     {
         $actor = $this->actor();
 
-        return $query->with(['user:id,username','user.roles:id,name','user.profile:user_id,avatar,birthday'])->withCount('likes')
+        return $query->with(['user:id,username','user.roles:id,name','user.club:clubs.id,clubs.name,clubs.logo','user.profile:user_id,avatar,birthday'])->withCount('likes')
             ->withExists(['likes as liked' => fn ($likes) => $likes->where($actor)]);
     }
 
@@ -48,6 +48,7 @@ class FeedController extends Controller
 
             'avatar' => $anonymous && $sameAuthor ? null : $item->user?->profile?->avatar,
             'birthdayToday' => !($anonymous && $sameAuthor) && ($item->user?->profile?->celebratesToday() ?? false),
+            'club' => $anonymous && $sameAuthor ? null : $item->user?->club?->only(['id','name','logo']),
             'role_label' => $anonymous && $sameAuthor ? null : \App\Services\Access::displayRole($item->user?->roles->pluck('name') ?? []),
             'profile_id' => $anonymous && $sameAuthor ? null : $item->user?->id,
             'author' => $anonymous && $sameAuthor ? ($post->post_type === 'confession' ? 'SchoLink CONFESSTIONS' : 'Ẩn danh') : ($item->user?->username ?? 'Khách'),
@@ -370,7 +371,7 @@ class FeedController extends Controller
         $medalVisible=$medal && (in_array($medal->status,['open','ongoing','finished']) ||
             in_array('competition.manage',Access::rights(request()->user())) ||
             ($medal->creator_id===request()->user()?->id && in_array('competition.create',Access::rights(request()->user()))));
-        abort_unless($medalVisible || $publicPhoto || Post::where('status', 'published')
+        abort_unless($medalVisible || $publicPhoto || DB::table('clubs')->where('logo',$url)->exists() || DB::table('club_post_images')->where('image_url',$url)->exists() || Post::where('status', 'published')
             ->whereHas('images', fn ($q) => $q->where('image_url', FeedImages::PREFIX.$key))->exists()
             || (in_array('confessions.publish', Access::rights(request()->user())) &&
                 DB::table('post_images as i')->join('confession_reviews as r','r.post_id','=','i.post_id')
@@ -469,7 +470,7 @@ class FeedController extends Controller
             \App\Services\SocialActivity::mention($comment);
             return $comment;
         });
-        $comment->load(['user:id,username','user.roles:id,name','user.profile:user_id,avatar,birthday']);
+        $comment->load(['user:id,username','user.roles:id,name','user.club:clubs.id,clubs.name,clubs.logo','user.profile:user_id,avatar,birthday']);
 
         return response()->json($this->present($comment, $post), 201)
             ->header('X-Activity', \App\Services\SocialActivity::recipients($comment));
@@ -495,8 +496,13 @@ class FeedController extends Controller
         $actor = $this->actor();
         abort_if($item->user_id === $actor['user_id'] || ($item->guest_id && $item->guest_id === session('feed_guest')), 403);
         if (request()->isMethod('put')) {
-            $like = $item->likes()->firstOrCreate($actor);
-            if ($item instanceof Post && $like->wasRecentlyCreated) Daily::record($actor['user_id'],'like_post',$item->id);
+            DB::transaction(function () use ($item, $actor) {
+                $like = $item->likes()->firstOrCreate($actor);
+                if ($like->wasRecentlyCreated) {
+                    \App\Services\LikeReward::record($item, $actor['user_id']);
+                    if ($item instanceof Post) Daily::record($actor['user_id'], 'like_post', $item->id);
+                }
+            }, 3);
         } else {
             $item->likes()->where($actor)->delete();
         }

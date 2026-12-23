@@ -1,0 +1,9 @@
+.clubChampion{display:grid;justify-items:center;position:relative;width:76px;padding:2px 0}
+.clubChampion svg{width:64px;height:64px}
+.clubChampion{isolation:isolate;overflow:hidden}
+.clubChampion svg{filter:drop-shadow(0 2px 2px #9c5c1738)}
+.clubChampion b{font:800 12px/18px system-ui;color:#713702;background:linear-gradient(115deg,#ffc352,#fff4b2,#ffbf44);border:1px solid #dda034;border-radius:12px;padding:0 10px;letter-spacing:1px}
+@media(prefers-reduced-motion:no-preference){
+ .clubChampion:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 32%,#fff9 49%,transparent 65%);animation:championGlint 3.6s ease-in-out infinite;pointer-events:none}
+ @keyframes championGlint{0%{transform:translateX(-105%)}42%,100%{transform:translateX(105%)}}
+}

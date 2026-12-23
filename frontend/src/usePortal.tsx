@@ -7,7 +7,7 @@ export type Data={
  announcements:{id:number;title:string;content:string}[]
  latest:null|{id:number;comments:number;content:string;images:string[]}
  serverTime:number;clockOffset:number
- contests:{status:'open'|'ongoing'|'finished';registered:boolean;attempt?:string;occupied:number;medals:Record<string,string>;id:number;title:string;description:string;duration_minutes:number;max_participants:number;questions:number;start_at:string;end_at:string}[]
+ contests:{status:'open'|'ongoing'|'finished';registered:boolean;attempt?:string;occupied:number;prizes?:{beans:number;sch:number}[];medals:Record<string,string>;id:number;title:string;description:string;duration_minutes:number;max_participants:number;questions:number;start_at:string;end_at:string}[]
  tasks:{title:string;action:string;target:number;progress:number}[]
  signedIn:boolean;streak:number;day:string
 }

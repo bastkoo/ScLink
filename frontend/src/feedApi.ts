@@ -1,5 +1,6 @@
 export const types = ['', 'qa', 'chat', 'confession']
 export interface Entry {
+  club?:{id:number;name:string;logo:string|null}|null
   avatar:string|null
   birthdayToday:boolean
   id: number

@@ -47,7 +47,7 @@ class SocialTest extends TestCase
         $this->getJson('/api/v1/me/inbox')->assertJsonPath('notificationUnread',0);
     }
 
-    public function test_hearts_are_unique_and_only_reward_answers(): void
+    public function test_hearts_are_unique_and_reward_posts_and_answers_once(): void
     {
         $a = User::factory()->create()->refresh();
         $b = User::factory()->create()->refresh();
@@ -64,12 +64,12 @@ class SocialTest extends TestCase
         $this->assertSame(hash_hmac('sha256', $salt, $key), $tag);
         $this->actingAs($b);
         $this->putJson($url)->assertJsonPath('likes', 1);
-        $this->getJson("/api/v1/profiles/$a->id")->assertJsonPath('hearts', 1)
+        $this->getJson("/api/v1/profiles/$a->id")->assertJsonPath('hearts', 2)
             ->assertJsonPath('activity.'.now('Asia/Ho_Chi_Minh')->toDateString(), 1);
         $this->actingAs($a)->getJson('/api/v1/me/inbox')->assertJsonCount(2,'notifications')
             ->assertJsonFragment(['actor'=>$b->username,'comment_id'=>$answer->id]);
         $this->actingAs($b)->deleteJson($url)->assertOk();
-        $this->getJson("/api/v1/profiles/$a->id")->assertJsonPath('hearts', 0);
+        $this->getJson("/api/v1/profiles/$a->id")->assertJsonPath('hearts', 2);
     }
 
     public function test_mentions_and_context_and_cursor(): void

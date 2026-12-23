@@ -21,6 +21,7 @@ class InboxController extends Controller
         $unread = $this->incoming($id)
             ->whereRaw('(CASE WHEN cm.read_message_id IS NULL THEN cm.last_read_at IS NULL OR m.created_at > cm.last_read_at ELSE m.id > cm.read_message_id END)')->count();
 
+        $unread += ClubChatController::unread($id);
         if ($request->boolean('count_only')) {
             return response()->json(['unread' => $unread])->header('Cache-Control', 'private, no-store');
         }
@@ -90,14 +91,19 @@ class InboxController extends Controller
                 UNION ALL
                 SELECT 'badge',ub.id,ub.earned_at,NULL,NULL,NULL,b.name
                 FROM user_badges ub JOIN badges b ON b.id=ub.badge_id CROSS JOIN viewer WHERE ub.user_id=uid
+                UNION ALL
+                SELECT 'club_invite', i.id, i.created_at, i.sender_id, NULL, NULL, club.name
+                FROM club_pending i JOIN clubs club ON club.id=i.club_id CROSS JOIN viewer
+                WHERE i.user_id=uid AND i.kind='invite'
             ), visible AS (
-                SELECT (r.user_id IS NOT NULL) AS is_read,e.kind,e.event,e.happened,e.post_id,e.comment_id,e.badge,p.post_type AS channel,
+                SELECT (r.user_id IS NOT NULL) AS is_read,e.kind,e.event,e.happened,e.post_id,e.comment_id,e.badge,p.post_type AS channel, inv.club_id,
                     CASE WHEN (p.is_anonymous OR p.post_type='confession') AND p.user_id=e.actor THEN 'Ẩn danh'
                          ELSE coalesce(u.username,'Khách') END AS actor
                 FROM events e CROSS JOIN viewer
+                LEFT JOIN club_pending inv ON e.kind='club_invite' AND inv.id=e.event
                 LEFT JOIN notification_reads r ON r.user_id=uid AND r.kind=e.kind AND r.event=e.event
                 LEFT JOIN posts p ON p.id=e.post_id LEFT JOIN users u ON u.id=e.actor
-                WHERE p.status='published' OR e.kind='badge'
+                WHERE p.status='published' OR e.kind IN ('badge','club_invite')
             )
         SQL;
     }
@@ -157,6 +163,9 @@ class InboxController extends Controller
         foreach ($peers as $peer) {
             $peer->role_label = \App\Services\Access::displayRole($roles->get($peer->id, collect())->pluck('name'));
         }
+
+        $club = ClubChatController::peer($user);
+        if ($club && mb_stripos($club->full_name, trim((string) $request->input('q'))) !== false) $peers->prepend($club);
 
         return response()->json($peers)->header('Cache-Control', 'private, no-store');
     }

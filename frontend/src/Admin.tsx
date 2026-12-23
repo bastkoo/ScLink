@@ -32,7 +32,7 @@ const panels=[
  ['announcements.publish','Thông báo',Megaphone],['competition.create','Cuộc thi vui',Trophy],
  ['pets.manage','Thú cưng',PawPrint],['missions.manage','Thử thách ngày',Flame],['confessions.publish','Confession',MailHeart]
 ] as const
-const rights:Record<string,string>={'posts.moderate':'Sửa và xóa bài viết','users.lock':'Khóa và mở tài khoản','competition.create':'Tạo cuộc thi','competition.manage':'Mở và hủy cuộc thi','announcements.publish':'Đăng thông báo','missions.manage':'Cấu hình nhiệm vụ ngày'}
+const rights:Record<string,string>={'clubs.manage':'Gỡ logo và giải tán CLB','clubs.settings':'Đặt ngưỡng tạo CLB','clubs.gift':'Tặng điểm CLB','posts.moderate':'Sửa và xóa bài viết','users.lock':'Khóa và mở tài khoản','competition.create':'Tạo cuộc thi','competition.manage':'Mở và hủy cuộc thi','announcements.publish':'Đăng thông báo','missions.manage':'Cấu hình nhiệm vụ ngày'}
 const actions:Record<string,string>={daily_checkin:'Điểm danh',login:'Đăng nhập',create_post:'Đăng bài công khai',create_qa:'Đặt câu hỏi',create_comment:'Viết bình luận',like_post:'Thích bài viết',connect_friend:'Kết nối với bạn khác nhau'}
 const statuses:Record<string,string>={draft:'Bản nháp',open:'Đã mở',ongoing:'Đang diễn ra',finished:'Kết thúc',cancelled:'Đã hủy'}
 const isAdmin=(name:string)=>['admin','super_admin'].includes(name)
@@ -148,7 +148,7 @@ function QuestionFields({n,remove,q}:{n:number;remove?:()=>void;q?:Exam['questio
 const medalNames={gold:'Vàng',silver:'Bạc',bronze:'Đồng'}
 type Exam={
  medals:Record<string,string>
- contest:{title:string;description:string|null;max_participants:number;status:string;start_at:string;end_at:string;duration_minutes:number}
+ contest:{prizes?:Prize[];prizes_locked?:boolean;title:string;description:string|null;max_participants:number;status:string;start_at:string;end_at:string;duration_minutes:number}
  questions:{id:number;question_type:string;time_seconds:number;question_text:string;points:number;options:{option_text:string;option_label:string;is_correct:boolean}[];answers:{correct_answer:string}[]}[]
 }
 function Medal({name,title,url,editable}:{name:string;title:string;url?:string;editable:boolean}){
@@ -162,6 +162,18 @@ function Medal({name,title,url,editable}:{name:string;title:string;url?:string;e
      setPreview(file?URL.createObjectURL(file):'')
    }}/>}
  </label>
+}
+type Prize={beans:number;sch:number}
+function ContestPrizes({values,locked}:{values?:Prize[];locked?:boolean}){
+ return <fieldset className="contestPrizes" disabled={locked}>
+   <legend>Thưởng theo thứ hạng</legend>
+   {['Vàng','Bạc','Đồng'].map((label,i)=><div key={label}>
+     <strong>TOP {i+1}</strong>
+     <label>Đậu<input type="number" required min={0} max={1000000} name={'prizes['+i+'][beans]'} defaultValue={values?.[i]?.beans??0}/></label>
+     <label>Sch<input type="number" required min={0} max={1000000} name={'prizes['+i+'][sch]'} defaultValue={values?.[i]?.sch??0}/></label>
+   </div>)}
+   <small>{locked?'Đã khóa mức thưởng.':'Nhập 0 nếu không tặng loại điểm đó. Hệ thống tự trao khi cuộc thi kết thúc.'}</small>
+ </fieldset>
 }
 function Medals({urls={},editable=true}:{urls?:Record<string,string>;editable?:boolean}){
  return <><div className="medalSlots">{Object.entries(medalNames).map(([name,title])=>
@@ -266,13 +278,13 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
        <button className="primary">Lưu thông tin</button>
      </form>
    </details>
-   <details><summary>Huy hiệu Vàng, Bạc, Đồng</summary>
+   <details><summary>Huy hiệu và giải thưởng TOP 3</summary>
    <form key={'medals'+version} onSubmit={async e=>{
      e.preventDefault()
-     if(await save(path+'/medals',upload(e.currentTarget),'Đã cập nhật huy hiệu.'))reload(v=>v+1)
+     if(await save(path+'/medals',upload(e.currentTarget),'Đã cập nhật giải thưởng.'))reload(v=>v+1)
    }}>
-     <Medals urls={exam.medals}/>
-     <button>Lưu huy hiệu</button>
+     <Medals urls={exam.medals}/><ContestPrizes values={exam.contest.prizes} locked={exam.contest.prizes_locked}/>
+     <button>Lưu giải thưởng</button>
    </form>
    </details>
    <h3>Đề thi · {exam.questions.length} câu</h3>
@@ -321,7 +333,7 @@ function Competitions({data,save}:{data:Data;save:Save}){
     <label>Số người tối đa<input name="max_participants" type="number" required min="1" defaultValue="100"/></label>
     <label>Thời lượng (phút)<input name="duration_minutes" type="number" required min="1" max="1440" defaultValue="15"/></label>
    </div>
-   <Medals/>
+   <Medals/><ContestPrizes/>
    <button className="primary">Tạo cuộc thi</button>
  </form></details>}
  <h3>Danh sách cuộc thi</h3>
@@ -454,12 +466,13 @@ function Workspace(){
  const current=available.find(([k])=>k===panel)??available[0]
  return <div className="manageGrid">
   <nav aria-label="Quản lý">{available.map(([key,label,Icon])=><button key={key} aria-current={key===current?.[0]?'page':undefined}
-    onClick={()=>{setPanel(key);setQuery('');setNotice('');setError('');setVersion(v=>v+1)}}><Icon size={19}/>{label}{key==='confessions.publish'?' ('+data?.reviews.length+')':''}</button>)}</nav>
+    onClick={()=>{setPanel(key);setQuery('');setNotice('');setError('');setVersion(v=>v+1)}}><Icon size={19}/>{label}{key==='confessions.publish'?' ('+data?.reviews.length+')':''}</button>)}{data?.rights.some(r=>r.startsWith('clubs.'))&&<button onClick={()=>location.assign('/quan-ly/clb')}><Users size={19}/>Câu lạc bộ</button>}</nav>
   <section className="panel">
-   <div className="workspaceHead"><h2>{current?.[1]}</h2><button disabled={busy} onClick={()=>{setVersion(v=>v+1);setError('');setNotice('')}}>Làm mới</button></div>
+   <div className="workspaceHead"><h2>{current?.[1]??'Quản lý'}</h2><button disabled={busy} onClick={()=>{setVersion(v=>v+1);setError('');setNotice('')}}>Làm mới</button></div>
    {error&&<p role="alert">{error}<button onClick={()=>{setError('');setVersion(v=>v+1)}}>Tải lại</button></p>}
    {notice&&<p role="status">{notice}</p>}
    {!data&&!error&&<Loading/>}
+   {data&&!current&&<a href="/quan-ly/clb">Mở quản lý CLB</a>}
    {data&&current&&<fieldset disabled={busy}>
      {current[0]==='users.lock'&&<Accounts data={data} save={save} search={setQuery}/>}
      {current[0]==='roles.manage'&&<Roles data={data} save={save}/>}

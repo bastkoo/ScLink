@@ -7,9 +7,9 @@ import RandomRoom from './RandomRoom'
 import Loading from './Loading'
 import './chat.css'
 
-type Peer={role_label?:string|null;blocked?:boolean;restricted?:boolean;id:number;username:string;full_name:string|null;avatar:string|null;unread?:number;content?:string;created_at?:string;sender_id?:number}
-type Line={seen:boolean;id:number;sender_id:number;content:string|null;created_at:string}
-type History={peer:Peer;items:Line[];more:boolean}
+type Peer={club_id?:number;me?:number;chat_read?:number;role_label?:string|null;blocked?:boolean;restricted?:boolean;id:number;username:string;full_name:string|null;avatar:string|null;unread?:number;content?:string;created_at?:string;sender_id?:number}
+type Line={author?:string;seen:boolean;id:number;sender_id:number;content:string|null;created_at:string}
+type History={members?:Peer[];peer:Peer;items:Line[];more:boolean}
 const stickers=[
  ['Đỉnh quá!','#ffdb72','★'],['Cố lên!','#ffac91','⚡'],['Cảm ơn nha','#f6acd1','♥'],
  ['Học thôi!','#93d7ff','✎'],['Chuẩn luôn','#90e4cf','✓'],['Ngủ ngon','#c6b5ff','☾']
@@ -56,7 +56,11 @@ function Composer({to}:{to:number}){
    if(!text.trim()||busy)return
    setBusy(true);setError('')
    try{
-     await sendChat(to,text.trim())
+     if(to<-1){
+       const body=new FormData();body.set('content',text.trim())
+       await api('me/club-chat/'+(-to-1),'POST',body)
+       window.dispatchEvent(new Event('chat-update'))
+     }else await sendChat(to,text.trim())
      if(!sticker)setDraft('')
      setTray('')
      requestAnimationFrame(()=>input.current?.focus())
@@ -106,7 +110,9 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
      oldHeight.current=null
    }
  },[lines])
- const path='me/chats/'+id
+ const group=id<-1
+ const [members,setMembers]=useState<Peer[]>([])
+ const path=group?'me/club-chat/'+(-id-1):'me/chats/'+id
  useEffect(()=>{
    const ctrl=new AbortController()
    let version=0,lastRead=0,waiting=false
@@ -117,10 +123,10 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
      try{
        const data=await api<History>(path,'GET',undefined,ctrl.signal)
        if(ctrl.signal.aborted||current!==version)return
-       setPeer(data.peer);setError('')
+       setPeer(data.peer);setMembers(data.members??[]);setError('')
        const box=scroll.current
        const newest=data.items.at(-1)
-       const follow=!box||box.scrollHeight-box.scrollTop-box.clientHeight<100||(newest?.sender_id!==id&&newest?.id!==latest.current)
+       const follow=!box||box.scrollHeight-box.scrollTop-box.clientHeight<100||((group?newest?.sender_id===data.peer.me:newest?.sender_id!==id)&&newest?.id!==latest.current)
        if(!latest.current||!data.items.some(m=>m.id===latest.current))setMore(data.more)
        latest.current=newest?.id??0
        setLines(prev=>{
@@ -130,7 +136,7 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
          return [...updated,...data.items.filter(m=>m.id>prev.at(-1)!.id)]
        })
        if(follow)requestAnimationFrame(()=>{const el=scroll.current;if(el)el.scrollTop=el.scrollHeight})
-       const incoming=data.items.filter(m=>m.sender_id===id).at(-1)
+       const incoming=data.items.filter(m=>group?m.sender_id!==data.peer.me:m.sender_id===id).at(-1)
        waiting=!!incoming&&incoming.id>lastRead&&!follow
        if(incoming&&incoming.id>lastRead&&!document.hidden&&follow){
          const body=new FormData();body.set('message',String(incoming.id))
@@ -146,6 +152,7 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
      if(waiting&&box&&box.scrollHeight-box.scrollTop-box.clientHeight<8)void refresh()
    }
    function seen(){
+     if(group)return
      if(document.hidden||!latest.current)return
      void api<History>(path,'GET',undefined,ctrl.signal).then(data=>{
        if(ctrl.signal.aborted)return
@@ -161,7 +168,7 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
    document.addEventListener('visibilitychange',refresh)
    const timer=setInterval(refresh,live?45000:4000)
    return ()=>{ctrl.abort();clearInterval(timer);window.removeEventListener('chat-bottom',bottom);window.removeEventListener('social-update',refresh);window.removeEventListener('chat-seen',seen);window.removeEventListener('chat-update',refresh);document.removeEventListener('visibilitychange',refresh)}
- },[path,id,live])
+ },[path,id,live,group])
  async function older(){
    if(busy||loadingOlder.current||!more||!lines.length)return
    loadingOlder.current=true
@@ -174,12 +181,12 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
    }catch(e){setError(message(e))}
    finally{loadingOlder.current=false;setBusy(false)}
  }
- const read=lines.filter(m=>m.sender_id!==id&&m.seen).at(-1)?.id
+ const read=!group&&lines.filter(m=>m.sender_id!==id&&m.seen).at(-1)?.id
  const stamps=timeGroups(lines)
  return <section className="chatRoom">
    <header><button aria-label="Danh sách trò chuyện" onClick={back}><ArrowLeft/></button>
-     {peer&&<a href={'/trang-ca-nhan/'+id}><Avatar peer={peer}/><div><b>{name(peer)}<RoleLabel role={peer.role_label}/></b><small>@{peer.username}</small></div></a>}
-     {peer&&<details className="peerMenu" onBlur={e=>{
+     {peer&&<a href={group?'/clb/'+peer.club_id:'/trang-ca-nhan/'+id}><Avatar peer={peer}/><div><b>{name(peer)}<RoleLabel role={peer.role_label}/></b><small>{group?'Nhóm CLB · '+members.length+' thành viên':'@'+peer.username}</small></div></a>}
+     {peer&&!group&&<details className="peerMenu" onBlur={e=>{
        if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
      }} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
        <summary aria-label="Tùy chọn cuộc trò chuyện"><Ellipsis size={22}/></summary>
@@ -204,7 +211,9 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
      {more&&<button disabled={busy} onClick={older}>{busy?'Đang tải…':'Xem tin trước'}</button>}
      {!lines.length&&<div className="chatHint"><Avatar peer={peer}/><b>{name(peer)}<RoleLabel role={peer.role_label}/></b>Gửi lời chào đầu tiên nhé!</div>}
      {lines.map((m,i)=>{
-       const own=m.sender_id!==id
+       const own=group?m.sender_id===peer.me:m.sender_id!==id
+       const viewers=members.filter(p=>p.chat_read===m.id&&p.id!==peer.me&&p.id!==m.sender_id)
+       const tooltip='Đã xem ('+viewers.length+') · '+viewers.map(name).join(', ')
        const text=m.content??'Tệp đính kèm'
        const sticker=indexOfSticker(text)
        const at=localDate(m.created_at)
@@ -213,8 +222,13 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
        return <div key={m.id}>
          {(!i||day!==localDate(lines[i-1].created_at).toLocaleDateString('vi-VN'))&&<div className="chatDay">{day}</div>}
          <div title={at.toLocaleString('vi-VN')} className={'chatLine'+(own?' mine':'')}>
+           {stamp&&group&&!own&&<strong className="clubSender">{m.author}</strong>}
            {stamp&&<time dateTime={m.created_at}>{time(m.created_at)}</time>}
            {sticker>=0?<Badge i={sticker}/>:<div className="balloon">{text}</div>}
+           {!!viewers.length&&<span className="clubReaders" tabIndex={0} aria-label={tooltip}>
+             {viewers.slice(0,3).map(p=><Avatar key={p.id} peer={p}/>)}
+             {viewers.length>3&&<b>+{viewers.length-3}</b>}<span role="tooltip">{tooltip}</span>
+           </span>}
            {read===m.id&&<small className="seen">Đã xem</small>}
          </div>
        </div>
@@ -224,6 +238,8 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
 }
 
 function selected(){
+ const club=Number(new URLSearchParams(location.search).get('club'))
+ if(Number.isSafeInteger(club)&&club>0)return -1-club
  if(new URLSearchParams(location.search).has('connect'))return -1
  const value=Number(new URLSearchParams(location.search).get('to'))
  return Number.isSafeInteger(value)&&value>0?value:0
@@ -242,7 +258,7 @@ export default function Chat(){
  const [live,setLive]=useState(connected)
  const [error,setError]=useState('')
  function choose(next:number){
-   history.pushState(null,'',next===-1?'/nhan-tin?connect':next?'/nhan-tin?to='+next:'/nhan-tin')
+   history.pushState(null,'',next<-1?'/nhan-tin?club='+(-next-1):next===-1?'/nhan-tin?connect':next?'/nhan-tin?to='+next:'/nhan-tin')
    setId(next);setQuery('')
  }
  useEffect(()=>{
@@ -260,7 +276,7 @@ export default function Chat(){
    function pop(){setId(selected())}
    const first=setTimeout(load,query?220:0)
    const timer=setInterval(load,live?45000:4000)
-   const events=['chat-update','chat-list','chat-offline']
+   const events=['social-update','chat-update','chat-list','chat-offline']
    events.forEach(evt=>window.addEventListener(evt,load))
    window.addEventListener('popstate',pop)
    document.addEventListener('visibilitychange',load)
@@ -282,7 +298,7 @@ export default function Chat(){
          peers.map(p=>{
            const sticker=indexOfSticker(p.content||'')
            return <button key={p.id} aria-pressed={p.id===id} onClick={()=>choose(p.id)}>
-             <Avatar peer={p}/><span><b>{name(p)}<RoleLabel role={p.role_label}/></b><small>{p.created_at?(p.sender_id!==p.id?'Bạn: ':'')+(sticker>=0?stickers[sticker][0]:p.content||'Tệp đính kèm'):'@'+p.username}</small></span>
+             <Avatar peer={p}/><span><b>{name(p)}<RoleLabel role={p.role_label}/></b><small>{p.created_at?((p.club_id?p.sender_id===p.me:p.sender_id!==p.id)?'Bạn: ':'')+(sticker>=0?stickers[sticker][0]:p.content||'Tệp đính kèm'):p.club_id?p.username:'@'+p.username}</small></span>
              <span>{p.created_at&&<time>{time(p.created_at)}</time>}{!!p.unread&&<em>{p.unread}</em>}</span>
            </button>
          })}

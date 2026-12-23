@@ -1,3 +1,4 @@
+import SchIcon from './SchIcon'
 import {useEffect,useRef,useState} from 'react'
 import {Eye,EyeOff,PawPrint,LockKeyhole,Check} from 'lucide-react'
 import {api,message} from './feedApi'
@@ -111,8 +112,8 @@ export function PetPage(){
    {data&&shopping&&data.choices.length>0&&<>
      <section className="petUnlock">
        <h2>Đổi thú cưng</h2>
-       <p>Mỗi thú cưng có giá 1.000 Sch. {eligible?'Mỗi mẫu chỉ đổi được một lần.':'Bạn còn thiếu '+(data.unlock-data.sch).toLocaleString('vi-VN')+' Sch.'}</p>
-       <div className="growthLabel"><span>Điểm Sch của bạn</span><strong>{data.sch.toLocaleString('vi-VN')} Sch</strong></div>
+       <p>Mỗi thú cưng có giá <SchIcon size={16}/> 1.000 Sch. {eligible?'Mỗi mẫu chỉ đổi được một lần.':'Bạn còn thiếu '+(data.unlock-data.sch).toLocaleString('vi-VN')+' Sch.'}</p>
+       <div className="growthLabel"><span><SchIcon/> Điểm Sch của bạn</span><strong>{data.sch.toLocaleString('vi-VN')} Sch</strong></div>
        <progress aria-label="Tiến độ mở khóa" value={Math.min(data.sch,data.unlock)} max={data.unlock}/>
      </section>
      <div className="adoptGrid">{data.choices.map(p=><button key={p.id} aria-pressed={selection===p.id} disabled={busy||!eligible} onClick={()=>setSelection(p.id)}>
@@ -121,7 +122,7 @@ export function PetPage(){
        <small>{!eligible?<><LockKeyhole size={15}/> Chưa mở khóa</>:selection===p.id?<><Check size={16}/> Đã chọn</>:'Chọn nuôi'}</small>
      </button>)}</div>
      {selected&&<p>Cấp 2 cần {selected.level_two} Đậu. Cấp 3 cần thêm {selected.level_three} Đậu.</p>}
-     {eligible&&<button className="primary" disabled={busy||!selected} onClick={()=>perform('adopt')}>{selected?'Đổi '+selected.name+' · 1.000 Sch':'Chọn một thú cưng'}</button>}
+     {eligible&&<button className="primary" disabled={busy||!selected} onClick={()=>perform('adopt')}>{selected?<>Đổi {selected.name} · <SchIcon/> 1.000 Sch</>:'Chọn một thú cưng'}</button>}
    </>}
  </section>
 }

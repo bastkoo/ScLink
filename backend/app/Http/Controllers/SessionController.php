@@ -13,6 +13,7 @@ class SessionController extends Controller
 {
     public function current(Request $request): JsonResponse
     {
+        \App\Services\LikeReward::device();
         if ($request->user() && $request->user()->status !== 'active') {
             return $this->logout($request);
         }

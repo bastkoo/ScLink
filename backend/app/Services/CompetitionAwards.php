@@ -17,10 +17,11 @@ class CompetitionAwards
         $cutoff = "LEAST(s.started_at + interval '".(int) $race->duration_minutes." minutes', ?::timestamp)";
 
         return $entries->join('users as u', 'u.id', '=', 's.user_id')
+            ->leftJoin('user_profiles as profile', 'profile.user_id', '=', 'u.id')
             ->whereIn('s.status', ['graded', 'in_progress'])
-            ->select('u.username', 's.user_id', 's.started_at')
+            ->select('u.username', 'profile.avatar', 's.user_id', 's.started_at')
             ->selectRaw("COALESCE(s.submitted_at,LEAST($cutoff, ?::timestamp)) as done, CASE WHEN s.status='graded' THEN s.score ELSE (SELECT COALESCE(SUM(earned_points),0) FROM competition_answers WHERE submission_id=s.id) END AS total", [$race->end_at, now()])
-            ->get()->map(fn ($r) => ['name' => $r->username, 'user_id' => $r->user_id, 'score' => (float) $r->total,
+            ->get()->map(fn ($r) => ['name' => $r->username, 'avatar' => $r->avatar, 'user_id' => $r->user_id, 'score' => (float) $r->total,
                 'seconds' => strtotime($r->done) - strtotime($r->started_at)])
             ->sortBy([['score', 'desc'], ['seconds', 'asc'], ['name', 'asc'], ['user_id', 'asc']])->unique('user_id')->values();
 
@@ -39,6 +40,14 @@ class CompetitionAwards
             ->whereRaw("(SELECT count(DISTINCT s.user_id) FROM competition_submissions s WHERE s.competition_id=c.id AND s.status IN ('graded','in_progress')) >= CASE m.medal WHEN 'gold' THEN 1 WHEN 'silver' THEN 2 ELSE 3 END")
             ->distinct()->pluck('c.id');
 
+        $unpaid = DB::table('competitions as c')->whereNotNull('prizes')->whereNull('prizes_paid_at')
+            ->whereIn('c.status', ['open', 'ongoing', 'finished'])
+            ->where(fn ($q) => $q->where('c.status', 'finished')->orWhere('c.end_at', '<=', now('UTC')))
+            ->when($contest, fn ($q) => $q->where('c.id', $contest))
+            ->when($participant, fn ($q) => $q->whereExists(fn ($s) => $s->selectRaw('1')->from('competition_submissions as p')
+                ->whereColumn('p.competition_id', 'c.id')->where('p.user_id', $participant)))
+            ->pluck('c.id');
+        $pending = $pending->merge($unpaid)->unique();
         $added = 0;
         foreach ($pending as $id) {
             $added += DB::transaction(function () use ($id) {
@@ -50,7 +59,11 @@ class CompetitionAwards
                 $medals = DB::table('competition_medals')->where('competition_id', $id)->pluck('badge_id', 'medal');
                 $given = DB::table('user_badges')->whereIn('badge_id', $medals->values())->pluck('badge_id');
                 $awards = [];
+                $prizes = $race->prizes_paid_at ? null : json_decode($race->prizes, true);
                 foreach (self::standings($race)->take(3) as $rank => $winner) {
+                    if ($prizes) {
+                        RewardCredit::give($winner['user_id'], $prizes[$rank]['beans'], $prizes[$rank]['sch'], 'competition', $id, 'TOP '.($rank+1).' · Cuộc thi vui');
+                    }
                     $badge = $medals->get(self::MEDALS[$rank]);
                     if (! $badge || $given->contains($badge)) {
                         continue;
@@ -58,6 +71,9 @@ class CompetitionAwards
                     $awards[] = ['user_id' => $winner['user_id'], 'badge_id' => $badge, 'earned_at' => now('UTC')->min($race->end_at), 'is_displayed' => true];
                 }
 
+                if ($prizes) {
+                    DB::table('competitions')->where('id', $id)->update(['prizes_paid_at' => now()]);
+                }
                 return $awards ? DB::table('user_badges')->insertOrIgnore($awards) : 0;
             });
         }

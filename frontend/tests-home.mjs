@@ -32,8 +32,12 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.ok(one('.profileIcon .partyHat'))
  assert.ok(one('.topRoutes a[href="/bang-tin"]'))
  assert.ok(one('.topRoutes a[href="/cuoc-thi"]'))
+ assert.equal(one('.topRoutes a[href="/clb"]').textContent,'Câu lạc bộ')
  assert.ok(!one('.raceSection,.quickLinks,.portalMain,.liveFire,.taskLine'))
- assert.equal(one('.homeSections > :first-child').getAttribute('href'),'/nhan-tin?connect')
+ assert.equal(one('.homeShortcuts > :first-child').getAttribute('href'),'/nhan-tin?connect')
+ assert.equal(one('.clubBanner').pathname,'/clb')
+ assert.ok(one('.pomodoroLink .tomatoHand'))
+ assert.equal(one('.homeShortcuts .pomodoroLink').pathname,'/pomodoro')
  assert.equal(document.querySelectorAll('.connectBanner .chatFriends .friendHead').length,2)
  assert.match(one('.connectChallenge').textContent,/1\/3 người/)
  assert.equal(one('.confessionSender').textContent,'SchoLink CONFESSTIONS')
@@ -52,7 +56,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  data.contests=[{id:7,title:'Quiz',occupied:0,max_participants:2,start_at:date(90000000),end_at:date(93000000),questions:2,duration_minutes:15}]
  await act(async()=>window.dispatchEvent(new Event('daily-refresh')))
  await wait()
- assert.ok(one('.connectBanner + .raceSection + .letterBox'))
+ assert.ok(one('.homeShortcuts + .raceSection + .letterBox'))
  assert.equal(document.querySelectorAll('.raceClock strong').length,8)
  await act(async()=>one('.raceCard button').click())
  assert.ok(registered)
@@ -64,7 +68,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  window.confirm=()=>true
  const previous=globalThis.fetch
  globalThis.fetch=async(url,init)=>{
-   if(url.endsWith('/board'))return Response.json({ended:url.includes('/9/'),title:'Quiz',rows:[{name:'Lan',mine:true,score:5,seconds:25},{name:'An',score:4,seconds:30},{name:'Vy',score:3,seconds:20}]})
+   if(url.endsWith('/board'))return Response.json({ended:url.includes('/9/'),title:'Quiz',rows:[{user_id:1,avatar:'/lan.png',name:'Lan',mine:true,score:5,seconds:25},{user_id:2,name:'An',score:4,seconds:30},{user_id:3,name:'Vy',score:3,seconds:20}]})
    if(url.endsWith('/play')){
      const {action,value}=JSON.parse(init.body)
      if(action==='start')return Response.json({seconds:80,number:1,total:1,question:{id:1,text:'Chọn A',points:5,options:[{id:4,label:'A'}]}})
@@ -85,7 +89,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  await act(async()=>one('.quizOption').click())
 
  assert.match(one('.quizScore').textContent,/5/)
- assert.match(one('.quizMine').textContent,/Lan/)
+ assert.match(one('.quizMine .playerAvatar').getAttribute('aria-label'),/Lan/)
  await act(async()=>root.render(createElement(Quiz,{key:'watch',id:8,board:true})))
  assert.ok(one('.quizResults .rankCards'))
  assert.equal(one('.quizRoom'),null)
@@ -107,5 +111,9 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  await act(async()=>root.render(createElement(Quiz,{id:9,board:true})))
  assert.match(one('.quizResults h2').textContent,/TOP 15/)
  assert.equal(document.querySelectorAll('.rankCards > div').length,3)
- assert.deepEqual([...document.querySelectorAll('.place strong')].map(el=>el.textContent),['An','Lan','Vy'])
+ assert.deepEqual([...document.querySelectorAll('.place .playerAvatar')].map(el=>el.pathname),['/trang-ca-nhan/2','/trang-ca-nhan/1','/trang-ca-nhan/3'])
+ assert.deepEqual([...document.querySelectorAll('.place .playerName')].map(el=>el.textContent),['An','Lan (bạn)','Vy'])
+ assert.equal(one('.rankCards .playerName').textContent,'Lan (bạn)')
+ assert.equal(one('.place1 img').getAttribute('src'),'/lan.png')
+ assert.equal(one('.rankCards .playerAvatar').pathname,'/trang-ca-nhan/1')
 })

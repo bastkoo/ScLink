@@ -35,7 +35,7 @@ function Like({item,comment=false}:{item:Entry;comment?:boolean}){
 function By({item}:{item:Entry}){
  const Icon=item.author==='SchoLink CONFESSTIONS'||item.author==='Ẩn danh'?MailHeart:UserRound
  return <div className="by"><span className="portrait">{item.avatar?<img src={item.avatar} loading="lazy" alt=""/>:<Icon size={20}/>}{item.birthdayToday&&<PartyHat/>}</span>
- <div><b>{item.profile_id?<a href={'/trang-ca-nhan/'+item.profile_id}>{item.author}</a>:item.author}<RoleLabel role={item.role_label}/></b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
+ <div><b>{item.profile_id?<a href={'/trang-ca-nhan/'+item.profile_id}>{item.author}</a>:item.author}{item.club?.logo&&<a className="clubPin" href={'/clb/'+item.club.id} title={item.club.name}><img src={item.club.logo} alt={item.club.name}/></a>}<RoleLabel role={item.role_label}/></b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
 </div>
 }
 

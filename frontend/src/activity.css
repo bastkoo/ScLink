@@ -13,4 +13,3 @@
 .activityBoard button:is(:focus,:hover){outline:2px solid #103e88;outline-offset:1px}
 .activityBoard footer,.activityBoard footer div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#415676}
 .activityBoard footer div{gap:4px}
-.scoreLine div:nth-child(2) svg{color:#cc285c;fill:#ff89aa}

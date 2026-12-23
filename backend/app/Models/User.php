@@ -119,6 +119,11 @@ class User extends Authenticatable
         return $this->hasMany(PointTransaction::class, 'performed_by');
     }
 
+    public function club()
+    {
+        return $this->hasOneThrough(Club::class, ClubMember::class, 'user_id', 'id', 'id', 'club_id');
+    }
+
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class, 'user_roles')

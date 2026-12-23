@@ -100,3 +100,31 @@ dialog.confessionDialog{width:min(650px,94vw);max-height:90dvh;padding:0;overscr
 }
 .connectGo{padding:10px 15px;gap:6px;font-size:14px;font-weight:600;background:#175ac4;color:white}
 @media(max-width:540px){.connectBanner{gap:10px;padding:14px}.connectBanner strong{font-size:15px}.chatFriends{width:clamp(76px,22vw,110px)}.connectBanner small{font-size:12px}.connectBanner{padding:12px 10px}.connectGo{font-size:0;padding:8px;gap:0}}
+
+.homeShortcuts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.pomodoroLink{display:flex;position:relative;align-items:center;justify-content:center;gap:8px;padding:10px 22px 10px 10px;border:1px solid #ffcdbd;border-radius:18px;background:radial-gradient(circle at 18% 42%,#fffcf1 0 24%,transparent 25%),linear-gradient(120deg,#fff3dd,#ffe4dc);color:#8c3227;font-size:16px;font-weight:750;text-decoration:none}
+.pomodoroLink>svg:last-child{position:absolute;top:10px;right:10px}
+.tomatoClock{width:70px;flex:none;overflow:visible}
+.tomatoHand{transform-origin:42px 46px}
+.tomatoBody{transform-origin:42px 70px}
+@media(prefers-reduced-motion:no-preference){
+ .tomatoHand{animation:tomatoTick 12s steps(12) infinite}
+ .tomatoBody{animation:tomatoRock 4s ease-in-out infinite}
+ .tomatoSpark{animation:tomatoTwinkle 2s ease-in-out infinite}
+ .pomodoroLink{transition:transform .2s}
+ .pomodoroLink:hover{transform:translateY(-2px)}
+ @keyframes tomatoTick{to{transform:rotate(360deg)}}
+ @keyframes tomatoRock{0%,65%,100%{transform:rotate(0)}74%,90%{transform:rotate(-6deg) translateY(-3px)}82%{transform:rotate(6deg) translateY(-3px)}}
+ @keyframes tomatoTwinkle{0%,100%{opacity:.15}50%{opacity:1}}
+}
+.pomodoroLink small{display:block;font-size:12px;font-weight:500;margin-top:3px}
+.pomodoroLink:hover{background:#ffe9d4}
+@media(max-width:840px){
+ .homeShortcuts{gap:7px}
+ .homeShortcuts .connectBanner{gap:8px;padding:10px}
+ .homeShortcuts .chatFriends{width:clamp(60px,14vw,108px)}
+ .homeShortcuts .connectGo{display:none}
+ .pomodoroLink{flex-direction:column;padding:8px;font-size:13px;gap:5px}
+ .tomatoClock{width:46px}.pomodoroLink small,.pomodoroLink svg:last-child{display:none}
+}
+@media(max-width:480px){.homeShortcuts .connectBanner small{display:none}.homeShortcuts .connectBanner strong{font-size:14px}}

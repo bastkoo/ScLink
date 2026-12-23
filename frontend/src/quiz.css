@@ -56,3 +56,22 @@ a.quizLink:hover{background:#d9ecff}
 .quizResults h2{justify-content:center;margin:20px auto 8px}
 .quizResults .rankCards{text-align:left;max-width:560px;margin:18px auto}
 .quizResults .primary{display:inline-flex;padding:10px 20px;border-radius:10px;background:#195cc7;color:white;text-decoration:none}
+
+.place{grid-template-columns:minmax(0,1fr)}
+.podium a.playerAvatar,.rankCards a.playerAvatar{
+ position:relative;z-index:2;display:flex;align-items:center;gap:9px;min-width:0;max-width:100%;color:#173961;text-decoration:none
+}
+.podium a.playerAvatar{flex-direction:column;padding-top:3px}
+.playerAvatar .playerName{min-width:0;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px}
+.playerAvatar:is(:hover,:focus-visible) .playerName{text-decoration:underline}
+.podium .playerAvatar .playerName{font-size:13px}
+.podium .playerAvatar .playerPhoto,.rankCards .playerAvatar .playerPhoto{
+ display:grid;place-items:center;flex:none;padding:0;
+ width:36px;height:36px;border-radius:50%;background:#deedff;color:#184d9a;
+ font-size:16px;font-weight:700;border:2px solid white;box-shadow:0 0 0 1px #ccdcf0;overflow:hidden
+}
+.playerAvatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.podium .playerAvatar .playerPhoto{width:clamp(44px,6vw,56px);height:auto;aspect-ratio:1;justify-self:center;font-size:21px;box-shadow:0 0 0 3px #afc2d9}
+.place1 .playerAvatar .playerPhoto{width:clamp(52px,7vw,66px);box-shadow:0 0 0 3px #efb122}
+.place3 .playerAvatar .playerPhoto{box-shadow:0 0 0 3px #d28a56}
+a.playerAvatar:is(:hover,:focus-visible) .playerPhoto{outline:2px solid #2168cd;outline-offset:4px}

@@ -13,17 +13,33 @@ use Throwable;
 
 class ProfileController extends Controller
 {
+    private function profileBadges(User $user)
+    {
+        return $user->badges()
+            ->leftJoin('competition_medals as medal', 'medal.badge_id', '=', 'badges.id')
+            ->leftJoin('competitions as contest', 'contest.id', '=', 'medal.competition_id')
+            ->orderByPivot('earned_at', 'desc')
+            ->get(['badges.id', 'badges.image_url', 'badges.name', 'medal.medal', 'medal.competition_id', 'contest.title as competition_title'])
+            ->map(fn ($badge) => [
+                'id' => $badge->id, 'image' => $badge->image_url, 'name' => $badge->name,
+                'earned' => $badge->pivot->earned_at, 'medal' => $badge->medal,
+                'competition_id' => $badge->competition_id, 'competition_title' => $badge->competition_title,
+            ]);
+    }
+
     public function show(Request $request)
     {
-        $user = $request->user()->load(['profile.school', 'profile.classRoom', 'points', 'streak']);
+        $user = $request->user()->load(['profile.school', 'profile.classRoom', 'streak']);
         $profile = $user->profile;
 
         CompetitionAwards::distribute(participant: $user->id);
+        $user->load('points');
 
         return response()->json([
             'pet' => \App\Services\PetCare::publicPet($user->id),
             'birthdayToday' => $user->profile?->celebratesToday() ?? false,
             'username' => $user->username,
+            'club' => $user->club?->only(['id','name','logo','description']),
             'role_label' => \App\Services\Access::displayRole($user->roles->pluck('name')),
             'email' => $user->email,
             'profile' => $profile?->only(['full_name', 'avatar', 'cover_image', 'bio', 'birthday', 'gender', 'school_id', 'class_id']),
@@ -40,8 +56,8 @@ class ProfileController extends Controller
             'questions' => $user->posts()->where('status', 'published')->where('post_type', 'qa')->count(),
             'answers' => $user->comments()->whereNull('parent_id')
                 ->whereHas('post', fn ($q) => $q->where('status', 'published')->where('post_type', 'qa'))->count(),
-            'badges' => $user->badges()->orderByPivot('earned_at', 'desc')->get()
-                ->map(fn ($badge) => ['id' => $badge->id, 'image' => $badge->image_url, 'name' => $badge->name, 'earned' => $badge->pivot->earned_at]),
+            'club_years' => DB::table('club_rewards')->where(['user_id'=>$user->id,'place'=>1])->orderByDesc('season')->pluck('season'),
+            'badges' => $this->profileBadges($user),
             'schools' => $request->boolean('edit') ? DB::table('schools')->orderBy('name')->get(['id', 'name']) : [],
             'classes' => $request->boolean('edit') ? DB::table('classes')->orderBy('name')->get(['id', 'school_id', 'name']) : [],
         ])->header('Cache-Control', 'private, no-store');
@@ -49,14 +65,16 @@ class ProfileController extends Controller
 
     public function publicProfile(Request $request, int $id)
     {
-        $user = User::with(['profile', 'streak', 'points'])->where('status', 'active')->findOrFail($id);
+        $user = User::with(['profile', 'streak'])->where('status', 'active')->findOrFail($id);
 
         CompetitionAwards::distribute(participant: $user->id);
+        $user->load('points');
 
         return response()->json([
             'pet' => \App\Services\PetCare::publicPet($user->id),
             'birthdayToday' => $user->profile?->celebratesToday() ?? false,
             'username' => $user->username,
+            'club' => $user->club?->only(['id','name','logo','description']),
             'role_label' => \App\Services\Access::displayRole($user->roles->pluck('name')),
             'sch' => $user->points?->sch_points ?? 0,
             'hearts' => \App\Services\SocialActivity::hearts($user->id),
@@ -71,8 +89,8 @@ class ProfileController extends Controller
             'questions' => $user->posts()->where('status', 'published')->where('post_type', 'qa')->where('is_anonymous', false)->count(),
             'answers' => $user->comments()->whereNull('parent_id')
                 ->whereHas('post', fn ($q) => $q->where('status', 'published')->where('post_type', 'qa'))->count(),
-            'badges' => $user->badges()->orderByPivot('earned_at', 'desc')->get()
-                ->map(fn ($badge) => ['id' => $badge->id, 'image' => $badge->image_url, 'name' => $badge->name, 'earned' => $badge->pivot->earned_at]),
+            'club_years' => DB::table('club_rewards')->where(['user_id'=>$user->id,'place'=>1])->orderByDesc('season')->pluck('season'),
+            'badges' => $this->profileBadges($user),
         ])->header('Cache-Control', 'private, no-store');
     }
 
