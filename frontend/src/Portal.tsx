@@ -1,3 +1,4 @@
+import {successToast,errorToast} from './feedback'
 import PageNav from './PageNav'
 import {FinalBoard} from './Quiz'
 import MailHeart from './MailHeart'
@@ -14,11 +15,10 @@ import './portal.css'
 import {local,usePortal,type Data} from './usePortal'
 export function Daily({data}:{data:Data}){
  const [busy,setBusy]=useState(false)
- const [error,setError]=useState('')
  async function check(){
-   setBusy(true);setError('')
-   try{await api('checkin','POST');window.dispatchEvent(new Event('daily-refresh'))}
-   catch(e){setError(message(e))}
+   setBusy(true)
+   try{await api('checkin','POST');successToast('Đã điểm danh.');window.dispatchEvent(new Event('daily-refresh'))}
+   catch(e){errorToast(message(e))}
    finally{setBusy(false)}
  }
  const completed=data.tasks.filter(t=>t.progress>=t.target).length
@@ -32,7 +32,7 @@ export function Daily({data}:{data:Data}){
      {data.signedIn&&t.action==='daily_checkin'&&!t.progress&&<button className="primary" disabled={busy} onClick={check}>Điểm danh</button>}
    </div>)}
    <p>{!data.tasks.length?'Hôm nay chưa có nhiệm vụ.':!data.signedIn?'Đăng nhập để giữ streak.':remaining===0?'Đã hoàn thành tất cả nhiệm vụ và giữ streak hôm nay!':'Còn '+remaining+' nhiệm vụ cần hoàn thành để giữ streak hôm nay.'}</p>
-   {error&&<p role="alert">{error}</p>}
+
  </section>
 }
 function Countdown({label,until,now}:{label:string;until:number;now:number}){
@@ -47,7 +47,6 @@ type Race=Data['contests'][number]
 function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
  const [busy,setBusy]=useState(false)
  const [saved,setSaved]=useState(false)
- const [error,setError]=useState('')
  const start=Date.parse(race.start_at.replace(' ','T')+'Z')
  const end=Date.parse(race.end_at.replace(' ','T')+'Z')
  const ended=race.status==='finished'||now>=end
@@ -56,19 +55,20 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
  const full=race.occupied>=race.max_participants
  async function register(){
    if(!signedIn){window.dispatchEvent(new Event('scholink-login'));return}
-   setBusy(true);setError('')
+   setBusy(true)
    try{
      await api('competitions/'+race.id+'/register','POST')
+     successToast('Đã đăng ký cuộc thi.')
      setSaved(true)
      window.dispatchEvent(new Event('daily-refresh'))
-   }catch(e){setError(message(e));window.dispatchEvent(new Event('daily-refresh'))}
+   }catch(e){errorToast(message(e));window.dispatchEvent(new Event('daily-refresh'))}
    finally{setBusy(false)}
  }
  if(ended)return <article className="pastRace">
    <div> <span>Đã kết thúc</span><h3><a className="raceDetailLink" href={'/cuoc-thi/'+race.id}>{race.title}</a></h3>
      <p>{local(race.start_at)} – {local(race.end_at)}</p>
      <p>{race.questions} câu · {race.duration_minutes} phút · {race.occupied} lượt đăng ký</p>
-     
+
    </div>
    <FinalBoard id={race.id}/>
  </article>
@@ -90,7 +90,7 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
        :<span>{race.attempt==='graded'?'Đã hoàn thành':'Đã đóng đăng ký'}</span>}
      </div>:registered?<b className="raceJoined">✓ Đã đăng ký</b>:!started&&<button disabled={busy||full} className="primary" onClick={register}>
        {busy?'Đang đăng ký…':full?'Đã đủ người':'Đăng ký ngay'}</button>}
-     {error&&<p role="alert">{error}</p>}
+
    </div>
    <div className="clocks">
      {!started&&<Countdown label="Bắt đầu sau" until={start} now={now}/>}
@@ -164,16 +164,16 @@ function ConfessionDialog({close,sent}:{close:()=>void;sent:()=>void}){
 
 function Confession({data}:{data:Data}){
  const [open,setOpen]=useState(false)
- const [sent,setSent]=useState(false)
+
  const latest=data.latest
  useEffect(()=>{if(location.hash==='#confession')document.getElementById('confession')?.scrollIntoView()},[])
  return <section className="letterBox" id="confession">
    <div className="letterTop">
      <h2><span><MailHeart size={30}/></span>Confession</h2>
-     <button aria-haspopup="dialog" onClick={()=>{if(!data.signedIn){window.dispatchEvent(new Event('scholink-login'));return}setOpen(true);setSent(false)}}>Gửi Confession</button>
+     <button aria-haspopup="dialog" onClick={()=>{if(!data.signedIn){window.dispatchEvent(new Event('scholink-login'));return}setOpen(true)}}>Gửi Confession</button>
    </div>
-   {sent&&<p role="status">Đã gửi đến quản trị viên. Bài chỉ hiển thị sau khi được duyệt.</p>}
-   {open&&<ConfessionDialog close={()=>setOpen(false)} sent={()=>{setSent(true);setOpen(false)}}/>}
+
+   {open&&<ConfessionDialog close={()=>setOpen(false)} sent={()=>{setOpen(false);successToast('Đã gửi Confession đến ban kiểm duyệt.')}}/>}
    {latest?<div className="letterPaper">
      <a href={'/confession/'+latest.id+'?reply=1'} className="letterLink">
        <b className="confessionSender">SchoLink CONFESSTIONS</b>
@@ -236,9 +236,10 @@ export default function Portal(){
    <section className="schoolNotices">
      <h2><Megaphone size={22}/> Thông báo</h2>
      {!data.announcements.length&&<p>Chưa có thông báo từ quản trị viên.</p>}
-     {data.announcements.map(a=><a key={a.id} href={'/thong-bao/'+a.id}>
+     {data.announcements.slice(0,5).map(a=><a key={a.id} href={'/thong-bao/'+a.id}>
        <h3>{a.title}</h3><p>{a.content}</p>
      </a>)}
+     <a className="allNoticeLink" href="/thong-bao">Xem tất cả thông báo <ArrowUpRight size={16}/></a>
    </section>
  </div>
 }

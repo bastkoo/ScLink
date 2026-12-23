@@ -1,3 +1,4 @@
+import {successToast} from './feedback'
 import type {User} from './Account'
 import {useEffect,useState} from 'react'
 import {Search,TrendingUp,Menu,X,PencilLine} from 'lucide-react'
@@ -26,7 +27,6 @@ export default function Community({page}:{page:number}){
  const [failed,setFailed]=useState(false)
  const [menu,setMenu]=useState(false)
  const [version,setVersion]=useState(0)
- const [notice,setNotice]=useState('')
  useEffect(()=>{
    const ctrl=new AbortController()
    const timer=setTimeout(()=>{
@@ -56,16 +56,11 @@ export default function Community({page}:{page:number}){
    window.addEventListener('account-change',changed)
    return ()=>window.removeEventListener('account-change',changed)
  },[])
- useEffect(()=>{
-   if(!notice)return
-   const timer=setTimeout(()=>setNotice(''),3500)
-   return ()=>clearTimeout(timer)
- },[notice])
  async function publish(body:FormData){
    await api('posts','POST',body)
    search('')
    setVersion(v=>v+1)
-   setNotice('Đã đăng bài thành công.')
+   successToast('Đã đăng bài thành công.')
  }
  return <>
  <PageHeader onUser={setUser}>
@@ -88,7 +83,7 @@ export default function Community({page}:{page:number}){
  <section className={'banner channel channel'+page}><h1>{channel.name}</h1><p>{channel.intro}</p></section>
  <div className="tabs channels">{channels.map((c,i)=><a key={c.name} aria-current={page===i+1?'page':undefined} href={paths[i+1]}>{c.name}</a>)}</div>
  <Editor loginRequired={!user} page={page} onSend={publish}/>
- {notice&&<div className="toast" role="status">{notice}</div>}
+
  {tag&&<section id="tagResults" className="panel relatedTags">
    <header><h2>#{tag}</h2><button aria-label="Bỏ lọc hashtag" onClick={()=>search('')}><X size={18}/></button></header>
    <div>{channels.map((c,i)=><a key={c.name} aria-current={page===i+1?'page':undefined} href={paths[i+1]+'?tag='+encodeURIComponent(tag)}>{c.name} · {board?.channels[types[i+1]]??0}</a>)}</div>

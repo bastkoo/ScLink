@@ -1,3 +1,4 @@
+import {successToast,errorToast} from './feedback'
 import Toolbar from './Toolbar'
 import './account.css'
 import Loading from './Loading'
@@ -34,24 +35,17 @@ export default function Account({onUser}:AccountProps){
  const [mode,setMode]=useState<Mode>('login')
  const [pending,setPending]=useState(false)
  const [visible,setVisible]=useState(false)
- const [error,setError]=useState('')
- const [notice,setNotice]=useState('')
  const register=mode==='register'
  useEffect(()=>{
    const controller=new AbortController()
    const timer=setTimeout(()=>{
    request(onUser?'session?home=1':'session').then(data=>{if(!controller.signal.aborted){setUser(data.user);onUser?.(data.user)}})
-    .catch(()=>{if(!controller.signal.aborted){onUser?.(null);setNotice('Chưa kết nối được máy chủ. Hãy tải lại trang.')}})
+    .catch(()=>{if(!controller.signal.aborted){onUser?.(null);errorToast('Chưa kết nối được máy chủ. Hãy tải lại trang.')}})
    },0)
    return ()=>{clearTimeout(timer);controller.abort()}
  },[onUser])
- useEffect(()=>{
-   if(!notice)return
-   const timer=setTimeout(()=>setNotice(''),5000)
-   return ()=>clearTimeout(timer)
- },[notice])
  function open(next:Mode){
-   setMode(next);setError('');setVisible(false)
+   setMode(next);setVisible(false)
    if(!dialog.current?.open)dialog.current?.showModal()
    requestAnimationFrame(()=>dialog.current?.querySelector('input')?.focus())
  }
@@ -64,7 +58,7 @@ export default function Account({onUser}:AccountProps){
    event?.preventDefault()
    if(pending)return
    const body=new FormData(event?.currentTarget)
-   setPending(true);setError('')
+   setPending(true)
    try{
      body.set('_token',await csrf())
      const data=await request((event?mode:'logout')+(onUser?'?home=1':''),body)
@@ -72,17 +66,17 @@ export default function Account({onUser}:AccountProps){
      onUser?.(data.user)
      window.dispatchEvent(new Event('account-change'))
      dialog.current?.close()
-     setNotice(!event?'Đã đăng xuất.':register?'Đăng ký thành công! Chào mừng bạn đến SchoLink.':'Đăng nhập thành công!')
+     successToast(!event?'Đã đăng xuất.':register?'Đăng ký thành công! Chào mừng bạn đến SchoLink.':'Đăng nhập thành công!')
      if(event&&register)void celebrate().catch(()=>{})
    }catch(e){
      const message=e instanceof Error&&!(e instanceof SyntaxError||e instanceof TypeError)?e.message:'Không kết nối được với máy chủ. Hãy thử lại.'
-     if(event)setError(message);else setNotice(message)
+     errorToast(message)
    }finally{setPending(false)}
  }
  return <div className="account">
- {user?<Toolbar key={user.username} user={user} pending={pending} logout={()=>submit()}/>: 
+ {user?<Toolbar key={user.username} user={user} pending={pending} logout={()=>submit()}/>:
  <><button onClick={()=>open('login')}>Đăng nhập</button><button className="primary" onClick={()=>open('register')}>Đăng ký</button></>}
- {notice&&<div role="status" className="toast">{notice}</div>}
+
  <dialog ref={dialog} aria-labelledby="auth-title" onCancel={e=>{if(pending)e.preventDefault()}} onClose={()=>dialog.current?.querySelector('form')?.reset()}>
  <button className="close" disabled={pending} aria-label="Đóng" onClick={()=>dialog.current?.close()}><X/></button>
  <h2 id="auth-title">{register?'Tạo tài khoản':'Đăng nhập'}</h2>
@@ -91,7 +85,7 @@ export default function Account({onUser}:AccountProps){
  {register?<label>Email<input autoComplete="email" type="email" required maxLength={255} name="email" placeholder="ban@example.com"/></label>:<label>Tên đăng nhập hoặc email<input autoComplete="username" autoCapitalize="none" required maxLength={255} name="login" placeholder="Tên đăng nhập hoặc email"/></label>}
  <label>Mật khẩu<span className="pass"><input type={visible?'text':'password'} autoComplete={register?'new-password':'current-password'} required minLength={register?8:1} name="password" placeholder={register?'Tối thiểu 8 ký tự':'Nhập mật khẩu'}/><button type="button" aria-label={visible?'Ẩn mật khẩu':'Hiện mật khẩu'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></span></label>
  {register&&<label>Xác nhận mật khẩu<input type={visible?'text':'password'} autoComplete="new-password" required name="password_confirmation" placeholder="Nhập lại mật khẩu"/></label>}
- {error&&<p role="alert">{error}</p>}
+
  <button className="primary" disabled={pending}>{pending?<Loading label="Đang xử lý"/>:register?'Đăng ký':'Đăng nhập'}</button>
  </form>
  <button className="switch" disabled={pending} onClick={()=>open(register?'login':'register')}>{register?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'}</button>

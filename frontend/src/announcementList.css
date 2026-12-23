@@ -1,0 +1,15 @@
+.allNotices{width:min(880px,92%);margin:28px auto;padding:clamp(16px,3vw,34px);background:white;border:1px solid #dce6f6;border-radius:20px}
+.archiveHead,.archiveEntry,.noticeTools,.noticeTools button{display:flex;align-items:center;gap:10px}
+.archiveHead{margin:22px 0 16px;scroll-margin-top:160px}
+.archiveHead h2{margin:0;font-size:21px}
+.archiveHead small{background:#edf4ff;color:#195bb7;padding:4px 10px;border-radius:20px}
+.archiveEntry{padding:18px 0;border-top:1px solid #dee7f5;justify-content:space-between;color:#22406c}
+.archiveEntry a{flex:1;min-width:0;overflow-wrap:anywhere;text-decoration:none;color:inherit}
+.archiveEntry small,.archiveEntry p{color:#526987;font-size:14px}
+.archiveEntry strong{display:block;margin:6px 0;font-size:17px}
+.archiveEntry a:hover strong{text-decoration:underline;color:#195cc0}
+.archiveEntry p{line-height:1.6;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.noticeArchive form{scroll-margin-top:150px}
+.noticeArchive .removeNotice{color:#a42139;background:#fff0f2}
+.noticeArchive [role=status]{color:#106551}
+@media(max-width:600px){.archiveEntry:has(.noticeTools){flex-direction:column;align-items:stretch}.noticeTools{flex-wrap:wrap}}

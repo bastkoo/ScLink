@@ -1,3 +1,4 @@
+import {successToast,errorToast} from './feedback'
 import RoleLabel from './RoleLabel'
 import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from 'react'
 import {Ellipsis,ArrowLeft,MessageCircle,Search,Send,Smile,Sticker,X} from 'lucide-react'
@@ -50,26 +51,26 @@ function Composer({to}:{to:number}){
  const [draft,setDraft]=useState('')
  const [tray,setTray]=useState('')
  const [busy,setBusy]=useState(false)
- const [error,setError]=useState('')
  const input=useRef<HTMLTextAreaElement>(null)
  async function send(text:string,sticker=false){
    if(!text.trim()||busy)return
-   setBusy(true);setError('')
+   setBusy(true)
    try{
      if(to<-1){
        const body=new FormData();body.set('content',text.trim())
        await api('me/club-chat/'+(-to-1),'POST',body)
        window.dispatchEvent(new Event('chat-update'))
      }else await sendChat(to,text.trim())
+     successToast('Đã gửi tin nhắn.')
      if(!sticker)setDraft('')
      setTray('')
      requestAnimationFrame(()=>input.current?.focus())
-   }catch(e){setError(message(e))}
+   }catch(e){errorToast(message(e))}
    finally{setBusy(false)}
  }
  function submit(e:FormEvent){e.preventDefault();void send(draft)}
  return <form className="chatWrite" onSubmit={submit} onKeyDown={e=>{if(e.key==='Escape')setTray('')}}>
-   {error&&<p role="alert">{error}</p>}
+
    {tray&&<div className={'chatTray '+tray}>
      {tray==='emoji'?emoji.map(icon=><button type="button" disabled={busy} key={icon} onClick={()=>{
        const el=input.current
@@ -196,8 +197,9 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
        setBusy(true)
        try{
          await api(path+'/block',peer.blocked?'DELETE':'PUT')
+         successToast(peer.blocked?'Đã bỏ chặn tin nhắn.':'Đã chặn tin nhắn.')
          window.dispatchEvent(new Event('chat-update'))
-       }catch(e){setError(message(e))}
+       }catch(e){errorToast(message(e))}
        finally{setBusy(false)}
      }}>{peer.blocked?'Bỏ chặn':'Chặn tin nhắn'}</button></details>}
    </header>

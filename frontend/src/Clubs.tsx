@@ -1,3 +1,4 @@
+import {successToast,errorToast,redirectWithSuccess} from './feedback'
 import ClubRewards from './ClubRewards'
 import ClubMeeting from './ClubMeeting'
 import Editor from './LazyEditor'
@@ -76,11 +77,10 @@ export default function Clubs({id}:{id?:number}){
  const [editorReady,setEditorReady]=useState(false)
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
- const [notice,setNotice]=useState('')
  const [revision,refresh]=useState(0)
  const [showRewards,setShowRewards]=useState(false)
  const rules=useRef<HTMLDialogElement>(null)
- const feedback=useRef<HTMLDivElement>(null)
+
  const path=id?'clubs/'+id:'clubs'
  useEffect(()=>{
    function changed(){setData(undefined);setCreate(false);setPanel('posts');setWriting(false);setEditorReady(false);refresh(n=>n+1)}
@@ -103,16 +103,15 @@ export default function Clubs({id}:{id?:number}){
  },[id,path,page,query,revision])
  async function run(action:string,values:Record<string,unknown>|FormData={},success='Đã cập nhật.'){
    if(busy)return false
-   setBusy(true);setError('');setNotice('')
+   setBusy(true);setError('')
    try{
      const result=await api<{id?:number}>(path,'POST',values instanceof FormData?values:{...values,action})
-     if(result.id){location.assign(url(result.id));return true}
-     
-     setNotice(success);refresh(n=>n+1)
+     if(result.id){redirectWithSuccess(url(result.id),'Đã tạo câu lạc bộ.');return true}
+
+     successToast(success);refresh(n=>n+1)
      return true
    }catch(e){
-     setError(message(e))
-     requestAnimationFrame(()=>feedback.current?.scrollIntoView({block:'center'}))
+     errorToast(message(e))
      return false
    }finally{setBusy(false)}
  }
@@ -164,7 +163,7 @@ export default function Clubs({id}:{id?:number}){
        </ul></>}
      </div>
    </dialog>}
-   <div ref={feedback} className="clubFeedback">{error?<p role="alert">{error} <button onClick={()=>refresh(n=>n+1)}>Tải lại</button></p>:notice&&<p role="status">{notice}</p>}</div>
+   <div className="clubFeedback">{error?<p role="alert">{error} <button onClick={()=>refresh(n=>n+1)}>Tải lại</button></p>:null}</div>
    {!data?!error&&<Loading/>:<fieldset disabled={busy} className="clubContent">
    {!id?<div className="clubGrid">
      <div>
@@ -229,7 +228,7 @@ export default function Clubs({id}:{id?:number}){
            {editorReady&&<Editor page={2} club onSend={async body=>{
              body.set('action','post')
              await api(path,'POST',body)
-             setPage(1);setWriting(false);setNotice('Bài viết đã được đăng.');refresh(n=>n+1)
+             setPage(1);setWriting(false);successToast('Bài viết đã được đăng.');refresh(n=>n+1)
            }}/>}
          </details>}
          {data.posts.data.map(post=>{

@@ -1,3 +1,4 @@
+import {successToast,errorToast} from './feedback'
 import ClubRewards from './ClubRewards'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {Search,ShieldCheck} from 'lucide-react'
@@ -16,7 +17,6 @@ export default function ClubAdmin(){
  const [version,reload]=useState(0)
  const [choice,setChoice]=useState<Choice>()
  const [error,setError]=useState('')
- const [notice,setNotice]=useState('')
  const [busy,setBusy]=useState(false)
  const modal=useRef<HTMLDialogElement>(null)
  useEffect(()=>{
@@ -36,12 +36,12 @@ export default function ClubAdmin(){
  },[query,page,version])
  useEffect(()=>{if(choice)modal.current?.showModal()},[choice])
  function open(club:Club,action:Choice['action']){
-   setError('');setNotice('');setChoice({club,action})
+   setError('');setChoice({club,action})
  }
  async function save(e:FormEvent<HTMLFormElement>){
    e.preventDefault()
    if(busy)return
-   setBusy(true);setError('');setNotice('')
+   setBusy(true);setError('')
    const body=new FormData(e.currentTarget)
    if(choice){
      body.set('action',choice.action)
@@ -49,16 +49,16 @@ export default function ClubAdmin(){
    }
    try{
      await api(choice?'clubs/'+choice.club.id:'clubs/settings','POST',body)
-     setNotice(choice?labels[choice.action]+' thành công · '+choice.club.name:'Đã lưu cấu hình CLB.')
+     successToast(choice?labels[choice.action]+' thành công · '+choice.club.name:'Đã lưu cấu hình CLB.')
      modal.current?.close()
      setChoice(undefined)
      reload(v=>v+1)
-   }catch(e){setError(message(e))}
+   }catch(e){errorToast(message(e))}
    finally{setBusy(false)}
  }
  return <main className="clubs clubAdmin">
    <div className="clubHeading"><h1><ShieldCheck/> Quản lý CLB</h1><a href="/quan-ly">Quản lý SchoLink</a></div>
-   <div className="clubFeedback">{notice&&<p role="status">{notice}</p>}{error&&!choice&&<p role="alert">{error}</p>}</div>
+   <div className="clubFeedback">{error&&!choice&&<p role="alert">{error}</p>}</div>
    {!data?!error&&<Loading/>:!data.manage&&!data.settings&&!data.gift?<p className="clubBox">Bạn cần quyền quản lý CLB để truy cập trang này.</p>:<>
      {data.settings&&<form className="clubBox clubSearch" onSubmit={save}>
        <label htmlFor="minSch">Điểm Sch tối thiểu để tạo CLB</label>
@@ -95,7 +95,7 @@ export default function ClubAdmin(){
            <p>Thao tác này không thể hoàn tác. Toàn bộ thành viên sẽ rời CLB. Bài viết, hình ảnh, lời mời và điểm CLB sẽ bị xóa. Tài khoản và điểm cá nhân vẫn được giữ.</p>
            <label>Nhập chính xác tên CLB để xác nhận<input name="confirm" required autoComplete="off"/></label>
          </>}
-         {error&&<p role="alert">{error}</p>}
+
          <div className="clubTools"><button type="button" disabled={busy} onClick={()=>{setChoice(undefined);setError('')}}>Hủy</button>
            <button disabled={busy} className={choice.action==='gift'?'clubPrimary':'clubDanger'}>{busy?'Đang xử lý…':labels[choice.action]}</button></div>
        </form></div>

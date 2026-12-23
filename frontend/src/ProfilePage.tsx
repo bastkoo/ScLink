@@ -1,3 +1,4 @@
+import {errorToast,redirectWithSuccess} from './feedback'
 import ClubChampion from './ClubChampion'
 import SchIcon from './SchIcon'
 import RoleLabel from './RoleLabel'
@@ -174,18 +175,17 @@ function Edit({info}:{info:Profile}){
  const profile=info.profile
  const [school,setSchool]=useState(profile?.school_id?.toString()||'')
  const [busy,setBusy]=useState(false)
- const [error,setError]=useState('')
  async function save(e:FormEvent<HTMLFormElement>){
    e.preventDefault()
    const body=new FormData(e.currentTarget)
    for(const key of ['avatar','cover_image']){
      const file=body.get(key) as File
      if(!file?.size)body.delete(key)
-     else if(file.size>2097152){setError('Mỗi ảnh tối đa 2 MB.');return}
+     else if(file.size>2097152){errorToast('Mỗi ảnh tối đa 2 MB.');return}
    }
-   setBusy(true);setError('')
-   try{await api('me','POST',body);location.assign('/trang-ca-nhan')}
-   catch(err){setError(message(err));setBusy(false)}
+   setBusy(true)
+   try{await api('me','POST',body);redirectWithSuccess('/trang-ca-nhan','Đã cập nhật thông tin tài khoản.')}
+   catch(err){errorToast(message(err));setBusy(false)}
  }
  return <form className="settings profileSettings" onSubmit={save}>
    <h1>Thông tin tài khoản</h1>
@@ -224,7 +224,7 @@ function Edit({info}:{info:Profile}){
    </div>
    </section>
    <div className="settingsActions">
-     {error&&<p role="alert">{error}</p>}
+
      <button className="primary" disabled={busy}>{busy?<Loading label="Đang lưu"/>:<><Save size={17}/>Lưu thay đổi</>}</button>
    </div>
  </form>

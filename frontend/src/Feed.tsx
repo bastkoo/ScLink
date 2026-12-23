@@ -1,3 +1,5 @@
+import {successToast,errorToast} from './feedback'
+import ReportButton from './ReportButton'
 import RoleLabel from './RoleLabel'
 import PageNav from './PageNav'
 import MailHeart from './MailHeart'
@@ -15,21 +17,21 @@ import RichText from './RichText'
 function Like({item,comment=false}:{item:Entry;comment?:boolean}){
  const [state,setState]=useState({likes:item.likes,liked:item.liked})
  const [busy,setBusy]=useState(false)
- const [error,setError]=useState('')
  async function toggle(){
-   setBusy(true);setError('')
+   setBusy(true)
    const previous=state
    setState({liked:!previous.liked,likes:previous.likes+(previous.liked?-1:1)})
    try{
      const path=(comment?'comments/':'posts/')+item.id+'/like'
      setState(await api<typeof state>(path,state.liked?'DELETE':'PUT'))
-   }catch(e){setState(previous);setError(message(e))}
+     successToast(state.liked?'Đã bỏ thích.':'Đã thích.')
+   }catch(e){setState(previous);errorToast(message(e))}
    finally{setBusy(false)}
  }
  return <><button className="like" type="button" disabled={busy||!item.can_like} title={item.can_like?undefined:"Cần đăng nhập và chỉ được thích nội dung của người khác"} aria-pressed={state.liked} onClick={toggle}
    aria-label={(state.liked?'Bỏ thích ':'Thích ')+(comment?'bình luận':'bài viết')+', '+state.likes+' lượt thích'}>
    <Heart size={18} fill={state.liked?'currentColor':'none'}/>{state.likes}</button>
-   {error&&<small role="alert">{error}</small>}</>
+   </>
 }
 
 function By({item}:{item:Entry}){
@@ -95,15 +97,55 @@ function replyLevel(level:number,participants:string[],author:string){
  return {participants:next,level:indent?level+1:level}
 }
 
-function Discussion({url,initial=[],count,parent,onAdded,participants=[],level=0,composer=false,focus=[]}:{
- url:string;focus?:CommentItem[];initial?:CommentItem[];count:number;parent?:CommentItem;onAdded:()=>void;participants?:string[];level?:number;composer?:boolean
+function CommentBody({item,post,parent,onRemoved}:{onRemoved:(p:Post)=>void;item:CommentItem;post:number;parent?:CommentItem}){
+ const [editing,edit]=useState(false)
+ const [content,save]=useState(item.content)
+ const [busy,lock]=useState(false)
+
+ const path='comments/'+item.id
+ async function remove(){
+   if(!window.confirm('Xóa bình luận này? Các phản hồi sẽ được giữ lại.'))return
+   lock(true)
+   try{
+     onRemoved(await api<Post>(path,'DELETE'))
+     successToast('Đã xóa bình luận.')
+     window.dispatchEvent(new Event('daily-refresh'))
+   }catch(e){errorToast(message(e));lock(false)}
+ }
+ return <>
+   <div className="postHeading">
+     <By item={item}/>
+     {!editing&&<details className="postTools" onBlur={e=>{
+       if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
+     }} onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}>
+       <summary aria-label="Tùy chọn bình luận"><Ellipsis size={20}/></summary>
+       <div>
+         {item.can_manage&&<button onClick={()=>{edit(true)}}><Pencil size={16}/>Chỉnh sửa</button>}
+         <ReportButton post={post} comment={item.id}/>
+         {item.can_manage&&<button disabled={busy} onClick={remove}><Trash2 size={16}/>Xóa bình luận</button>}
+       </div>
+     </details>}
+   </div>
+   {parent&&<small className="replyTarget">Trả lời {parent.author}</small>}
+
+   {editing?<div className="postEdit">
+     <Editor comment initial={{content,images:[]}} onSend={async body=>{
+       const result=await api<{content:string}>(path,'PATCH',{content:body.get('content')})
+       save(result.content);edit(false);successToast('Đã sửa bình luận.')
+     }}/>
+     <button onClick={()=>edit(false)}>Hủy chỉnh sửa</button>
+   </div>:<RichText text={content}/>}
+ </>
+}
+
+function Discussion({url,onRemoved,postId,initial=[],count,parent,onAdded,participants=[],level=0,composer=false,focus=[]}:{
+ onRemoved:(p:Post)=>void;postId:number;url:string;focus?:CommentItem[];initial?:CommentItem[];count:number;parent?:CommentItem;onAdded:()=>void;participants?:string[];level?:number;composer?:boolean
 }){
  const pinned=focus[0]
  const [items,setItems]=useState(initial)
  const [total,setTotal]=useState(count)
  const [shown,setShown]=useState(parent?0:2)
  const [busy,setBusy]=useState(false)
- const [error,setError]=useState('')
  const [responding,setResponding]=useState(false)
  const visible=items.slice(0,shown)
  const extra=pinned&&!visible.some(item=>item.id===pinned.id)
@@ -113,7 +155,7 @@ function Discussion({url,initial=[],count,parent,onAdded,participants=[],level=0
      setShown(items.length)
      return
    }
-   setBusy(true);setError('')
+   setBusy(true)
    try{
      const params=new URLSearchParams()
      if(parent)params.set('parent_id',String(parent.id))
@@ -122,7 +164,7 @@ function Discussion({url,initial=[],count,parent,onAdded,participants=[],level=0
      setItems(prev=>[...prev,...result.items])
      setShown(prev=>prev+result.items.length)
      if(!result.more)setTotal(items.length+result.items.length)
-   }catch(e){setError(message(e))}
+   }catch(e){errorToast(message(e))}
    finally{setBusy(false)}
  }
  async function send(body:FormData){
@@ -132,6 +174,7 @@ function Discussion({url,initial=[],count,parent,onAdded,participants=[],level=0
    setTotal(n=>n+1)
    setShown(n=>parent||n>2?n+1:2)
    setResponding(false)
+   successToast(parent?'Đã gửi phản hồi.':'Đã gửi bình luận.')
    onAdded()
  }
  return <>
@@ -147,12 +190,10 @@ function Discussion({url,initial=[],count,parent,onAdded,participants=[],level=0
      const branch=replyLevel(level,participants,item.participant)
      const indent=level>0&&branch.level>level
      return <div key={item.id} id={'comment-'+item.id} className={'comment'+(pinned?.id===item.id&&focus.length===1?' focused':'')+(indent?' nested':'')}>
-     <By item={item}/>
-     {parent&&<small className="replyTarget">Trả lời {parent.author}</small>}
-     <RichText text={item.content}/>
-     <Discussion url={url} count={item.replies} parent={item} focus={pinned?.id===item.id?focus.slice(1):[]} {...branch} onAdded={onAdded}/>
+     <CommentBody item={item} parent={parent} post={postId} onRemoved={onRemoved}/>
+     <Discussion postId={postId} onRemoved={onRemoved} url={url} count={item.replies} parent={item} focus={pinned?.id===item.id?focus.slice(1):[]} {...branch} onAdded={onAdded}/>
    </div>})}
-   {error&&<p role="alert">{error}</p>}
+
    {remaining>0&&<button className="showComments" disabled={busy} onClick={expand}>
      {busy?<Loading/>:parent?'Xem thêm phản hồi ('+remaining+')':'Xem thêm bình luận ('+remaining+')'}
    </button>}
@@ -166,19 +207,20 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
  const [editing,setEditing]=useState(false)
  const [deleted,setDeleted]=useState(false)
  const [deleting,setDeleting]=useState(false)
- const [failure,setFailure]=useState('')
+
  async function remove(){
    if(!window.confirm('Xóa bài viết này? Bài viết và toàn bộ bình luận sẽ không còn hiển thị.'))return
-   setDeleting(true);setFailure('')
+   setDeleting(true)
    try{
      await api('posts/'+post.id,'DELETE')
-     setDeleted(true)
+     setDeleted(true);successToast('Đã xóa bài viết.')
      window.dispatchEvent(new Event('daily-refresh'))
-   }catch(e){setFailure(message(e))}
+   }catch(e){errorToast(message(e))}
    finally{setDeleting(false)}
  }
  const [open,setOpen]=useState(()=>detail&&new URLSearchParams(location.search).has('reply'))
  const [added,setAdded]=useState(0)
+ const [discussionVersion,reset]=useState(0)
  const url='posts/'+post.id+'/comments'
  const target=detail?new URLSearchParams(location.search).get('comment'):null
  const [focus,setFocus]=useState<CommentItem[]>([])
@@ -194,26 +236,27 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
  useEffect(()=>{
    if(focus.length)document.getElementById('comment-'+target)?.scrollIntoView({block:'center'})
  },[focus,target])
- if(deleted)return detail?<p role="status" className="panel">Đã xóa bài viết.</p>:null
+ if(deleted)return null
  return <article className="thread">
    <div className="postBody">
    <div className="postHeading">
      <By item={post}/>
-     {original.can_manage&&!editing&&<details className="postTools" onBlur={e=>{
+     {!editing&&<details className="postTools" onBlur={e=>{
        if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
      }} onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}>
        <summary aria-label="Tùy chọn bài viết"><Ellipsis size={21}/></summary>
        <div>
-         <button disabled={deleting} onClick={()=>{setFailure('');setEditing(true)}}><Pencil size={16}/>Chỉnh sửa</button>
-         <button disabled={deleting} onClick={remove}><Trash2 size={16}/>Xóa bài viết</button>
+         {original.can_manage&&<button disabled={deleting} onClick={()=>{setEditing(true)}}><Pencil size={16}/>Chỉnh sửa</button>}
+         <ReportButton post={post.id}/>
+         {original.can_manage&&<button disabled={deleting} onClick={remove}><Trash2 size={16}/>Xóa bài viết</button>}
        </div>
      </details>}
    </div>
-   {failure&&<p role="alert">{failure}</p>}
+
    {editing?<div className="postEdit">
      <Editor initial={post} page={types.indexOf(post.type)} onSend={async body=>{
        const saved=await api<Post>('posts/'+post.id,'POST',body)
-       setRevision(saved);setEditing(false)
+       setRevision(saved);setEditing(false);successToast('Đã cập nhật bài viết.')
        window.dispatchEvent(new Event('daily-refresh'))
      }}/>
      <button type="button" onClick={()=>setEditing(false)}>Hủy chỉnh sửa</button>
@@ -240,7 +283,9 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
    {missing&&<p role="alert">Không tìm thấy bình luận này.</p>}
    {(post.comments+added>0||open||focus.length>0)&&<section className="discussion" aria-label="Bình luận">
    <h3><MessageCircle size={16}/> Bình luận <span>{post.comments+added}</span></h3>
-   <Discussion url={url} count={post.roots} initial={post.preview} focus={focus} composer={open} onAdded={()=>setAdded(n=>n+1)}/>
+   <Discussion key={discussionVersion} postId={post.id} onRemoved={updated=>{
+     setRevision(updated);setAdded(0);setFocus([]);reset(n=>n+1)
+   }} url={url} count={post.roots} initial={post.preview} focus={focus} composer={open} onAdded={()=>setAdded(n=>n+1)}/>
    </section>}
  </article>
 }

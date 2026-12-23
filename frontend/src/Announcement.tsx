@@ -1,3 +1,4 @@
+import AnnouncementList from './AnnouncementList'
 import {useEffect,useState} from 'react'
 import {Megaphone,ChevronRight} from 'lucide-react'
 import {PageHeader} from './Shared'
@@ -7,7 +8,11 @@ import {local} from './usePortal'
 
 type Notice={id:number;title:string}
 type Detail={item:Notice&{content:string;created_at:string};recent:Notice[]}
-export default function Announcement({id}:{id:string}){
+export default function Announcement({id}:{id?:string}){
+ if(id)return <DetailView id={id}/>
+ return <><PageHeader/><main className="allNotices"><AnnouncementList/></main></>
+}
+function DetailView({id}:{id:string}){
  const [data,setData]=useState<Detail>()
  const [error,setError]=useState('')
  const [retry,setRetry]=useState(0)
@@ -27,6 +32,7 @@ export default function Announcement({id}:{id:string}){
      <aside className="panel"><h2>Thông báo gần đây</h2>
        {!data.recent.length&&<p>Chưa có thông báo khác.</p>}
        {data.recent.map(n=><a key={n.id} href={'/thong-bao/'+n.id}>{n.title}<ChevronRight size={16}/></a>)}
+       <a className="allNoticeLink" href="/thong-bao">Xem tất cả thông báo <ChevronRight size={16}/></a>
      </aside>
    </>}
  </main></>

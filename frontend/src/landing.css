@@ -128,3 +128,5 @@ dialog.confessionDialog{width:min(650px,94vw);max-height:90dvh;padding:0;overscr
  .tomatoClock{width:46px}.pomodoroLink small,.pomodoroLink svg:last-child{display:none}
 }
 @media(max-width:480px){.homeShortcuts .connectBanner small{display:none}.homeShortcuts .connectBanner strong{font-size:14px}}
+
+.dashboard .schoolNotices a.allNoticeLink,.noticeDetail aside a.allNoticeLink{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:650;color:#155ac3;padding-bottom:0}

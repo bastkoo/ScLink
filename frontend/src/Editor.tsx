@@ -1,3 +1,4 @@
+import {errorToast} from './feedback'
 import MailHeart from './MailHeart'
 import {lazy,Suspense,useEffect,useRef,useState,type FormEvent} from 'react'
 import {EditorContent,useEditor} from '@tiptap/react'
@@ -92,7 +93,6 @@ function Composer({club=false,loginRequired=false,page=0,comment=false,initial,o
  },[question,grades,retry])
  const subjects=grades?.find(row=>row.grade===Number(grade))?.subjects??[]
  const missing=question&&!subjects.some(item=>item.code===subject)
- const [error,setError]=useState('')
  const [pending,setPending]=useState(false)
  const [formula,setFormula]=useState<{from:number;to:number;initial:string}|null>(null)
  const picker=useRef<HTMLInputElement>(null)
@@ -132,11 +132,11 @@ function Composer({club=false,loginRequired=false,page=0,comment=false,initial,o
  useEffect(()=>()=>release(),[])
  function attach(target:TipEditor|null,files:File[]){
    if(!target?.isEditable||!files.length)return
-   if(comment){setError('Chỉ có thể chèn ảnh trong bài viết.');return}
+   if(comment){errorToast('Chỉ có thể chèn ảnh trong bài viết.');return}
    if(images.length+files.length>4||files.some(f=>f.size>2097152||!['image/png','image/jpeg','image/webp'].includes(f.type))){
-     setError('Chọn tối đa 4 ảnh JPG, PNG hoặc WebP, mỗi ảnh không quá 2 MB.');return
+     errorToast('Chọn tối đa 4 ảnh JPG, PNG hoặc WebP, mỗi ảnh không quá 2 MB.');return
    }
-   setError('')
+
    const added=files.map(file=>{
      const src=URL.createObjectURL(file)
      uploads.current.set(src,file)
@@ -154,7 +154,7 @@ function Composer({club=false,loginRequired=false,page=0,comment=false,initial,o
    if(loginRequired){window.dispatchEvent(new Event('scholink-login'));return}
    if(!editor||pending||formula||missing)return
    const {content,empty}=pack(editor.getJSON())
-   if((empty&&!images.length)||content.length>max){setError('Nhập nội dung hợp lệ, tối đa '+max+' ký tự tính cả định dạng.');return}
+   if((empty&&!images.length)||content.length>max){errorToast('Nhập nội dung hợp lệ, tối đa '+max+' ký tự tính cả định dạng.');return}
    const data=new FormData()
    data.set('content',empty?'SL1:[]':content)
    if(!comment)data.set('type',types[kind])
@@ -169,14 +169,14 @@ function Composer({club=false,loginRequired=false,page=0,comment=false,initial,o
    for(const src of images){
      if(initial?.images.includes(src))continue
      const file=uploads.current.get(src)
-     if(!file||images.length>4){setError('Hãy chọn lại ảnh từ thiết bị, tối đa 4 ảnh.');return}
+     if(!file||images.length>4){errorToast('Hãy chọn lại ảnh từ thiết bị, tối đa 4 ảnh.');return}
      data.append('images[]',file)
    }
-   setPending(true);setError('');editor.setEditable(false)
+   setPending(true);editor.setEditable(false)
    try{
      await onSend(data)
 
-   }catch(e){setError(message(e))}
+   }catch(e){errorToast(message(e))}
    finally{setPending(false);if(!editor.isDestroyed)editor.setEditable(true)}
  }
  const placeholder=comment?'Viết bình luận…':kind===1?'Bạn đang thắc mắc điều gì?':kind===2?'Bạn muốn chia sẻ điều gì?':'Điều bạn muốn thổ lộ…'
@@ -221,7 +221,7 @@ function Composer({club=false,loginRequired=false,page=0,comment=false,initial,o
            setImages(old=>old.filter(url=>url!==src))
          }}>×</button></div>)}
      </div>}
-     {error&&<p role="alert">{error}</p>}
+
      <div className="tools">
        {!comment&&<>
          <input ref={picker} hidden type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={e=>{
@@ -239,7 +239,7 @@ function Composer({club=false,loginRequired=false,page=0,comment=false,initial,o
    {formula&&<Suspense fallback={<Loading label="Đang mở trình soạn toán"/>}>
      <Formula initial={formula.initial} close={close} insert={latex=>{
        editor.chain().focus().insertContentAt({from:formula.from,to:formula.to},{type:'math',attrs:{latex}}).run()
-       setFormula(null);setError('')
+       setFormula(null)
      }}/>
    </Suspense>}
  </form>

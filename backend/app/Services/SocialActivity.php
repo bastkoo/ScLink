@@ -46,7 +46,7 @@ class SocialActivity
     public static function days(int $id)
     {
         return DB::table('post_comments as c')->join('posts as p', 'p.id', '=', 'c.post_id')
-            ->where('p.status', 'published')->where('c.user_id', $id)
+            ->whereNull('c.deleted_at')->where('p.status', 'published')->where('c.user_id', $id)
             ->whereRaw("c.created_at >= (current_timestamp at time zone 'UTC') - interval '372 days'")
             ->selectRaw("((c.created_at at time zone 'UTC') at time zone 'Asia/Ho_Chi_Minh')::date as day, count(*) as total")
             ->groupBy('day')->pluck('total', 'day');

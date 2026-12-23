@@ -35,13 +35,17 @@ class Access
         }
         $roles = self::roles($user->id);
         if ($roles->intersect(['super_admin', 'admin'])->isNotEmpty()) {
-            return ['clubs.manage', 'clubs.settings', 'clubs.gift', 'users.lock', 'roles.manage', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage', 'pets.manage', 'confessions.publish'];
+            return ['posts.moderate', 'clubs.manage', 'clubs.settings', 'clubs.gift', 'users.lock', 'roles.manage', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage', 'pets.manage', 'confessions.publish'];
         }
 
-        return DB::table('user_roles as ur')->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')
+        $rights = DB::table('user_roles as ur')->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')
             ->join('permissions as p', 'p.id', '=', 'rp.permission_id')->where('ur.user_id', $user->id)
-            ->whereIn('p.name', ['clubs.manage', 'clubs.settings', 'clubs.gift', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])
+            ->whereIn('p.name', ['posts.moderate', 'clubs.manage', 'clubs.settings', 'clubs.gift', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])
             ->distinct()->pluck('p.name')->all();
+        if (self::displayRole($roles) && !in_array('posts.moderate', $rights, true)) {
+            $rights[] = 'posts.moderate';
+        }
+        return $rights;
     }
 
     public static function moderatesPosts(User $user): bool
@@ -49,7 +53,7 @@ class Access
         if ($user->status !== 'active') {
             return false;
         }
-        if (self::roles($user->id)->intersect(['admin', 'super_admin'])->isNotEmpty()) {
+        if (self::displayRole(self::roles($user->id))) {
             return true;
         }
 

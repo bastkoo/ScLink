@@ -22,6 +22,10 @@ test('admin tabs, forms and staged publishing',async t=>{
  const sent=[]
  globalThis.fetch=async (url,{method,body})=>{
    const path=url.split('/api/v1/')[1]
+   if(path.startsWith('admin/announcements?page=')){
+     const id=path.endsWith('2')?1:11
+     return Response.json({data:[{id,title:'Tin '+id,content:'Test',created_at:'2026-12-24 00:00:00'}],total:11,last_page:2})
+   }
    if(method==='POST'){
      sent.push([path,typeof body==='string'?JSON.parse(body):Object.fromEntries(body)])
      if(path==='admin/competitions')data.competitions=[{id:1,title:'Test',status:'draft',start_at:'2027-01-01 01:00:00',end_at:'2027-01-02 01:00:00',question_count:0}]
@@ -50,6 +54,12 @@ test('admin tabs, forms and staged publishing',async t=>{
  one('input[name=title]').value='News'
  one('textarea').value='Test'
  await submit(one('.manageGrid form'),'announcements')
+ await click(one('.noticeArchive [aria-label="Trang 2"]'))
+ assert.equal(one('.archiveEntry a').pathname,'/thong-bao/1')
+ await click(one('.archiveEntry button'))
+ assert.equal(one('input[name=title]').value,'Tin 1')
+ await submit(one('.manageGrid form'),'announcements/1')
+ assert.equal(sent.at(-1)[1]._method,'PUT')
  await tab(4)
  assert.equal(document.querySelectorAll('.quizFields').length,0)
  assert.equal(document.querySelectorAll('input[type=file]').length,3)

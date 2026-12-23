@@ -42,7 +42,7 @@ class ManagementController extends Controller
             ->get(['m.competition_id', 'm.medal', 'b.image_url'])->groupBy('competition_id');
 
         return response()->json([
-            'announcements' => $this->visibleAnnouncements()->latest('id')->limit(10)->get(['id', 'title', 'content'])->map(fn ($a) => [
+            'announcements' => $this->visibleAnnouncements()->latest('id')->limit(5)->get(['id', 'title', 'content'])->map(fn ($a) => [
                 'id' => $a->id, 'title' => $a->title, 'content' => Str::limit(Str::squish($a->content), 150, '…'),
             ]),
             'latest' => $latest ? ['id' => $latest->id, 'comments' => $latest->comments()->count(), 'content' => $latest->content, 'images' => $latest->images->sortBy('sort_order')->pluck('image_url')->values()] : null,
@@ -203,15 +203,50 @@ class ManagementController extends Controller
         return ['ok' => true];
     }
 
-    public function announcement(Request $request)
+    public function announcementList()
+    {
+        return $this->visibleAnnouncements()->latest('id')->paginate(10, ['id', 'title', 'created_at', 'content'])
+            ->through(function ($row) {
+                $row->content = Str::limit(Str::squish($row->content), 180, '…');
+                return $row;
+            });
+    }
+
+    public function announcementArchive()
     {
         Access::check('announcements.publish');
+
+        return DB::table('announcements')->latest('id')->paginate(10, ['id', 'title', 'created_at', 'content', 'display_until']);
+    }
+
+    public function removeAnnouncement(int $id)
+    {
+        Access::check('announcements.publish');
+        abort_unless(DB::table('announcements')->where('id', $id)->delete(), 404);
+
+        return ['ok' => true];
+    }
+
+    public function announcement(Request $request, ?int $id = null)
+    {
+        Access::check('announcements.publish');
+        $record = DB::table('announcements')->where('id', $id);
+        $existing = $id ? (clone $record)->firstOrFail() : null;
+        $date = ['nullable', 'date_format:Y-m-d'];
+        if (!$existing || $existing->display_until !== $request->input('display_until')) {
+            $date[] = 'after_or_equal:'.now('Asia/Ho_Chi_Minh')->toDateString();
+        }
         $values = $request->validate([
             'title' => 'required|string|max:255',
             'content' => 'required|string|max:5000',
-            'display_until' => 'nullable|date_format:Y-m-d|after_or_equal:'.now('Asia/Ho_Chi_Minh')->toDateString(),
+            'display_until' => $date,
         ], ['display_until.after_or_equal' => 'Ngày kết thúc phải từ hôm nay trở đi.']);
-        DB::table('announcements')->insert($values + ['author_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
+        $values['updated_at'] = now();
+        if ($existing) {
+            abort_unless($record->update($values), 404);
+        } else {
+            DB::table('announcements')->insert($values + ['author_id' => $request->user()->id, 'created_at' => now()]);
+        }
 
         return ['ok' => true];
     }

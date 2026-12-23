@@ -1,3 +1,4 @@
+import {successToast,errorToast} from './feedback'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Trophy,Crown} from 'lucide-react'
 import {api,message} from './feedApi'
@@ -139,8 +140,12 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
  async function answer(input:string){
    if(!paper||busy||!left)return
    setBusy(true);setError('')
-   try{accept(await api<Paper|Result>(endpoint,'POST',{action:'answer',question_id:paper.question.id,value:input}))}
-   catch(e){setError(message(e))}
+   try{
+     const result=await api<Paper|Result>(endpoint,'POST',{action:'answer',question_id:paper.question.id,value:input})
+     accept(result)
+     successToast('score' in result?'Đã nộp bài.':'Đã ghi nhận câu trả lời.')
+   }
+   catch(e){errorToast(message(e))}
    finally{setBusy(false)}
  }
  if(board||data?.ended)return <main className="quizResults">

@@ -1,3 +1,4 @@
+import {errorToast} from './feedback'
 import RoleLabel from './RoleLabel'
 import {useEffect,useRef,useState} from 'react'
 import {UserRound,EyeOff,X,ArrowLeft,Mic,MicOff,Shuffle,SkipForward,Send,Volume2,VolumeX} from 'lucide-react'
@@ -67,7 +68,6 @@ export default function RandomRoom({back}:{back:()=>void}){
  const [username,setUsername]=useState('')
  const [lines,setLines]=useState<{text:string;mine:boolean}[]>([])
  const [text,setText]=useState('')
- const [error,setError]=useState('')
  const [mic,setMic]=useState(false)
  const [asking,setAsking]=useState(false)
  const [remote,setRemote]=useState(false)
@@ -93,7 +93,7 @@ export default function RandomRoom({back}:{back:()=>void}){
  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[lines])
  function clearRoom(){
    turn.current=0;audio.current?.reset()
-   setLines([]);setUsername('');setText('');setMic(false);setRemote(false);setAsking(false);setError('')
+   setLines([]);setUsername('');setText('');setMic(false);setRemote(false);setAsking(false)
  }
  function leave(){
    clearRoom()
@@ -118,7 +118,7 @@ export default function RandomRoom({back}:{back:()=>void}){
    ws.onclose=e=>{
      if(socket.current!==ws)return
      leave()
-     setError(e.code===4009?'Bạn đã mở kết nối ở nơi khác. Đóng phiên đó hoặc thử lại sau 22 giây.':'Kết nối đã ngắt. Hãy thử lại.')
+     errorToast(e.code===4009?'Bạn đã mở kết nối ở nơi khác. Đóng phiên đó hoặc thử lại sau 22 giây.':'Kết nối đã ngắt. Hãy thử lại.')
    }
    ws.onmessage=e=>{
      if(socket.current!==ws)return
@@ -149,7 +149,7 @@ export default function RandomRoom({back}:{back:()=>void}){
    if(!sound)return
    if(mic){sound.stop();setMic(false);send({action:'mic',enabled:false});return}
    const round=turn.current
-   setAsking(true);setError('')
+   setAsking(true)
    try{
      const enabled=await sound.record(frame=>{
        const ws=socket.current
@@ -161,7 +161,7 @@ export default function RandomRoom({back}:{back:()=>void}){
      if(enabled&&round===turn.current){setMic(true);send({action:'mic',enabled:true})}
    }catch{
      if(sound===audio.current&&round===turn.current){
-       sound.stop();setError('Không mở được micro. Hãy dùng localhost hoặc HTTPS và cho phép truy cập micro.')
+       sound.stop();errorToast('Không mở được micro. Hãy dùng localhost hoặc HTTPS và cho phép truy cập micro.')
      }
    }finally{if(sound===audio.current&&round===turn.current)setAsking(false)}
  }
@@ -179,7 +179,7 @@ export default function RandomRoom({back}:{back:()=>void}){
      <button className="namedChoice" onClick={()=>start(false)}><UserRound size={21}/>Hiện tên người dùng</button>
      <small>Giọng nói có thể khiến người khác nhận ra bạn.</small>
    </dialog>
-   {error&&<p role="alert">{error}</p>}
+
    {state!=='paired'?<div className="randomLobby">
      <div className={state==='waiting'?'searchPulse':''}><Shuffle size={34}/></div>
      <h2>{state==='waiting'?'Đang tìm người trò chuyện…':'Gặp một người bạn mới'}</h2>

@@ -1,3 +1,4 @@
+import {errorToast} from './feedback'
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {MathfieldElement} from 'mathlive'
@@ -24,7 +25,6 @@ export default function Formula({initial,insert,close}:{initial:string;insert:(c
  const field=useRef<MathfieldElement|null>(null)
  const [latex,setLatex]=useState(initial)
  const [group,setGroup]=useState('Cơ bản')
- const [error,setError]=useState('')
  useEffect(()=>{
    const modal=dialog.current!
    modal.showModal()
@@ -44,7 +44,7 @@ export default function Formula({initial,insert,close}:{initial:string;insert:(c
    mf.mathVirtualKeyboardPolicy='manual'
    mf.setAttribute('aria-label','Nhập công thức trực quan')
    mf.setValue(initial)
-   mf.addEventListener('input',()=>{setLatex(mf.value);setError('')})
+   mf.addEventListener('input',()=>{setLatex(mf.value)})
    host.current!.append(mf)
    mf.focus()
    return ()=>{
@@ -60,9 +60,9 @@ export default function Formula({initial,insert,close}:{initial:string;insert:(c
  function apply(){
    const value=latex.trim()
    if(!value||value.length>1000||value.includes('\\placeholder')){
-     setError('Điền đủ các ô trong công thức, tối đa 1.000 ký tự.');return
+     errorToast('Điền đủ các ô trong công thức, tối đa 1.000 ký tự.');return
    }
-   try{mathHtml(value)}catch{setError('Kiểm tra cú pháp LaTeX. Nhập công thức không kèm dấu $.');return}
+   try{mathHtml(value)}catch{errorToast('Kiểm tra cú pháp LaTeX. Nhập công thức không kèm dấu $.');return}
    insert(value)
  }
  return createPortal(<dialog className="mathDialog" ref={dialog} aria-label="Soạn công thức LaTeX" onCancel={close}>
@@ -71,14 +71,14 @@ export default function Formula({initial,insert,close}:{initial:string;insert:(c
    <div className="symbols">{groups[group].map(([name,code])=><button key={name} type="button" title={code}
      onMouseDown={e=>e.preventDefault()} onClick={()=>{
        const mf=field.current!
-       mf.focus();mf.insert(code);setLatex(mf.value);setError('')
+       mf.focus();mf.insert(code);setLatex(mf.value)
      }}>{name}</button>)}</div>
    <div ref={host}/>
    <label>Mã LaTeX<textarea rows={2} maxLength={1000} spellCheck={false} value={latex} placeholder="\frac{a}{b}" onChange={e=>{
-     setLatex(e.target.value);setError('')
+     setLatex(e.target.value)
      field.current?.setValue(e.target.value,{silenceNotifications:true})
    }}/></label>
-   {error&&<p role="alert">{error}</p>}
+
    <div className="tools">
      <button type="button" onClick={()=>{
        const kb=window.mathVirtualKeyboard

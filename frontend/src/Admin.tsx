@@ -1,8 +1,11 @@
+import {successToast,errorToast} from './feedback'
+import Reports from './Reports'
+import AnnouncementList from './AnnouncementList'
 import {PetArt} from './PetArt'
 import {species,type PetType,type Species} from './petTypes'
 import MailHeart from './MailHeart'
 import {useEffect,useState,type FormEvent} from 'react'
-import {PawPrint,Users,UserCheck,LockKeyhole,Ban,Search,ChevronDown,ShieldCheck,Megaphone,Trophy,Flame} from 'lucide-react'
+import {Flag,PawPrint,Users,UserCheck,LockKeyhole,Ban,Search,ChevronDown,ShieldCheck,Megaphone,Trophy,Flame} from 'lucide-react'
 import {PageHeader} from './Shared'
 import type {User} from './Account'
 import {api,message} from './feedApi'
@@ -30,13 +33,12 @@ type Save=(path:string,body:Record<string,unknown>|FormData,notice?:string)=>Pro
 const panels=[
  ['users.lock','Tài khoản',Users],['roles.manage','Vai trò và quyền',ShieldCheck],
  ['announcements.publish','Thông báo',Megaphone],['competition.create','Cuộc thi vui',Trophy],
- ['pets.manage','Thú cưng',PawPrint],['missions.manage','Thử thách ngày',Flame],['confessions.publish','Confession',MailHeart]
+ ['pets.manage','Thú cưng',PawPrint],['missions.manage','Thử thách ngày',Flame],['confessions.publish','Confession',MailHeart],['posts.moderate','Báo cáo',Flag]
 ] as const
-const rights:Record<string,string>={'clubs.manage':'Gỡ logo và giải tán CLB','clubs.settings':'Đặt ngưỡng tạo CLB','clubs.gift':'Tặng điểm CLB','posts.moderate':'Sửa và xóa bài viết','users.lock':'Khóa và mở tài khoản','competition.create':'Tạo cuộc thi','competition.manage':'Mở và hủy cuộc thi','announcements.publish':'Đăng thông báo','missions.manage':'Cấu hình nhiệm vụ ngày'}
+const rights:Record<string,string>={'clubs.manage':'Gỡ logo và giải tán CLB','clubs.settings':'Đặt ngưỡng tạo CLB','clubs.gift':'Tặng điểm CLB','posts.moderate':'Kiểm duyệt bài viết, bình luận và xử lý báo cáo','users.lock':'Khóa và mở tài khoản','competition.create':'Tạo cuộc thi','competition.manage':'Mở và hủy cuộc thi','announcements.publish':'Đăng thông báo','missions.manage':'Cấu hình nhiệm vụ ngày'}
 const actions:Record<string,string>={daily_checkin:'Điểm danh',login:'Đăng nhập',create_post:'Đăng bài công khai',create_qa:'Đặt câu hỏi',create_comment:'Viết bình luận',like_post:'Thích bài viết',connect_friend:'Kết nối với bạn khác nhau'}
 const statuses:Record<string,string>={draft:'Bản nháp',open:'Đã mở',ongoing:'Đang diễn ra',finished:'Kết thúc',cancelled:'Đã hủy'}
 const isAdmin=(name:string)=>['admin','super_admin'].includes(name)
-const vietnamDay=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'})
 const fields=(form:HTMLFormElement)=>Object.fromEntries(new FormData(form))
 const userStatus={active:'Hoạt động',locked:'Đã khóa',banned:'Đã cấm'}
 const roleLabels:Record<string,string>={super_admin:'Quản trị cao nhất',admin:'Quản trị viên',student:'Học sinh',moderator:'Kiểm duyệt viên',competition_creator:'Tạo cuộc thi',sch_manager:'Quản lý Sch'}
@@ -188,16 +190,15 @@ function upload(form:HTMLFormElement){
 }
 function Settings({id,canPublish}:{id:number;canPublish:boolean}){
  const [busy,setBusy]=useState(false)
- const [notice,setNotice]=useState('')
- const [failure,setFailure]=useState('')
+
  const save:Save=async(endpoint,body,success)=>{
    if(busy)return false
-   setBusy(true);setNotice('');setFailure('')
+   setBusy(true)
    try{
      await api('admin/'+endpoint,'POST',body)
-     setNotice(success??'Đã lưu thay đổi.')
+     successToast(success??'Đã lưu thay đổi.')
      return true
-   }catch(e){setFailure(message(e));return false}
+   }catch(e){errorToast(message(e));return false}
    finally{setBusy(false)}
  }
  const [exam,setExam]=useState<Exam>()
@@ -259,8 +260,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
        if(await save(path,{status:'open'},'Đã công khai cuộc thi.'))reload(v=>v+1)
      }}>Công khai cuộc thi</button>}
    </div>:contest.status!=='cancelled'&&<a className="examReturn" href="/cuoc-thi">Xem trong danh sách cuộc thi ↗</a>}
-   {failure&&<p role="alert">{failure}</p>}
-   {notice&&<p role="status">{notice}</p>}
+
    <fieldset disabled={busy}>
    {contest.status!=='draft'&&<p>Chỉ quản trị viên cấp cao nhất được sửa đề đã công khai. Thay đổi không chấm lại các câu đã trả lời.</p>}
    <details><summary>Thông tin và lịch thi</summary>
@@ -297,12 +297,12 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
        <button type="button" onClick={()=>setEditing(undefined)}>Đóng</button>
      </form>:<><strong>{q.question_text}</strong> · {q.points} điểm · {q.time_seconds} giây
        <button type="button" onClick={async()=>{
-         setBusy(true);setFailure('')
+         setBusy(true)
          try{
            const details=await api<Exam>('admin/'+path+'?edit='+q.id)
            if(!details.questions.some(item=>item.id===q.id))throw new Error('Câu hỏi đã thay đổi. Hãy tải lại trang.')
            setExam(details);setEditing(q.id)
-         }catch(e){setFailure(message(e))}
+         }catch(e){errorToast(message(e))}
          finally{setBusy(false)}
        }}>Sửa câu hỏi và đáp án</button></>}
    </li>)}</ol>
@@ -445,7 +445,6 @@ function Workspace(){
  const [query,setQuery]=useState('')
  const [version,setVersion]=useState(0)
  const [busy,setBusy]=useState(false)
- const [notice,setNotice]=useState('')
  const [error,setError]=useState('')
  useEffect(()=>{
    const ctrl=new AbortController()
@@ -456,38 +455,29 @@ function Workspace(){
  },[query,version])
  const save:Save=async(path,body,notice='Đã lưu thay đổi.')=>{
    if(busy)return false
-   setBusy(true);setNotice('');setError('')
+   setBusy(true);setError('')
    try{
      const result=await api<{number?:number}>(path==='posts'?path:'admin/'+path,'POST',body)
-     setNotice(result.number?notice+' CONFESTION #'+result.number:notice);setVersion(v=>v+1);return true
-   }catch(e){setError(message(e));return false}
+     successToast(result.number?notice+' CONFESTION #'+result.number:notice);setVersion(v=>v+1);return true
+   }catch(e){errorToast(message(e));return false}
    finally{setBusy(false)}
  }
  const available=panels.filter(([key])=>data?.rights.includes(key)||key==='competition.create'&&data?.rights.includes('competition.manage'))
  const current=available.find(([k])=>k===panel)??available[0]
  return <div className="manageGrid">
   <nav aria-label="Quản lý">{available.map(([key,label,Icon])=><button key={key} aria-current={key===current?.[0]?'page':undefined}
-    onClick={()=>{setPanel(key);setQuery('');setNotice('');setError('');setVersion(v=>v+1)}}><Icon size={19}/>{label}{key==='confessions.publish'?' ('+data?.reviews.length+')':''}</button>)}{data?.rights.some(r=>r.startsWith('clubs.'))&&<button onClick={()=>location.assign('/quan-ly/clb')}><Users size={19}/>Câu lạc bộ</button>}</nav>
+    onClick={()=>{setPanel(key);setQuery('');setError('');setVersion(v=>v+1)}}><Icon size={19}/>{label}{key==='confessions.publish'?' ('+data?.reviews.length+')':''}</button>)}{data?.rights.some(r=>r.startsWith('clubs.'))&&<button onClick={()=>location.assign('/quan-ly/clb')}><Users size={19}/>Câu lạc bộ</button>}</nav>
   <section className="panel">
-   <div className="workspaceHead"><h2>{current?.[1]??'Quản lý'}</h2><button disabled={busy} onClick={()=>{setVersion(v=>v+1);setError('');setNotice('')}}>Làm mới</button></div>
+   <div className="workspaceHead"><h2>{current?.[1]??'Quản lý'}</h2><button disabled={busy} onClick={()=>{setVersion(v=>v+1);setError('')}}>Làm mới</button></div>
    {error&&<p role="alert">{error}<button onClick={()=>{setError('');setVersion(v=>v+1)}}>Tải lại</button></p>}
-   {notice&&<p role="status">{notice}</p>}
+
    {!data&&!error&&<Loading/>}
    {data&&!current&&<a href="/quan-ly/clb">Mở quản lý CLB</a>}
    {data&&current&&<fieldset disabled={busy}>
+     {current[0]==='posts.moderate'&&<Reports version={version}/>}
      {current[0]==='users.lock'&&<Accounts data={data} save={save} search={setQuery}/>}
      {current[0]==='roles.manage'&&<Roles data={data} save={save}/>}
-     {current[0]==='announcements.publish'&&<form onSubmit={async e=>{
-       e.preventDefault();const form=e.currentTarget
-       if(await save('announcements',fields(form),'Đã đăng thông báo lên trang chủ.')){
-         form.reset()
-         window.dispatchEvent(new Event('announcements-change'))
-       }
-     }}><label>Tiêu đề<input required name="title" maxLength={255}/></label>
-     <label>Nội dung<textarea required rows={7} name="content" maxLength={5000}/></label>
-     <label>Ngày kết thúc hiển thị (không bắt buộc)<input type="date" name="display_until" min={vietnamDay()}/></label>
-     <small>Chọn ngày để ghim dưới thanh điều hướng đến hết ngày đó theo giờ Việt Nam. Để trống để chỉ đăng trong danh sách thông báo.</small>
-     <button className="primary">Đăng thông báo</button></form>}
+     {current[0]==='announcements.publish'&&<AnnouncementList admin version={version}/>}
      {current[0]==='competition.create'&&<Competitions data={data} save={save}/>}
      {current[0]==='pets.manage'&&<ManagePets pets={data.pets} save={save}/>}
      {current[0]==='missions.manage'&&<Missions data={data} save={save}/>}

@@ -106,3 +106,6 @@ html{scroll-padding-top:120px}
  .settingsActions .primary{width:100%}
  .settingsPanel :is(input,select,textarea){font-size:16px}
 }
+
+.alerts a.systemWarning,.alerts a.systemWarning:hover{background:#ffe6e8;color:#922034;border-left:3px solid #d94753;margin:4px 0}
+.alerts a.systemWarning small{color:#94414d}

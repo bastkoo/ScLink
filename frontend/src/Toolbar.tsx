@@ -1,3 +1,4 @@
+import {successToast,errorToast} from './feedback'
 import {useEffect,useRef,useState} from 'react'
 import {PawPrint,LayoutDashboard,Bell,ChevronDown,LogOut,MessageCircle,Settings,UserRound} from 'lucide-react'
 import type {User} from './Account'
@@ -14,6 +15,7 @@ const events={
   comment:'đã bình luận bài viết của bạn',
   post_like:'đã thích bài viết của bạn',
   comment_like:'đã thích bình luận của bạn',
+  warning:'Hệ thống phát hiện bạn đã vi phạm quy tắc cộng đồng vui lòng không tái phạm!',
   badge:'Bạn nhận được huy hiệu'
 }
 type Notice={club_id?:number;is_read:boolean;event:number;actor:string;comment_id:number|null;kind:keyof typeof events;happened:string;channel:string;post_id:number;badge:string}
@@ -27,10 +29,10 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
  const key=(n:Notice)=>n.kind+'-'+n.event
  const unread=inbox?.notificationUnread??0
  const [reading,setReading]=useState(false)
- const [readError,setReadError]=useState('')
+
  async function markRead(notice?:Notice,href?:string){
    if(reading)return
-   setReading(true);setReadError('')
+   setReading(true)
    const body=new FormData()
    if(notice){body.set('kind',notice.kind);body.set('event',String(notice.event))}
    else body.set('all','1')
@@ -38,9 +40,10 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
      await api('me/notifications/read','POST',body)
      setInbox(prev=>prev&&({...prev,notificationUnread:notice?Math.max(0,prev.notificationUnread-1):0,
        notifications:prev.notifications.map(n=>!notice||key(n)===key(notice)?{...n,is_read:true}:n)}))
+     if(!notice)successToast('Đã đánh dấu tất cả là đã đọc.')
      if(href)location.assign(href)
      else window.dispatchEvent(new Event('show-notifications'))
-   }catch(e){setReadError(message(e))}
+   }catch(e){errorToast(message(e))}
    finally{setReading(false)}
  }
  async function more(){
@@ -149,15 +152,15 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
      <div className="bellHead"><h2>Thông báo {unread>0&&'('+unread+')'}</h2>
        {unread>0&&<button disabled={reading} onClick={()=>markRead()}>Đọc tất cả</button>}
      </div>
-     {readError&&<p role="alert">{readError}</p>}
+
      {error?<p role="alert">{error}</p>:!inbox?<Loading/>:!inbox.notifications.length?<p>Chưa có thông báo mới.</p>:
      inbox.notifications.map(notice=>{
        const tab=types.indexOf(notice.channel)
        const href=notice.club_id?'/clb/'+notice.club_id:notice.post_id?paths[tab]+'/'+notice.post_id+(notice.comment_id?'?comment='+notice.comment_id:''):'/trang-ca-nhan'
-       return <a key={key(notice)} href={href} className={notice.is_read?'':'newNotice'} onClick={e=>{
+       return <a key={key(notice)} href={href} className={(notice.is_read?'':'newNotice')+(notice.kind==='warning'?' systemWarning':'')} onClick={e=>{
            if(!notice.is_read&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();void markRead(notice,href)}
          }}>
-         {notice.kind!=='badge'&&<b>{notice.actor} </b>}{events[notice.kind]}{notice.kind==='mention'&&(notice.comment_id?' trong bình luận':' trong bài viết')} · {notice.badge||sections[tab]}
+         {notice.kind==='warning'?<><b>Cảnh cáo lần {notice.badge}</b><br/>{events.warning}</>:<>{notice.kind!=='badge'&&<b>{notice.actor} </b>}{events[notice.kind]}{notice.kind==='mention'&&(notice.comment_id?' trong bình luận':' trong bài viết')} · {notice.badge||sections[tab]}</>}
          <small>{new Date(notice.happened.replace(' ','T')+'Z').toLocaleString('vi-VN')}</small>
        </a>
      })}

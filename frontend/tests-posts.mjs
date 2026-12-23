@@ -22,11 +22,44 @@ test('post controls, rich content, save and delete',async t=>{
  const post={id:12,author:'Test',role_label:'Manager',club:{id:5,logo:'/club.png',name:'CLB'},created_at:new Date().toISOString(),content:'Test content',type:'chat',images:['/photo'],likes:0,comments:0,preview:[],roots:0}
  const one=s=>document.querySelector(s)
  const render=can_manage=>act(()=>root.render(createElement(Thread,{post:{...post,can_manage}})))
+ window.HTMLDialogElement.prototype.close=function(){this.open=false}
+ window.HTMLDialogElement.prototype.showModal=function(){this.open=true}
+ const comment={...post,id:14,replies:0,participant:'member',can_manage:true}
+ await act(()=>root.render(createElement(Thread,{key:'reports',post:{...post,comments:1,roots:1,preview:[comment]}})))
+ const calls=[]
+ globalThis.fetch=async(url,init)=>{
+   if(url.endsWith('auth/session'))return Response.json({csrf:'token'})
+   calls.push(JSON.parse(init.body))
+   return Response.json({ok:true})
+ }
+ assert.equal(document.querySelectorAll('.comment .postTools button').length,3)
+ await act(()=>one('.comment .postTools button:nth-child(2)').click())
+ one('.reportDialog textarea').value='Spam'
+ await act(async()=>one('.reportDialog form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+ assert.deepEqual(calls[0],{post_id:12,comment_id:14,reason:'Spam'})
+ assert.match(one('#actionFeedback').textContent,/Đã gửi báo cáo/)
+ assert.equal(one('.reportDialog'),null)
+ const {successToast,errorToast}=await vite.ssrLoadModule('/src/feedback.ts')
+ const timers=[]
+ const original=window.setTimeout
+ window.setTimeout=(fn,ms)=>{timers.push({fn,ms});return timers.length}
+ try{
+   successToast('Thành công')
+   assert.equal(one('#actionFeedback').getAttribute('role'),'status')
+   errorToast('Thất bại')
+   assert.equal(document.querySelectorAll('#actionFeedback').length,1)
+   assert.deepEqual(timers.map(t=>t.ms),[3000,3000])
+   timers[0].fn()
+   assert.equal(one('#actionFeedback').getAttribute('role'),'alert')
+   timers[1].fn()
+   assert.equal(one('#actionFeedback'),null)
+ }finally{window.setTimeout=original}
  await render(false)
  assert.equal(document.querySelector('.clubPin').pathname,'/clb/5')
  assert.equal(document.querySelector('.roleLabel')?.textContent,'Manager')
  assert.equal(document.querySelector('.badge.b2'),null)
- assert.equal(one('.postTools'),null)
+ assert.equal(one('.postTools button').textContent,'Báo cáo')
+ assert.equal(document.querySelectorAll('.postTools button').length,1)
  await render(true)
  const sent=[]
  globalThis.fetch=async(url,init)=>{

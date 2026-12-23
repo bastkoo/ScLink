@@ -1,3 +1,4 @@
+import {errorToast} from './feedback'
 import {phaseAt} from './focusTimer'
 import {useEffect,useRef,useState} from 'react'
 import {Minus, Plus, Check, Coffee, Headphones, Pause, Play, RotateCcw, Timer, Volume2} from 'lucide-react'
@@ -18,7 +19,6 @@ export default function Pomodoro(){
  const [volume,setVolume]=useState(45)
  const [running,setRunning]=useState(false)
  const [elapsed,setElapsed]=useState(0)
- const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
  const audio=useRef<StudyAudio|null>(null)
  const origin=useRef(0)
@@ -60,11 +60,11 @@ export default function Pomodoro(){
  },[left,label,started])
  function reset(){
    audio.current?.stop()
-   setStarted(false);setRunning(false);setElapsed(0);setError('')
+   setStarted(false);setRunning(false);setElapsed(0)
  }
  async function listen(i:number){
    const token=++request.current
-   setTrack(i);setError('')
+   setTrack(i)
    audio.current?.stop()
    if(preview===i){setPreview(null);return}
    setPreview(i)
@@ -77,7 +77,7 @@ export default function Pomodoro(){
    }catch{
      if(token!==request.current)return
      setPreview(null)
-     setError('Không thể nghe thử. Hãy kiểm tra quyền phát âm thanh của trình duyệt.')
+     errorToast('Không thể nghe thử. Hãy kiểm tra quyền phát âm thanh của trình duyệt.')
    }
  }
  async function toggle(){
@@ -93,7 +93,7 @@ export default function Pomodoro(){
      return
    }
    const offset=done?0:elapsed
-   setBusy(true);setError('')
+   setBusy(true)
    try{
      const player=audio.current??=new StudyAudio()
      await player.enable()
@@ -101,7 +101,7 @@ export default function Pomodoro(){
      player.schedule(track,study*60,rest*60,count,offset)
    }catch{
      audio.current?.stop()
-     setError('Không thể phát âm thanh. Đồng hồ vẫn chạy. Hãy cho phép âm thanh rồi tạm dừng và tiếp tục.')
+     errorToast('Không thể phát âm thanh. Đồng hồ vẫn chạy. Hãy cho phép âm thanh rồi tạm dừng và tiếp tục.')
    }finally{
      origin.current=Date.now()-offset*1000
      setStarted(true);setElapsed(offset);setRunning(true);setBusy(false)
@@ -124,7 +124,7 @@ export default function Pomodoro(){
          <button className="startFocus" disabled={busy} onClick={toggle}>{running?<Pause/>:<Play/>}{running?'Tạm dừng':done?'Học lại':'Tiếp tục'}</button>
          <button disabled={busy} onClick={reset}><RotateCcw/>Thiết lập</button>
        </div>
-       {error&&<p role="alert">{error}</p>}
+
      </section>
  </main>
  return <main className="focusPage focusSetup">
@@ -150,7 +150,7 @@ export default function Pomodoro(){
      <section className="focusSettings focusPlaylist">
        <h2><Headphones size={20}/> Nhạc tập trung</h2>
        <p className="previewHint">Chọn bài để nghe thử 20 giây. Bấm lần nữa để dừng.</p>
-       {error&&<p role="alert">{error}</p>}
+
        <div className="focusTracks">{tracks.map((song,i)=><button key={song.name} disabled={busy} onClick={()=>listen(i)} aria-label={(preview===i?'Dừng nghe thử ':'Nghe thử ')+song.name} aria-pressed={i===track}>
          <i className="sampleIcon">{preview===i?<Pause size={14}/>:<Play size={14}/>}</i><div>{song.name}<small>{preview===i?'Đang nghe thử':song.tone}</small></div>{i===track&&<Check size={17}/>}
        </button>)}</div>

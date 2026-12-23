@@ -1,3 +1,4 @@
+import {successToast,errorToast} from './feedback'
 import SchIcon from './SchIcon'
 import {useEffect,useRef,useState} from 'react'
 import {Eye,EyeOff,PawPrint,LockKeyhole,Check} from 'lucide-react'
@@ -37,8 +38,6 @@ export function BeanBalance(){
 export function PetPage(){
  const {data,state}=usePet()
  const [amount,setAmount]=useState('1')
- const [error,setError]=useState('')
- const [notice,setNotice]=useState('')
  const [busy,setBusy]=useState(false)
  const [selection,setSelection]=useState<number>()
  const pending=useRef<{token:string;amount:number}|null>(null)
@@ -46,7 +45,7 @@ export function PetPage(){
  const pet=data?.pet
  const shopping=view?view==="shop":!pet
  function switchView(next:"care"|"shop"){
-   setView(next);setNotice("");setError("");setSelection(undefined)
+   setView(next);setSelection(undefined)
  }
  const eligible=!!data&&data.sch>=data.unlock
  const selected=data?.choices?.find(p=>p.id===selection)
@@ -55,7 +54,7 @@ export function PetPage(){
  const max=Math.min(data?.beans??0,Math.max(0,target-progress))
  async function perform(action:'adopt'|'feed'|'visibility'|'select',id?:number){
    if(busy)return
-   setBusy(true);setNotice('');setError('')
+   setBusy(true)
    try{
      const count=Number(amount)
      if(action==='adopt'&&!window.confirm('Đổi '+selected?.name+' với giá 1.000 Sch? Sau khi đổi, bạn còn '+((data?.sch??0)-1000).toLocaleString('vi-VN')+' Sch.'))return
@@ -67,11 +66,11 @@ export function PetPage(){
      pending.current=null
      setAmount('1')
      window.dispatchEvent(new CustomEvent('pet-change',{detail:next}))
-     if(action==='adopt'){setView('care');setNotice('Đã đổi '+selected?.name+' với 1.000 Sch.');setSelection(undefined)}
-     if(action==='select')setNotice('Đang hiển thị '+next.pet?.name+' trên trang cá nhân.')
-     if(action==='feed')setNotice(next.pet?.level!==pet?.level?'Lên cấp! '+stages[next.pet!.level]:'Đã cho ăn '+count.toLocaleString('vi-VN')+' Đậu.')
-     if(action==='visibility')setNotice(next.pet?.visible?'Đã hiện trên trang cá nhân.':'Đã ẩn trên trang cá nhân.')
-   }catch(e){setError(message(e))}
+     if(action==='adopt'){setView('care');successToast('Đã đổi '+selected?.name+' với 1.000 Sch.');setSelection(undefined)}
+     if(action==='select')successToast('Đang hiển thị '+next.pet?.name+' trên trang cá nhân.')
+     if(action==='feed')successToast(next.pet?.level!==pet?.level?'Lên cấp! '+stages[next.pet!.level]:'Đã cho ăn '+count.toLocaleString('vi-VN')+' Đậu.')
+     if(action==='visibility')successToast(next.pet?.visible?'Đã hiện trên trang cá nhân.':'Đã ẩn trên trang cá nhân.')
+   }catch(e){errorToast(message(e))}
    finally{setBusy(false)}
  }
  return <section className="petPage" aria-labelledby="petTitle">
@@ -106,8 +105,7 @@ export function PetPage(){
      {pet.level<3&&!max&&<p>Bạn đã hết Đậu.</p>}
      <button className="petVisibility" disabled={busy} onClick={()=>perform('visibility')}>{pet.visible?<EyeOff size={17}/>:<Eye size={17}/>}{pet.visible?'Ẩn thú cưng':'Hiện thú cưng'}</button>
    </div>}
-   {notice&&<p role="status">{notice}</p>}
-   {error&&<p role="alert">{error}</p>}
+
    {data&&shopping&&!data.choices.length&&<p>Bạn đã sở hữu tất cả các mẫu thú cưng hiện có.</p>}
    {data&&shopping&&data.choices.length>0&&<>
      <section className="petUnlock">

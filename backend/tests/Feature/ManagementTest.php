@@ -57,6 +57,24 @@ class ManagementTest extends TestCase
         $this->getJson('/api/v1/community')->assertJsonPath('latest.content', $expected);
     }
 
+    public function test_announcement_archive(): void
+    {
+        $admin = \App\Models\User::factory()->create()->refresh();
+        $base = '/api/v1/admin/announcements';
+        $this->actingAs($admin)->getJson($base)->assertForbidden();
+        \App\Models\Role::firstOrCreate(['name'=>'admin'])->users()->attach($admin,['assigned_at'=>now()]);
+        for ($i=0;$i<11;$i++) {
+            $this->postJson($base,['title'=>"Notice $i",'content'=>'Text'])->assertOk();
+        }
+        $this->getJson('/api/v1/community')->assertJsonCount(5,'announcements');
+        $this->getJson('/api/v1/announcements?page=2')->assertJsonPath('data.0.title','Notice 0');
+        $id = $this->getJson("$base?page=2")->assertJsonPath('data.0.title','Notice 0')->json('data.0.id');
+        $this->putJson("$base/$id",['title'=>'Updated','content'=>'New'])->assertOk();
+        $this->getJson("/api/v1/announcements/$id")->assertJsonPath('item.title','Updated');
+        $this->deleteJson("$base/$id")->assertOk();
+        $this->getJson("/api/v1/announcements/$id")->assertNotFound();
+    }
+
     public function test_delegation_restrictions_and_announcements(): void
     {
         $admin = $this->root();

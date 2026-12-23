@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PostComment extends Model
 {
+    use \Illuminate\Database\Eloquent\SoftDeletes;
+
     protected $hidden = ['guest_id'];
 
     protected $fillable = [

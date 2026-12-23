@@ -19,8 +19,8 @@
 .manageGrid .primary{background:#155bc5;color:white}
 @media(max-width:760px){.manageGrid .medalSlots,.manageGrid .reviewLine{grid-template-columns:100%}}
 .manageGrid{display:grid;grid-template-columns:245px minmax(0,1fr);align-items:start;gap:24px}
-.manageGrid nav{position:sticky;top:95px;background:white;border:1px solid #dae6f6;padding:10px;border-radius:16px}
-.manageGrid nav button[aria-current]{background:#e7f1ff;color:#1356b6}
+.manageGrid>nav{position:sticky;top:95px;background:white;border:1px solid #dae6f6;padding:10px;border-radius:16px}
+.manageGrid>nav button[aria-current]{background:#e7f1ff;color:#1356b6}
 .manageGrid .panel{margin:0;padding:24px;overflow-wrap:anywhere}
 .manageGrid fieldset{min-width:0;padding:0;margin:0;border:0}
 .manageGrid h2{margin:0 0 18px}
@@ -28,9 +28,9 @@
 .manageGrid label{display:grid;gap:7px;font-size:14px;font-weight:600}
 .manageGrid input:not([type=checkbox]),.manageGrid textarea,.manageGrid select{width:100%;min-width:0;background:#fbfdff;color:#172f52;padding:11px;border:1px solid #bdcee4;border-radius:9px;font:inherit;font-weight:400}
 .manageGrid button:not(.primary){color:#1458b7;background:#eef5ff}
-.manageGrid nav button:not([aria-current]){background:white;color:#405874}
+.manageGrid>nav button:not([aria-current]){background:white;color:#405874}
 .manageGrid button{justify-self:start}
-.manageGrid nav button{width:100%;text-align:left}
+.manageGrid>nav button{width:100%;text-align:left}
 .manageGrid button:hover{filter:brightness(.94)}
 .manageGrid .quizFields,.manageGrid .adminItem,.manageGrid details{padding:16px;border:1px solid #dce6f5;border-radius:14px;margin:12px 0}
 .manageGrid .quizFields{display:grid;gap:14px;background:#f6faff}
@@ -43,7 +43,7 @@
 .manageGrid p{color:#536986;font-size:14px;line-height:1.6}
 .manageGrid [role=status],.manageGrid [role=alert]{position:sticky;top:85px;background:#e4f5f1;color:#116555;padding:12px;border-radius:10px;z-index:3}
 .manageGrid [role=alert]{background:#fff1ef;color:#9b3420}
-@media(max-width:760px){.manageGrid{grid-template-columns:100%;gap:14px}.manageGrid nav{position:static;display:flex;overflow:auto}.manageGrid nav button{white-space:nowrap;width:auto}.manageGrid .adminCols,.manageGrid .grants{grid-template-columns:1fr}.manageGrid .panel{padding:15px}}
+@media(max-width:760px){.manageGrid{grid-template-columns:100%;gap:14px}.manageGrid>nav{position:static;display:flex;overflow:auto}.manageGrid>nav button{white-space:nowrap;width:auto}.manageGrid .adminCols,.manageGrid .grants{grid-template-columns:1fr}.manageGrid .panel{padding:15px}}
 
 .directory{container-type:inline-size}
 .accountCounts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:6px 0 20px}

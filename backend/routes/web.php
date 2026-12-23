@@ -19,6 +19,8 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\FeedController::class)
     Route::get('profiles/{id}', [\App\Http\Controllers\ProfileController::class, 'publicProfile'])->whereNumber('id');
     Route::get('profiles/{id}/posts', 'mine')->whereNumber('id');
     Route::get('curriculum', 'curriculum');
+    Route::match(['patch','delete'], 'comments/{id}', 'manageComment')->whereNumber('id')->middleware('throttle:40,1,comment-edit-');
+    Route::post('reports', [\App\Http\Controllers\ReportController::class,'store'])->middleware('throttle:15,1,reports-');
     Route::get('posts', 'index');
     Route::post('confessions', 'store')->middleware([\App\Http\Middleware\ActiveAccount::class, 'throttle:5,1'])->name('confessions.submit');
     Route::post('posts', 'store')->middleware([\App\Http\Middleware\ActiveAccount::class, 'throttle:10,1']);
@@ -54,6 +56,7 @@ Route::prefix('api/v1/me')->middleware(\App\Http\Middleware\ActiveAccount::class
 });
 
 Route::prefix('api/v1')->controller(\App\Http\Controllers\ManagementController::class)->group(function () {
+    Route::get('announcements', 'announcementList');
     Route::get('announcements/active', 'activeAnnouncements');
     Route::get('announcements/{id}','announcementDetail')->whereNumber('id');
     Route::get('competitions/{id}/board', [\App\Http\Controllers\QuizController::class,'board'])->whereNumber('id');
@@ -62,11 +65,16 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\ManagementController::
         Route::post('competitions/{id}/play', [\App\Http\Controllers\QuizController::class,'play'])->whereNumber('id')->middleware('throttle:120,1');
         Route::post('competitions/{id}/register','registerContest')->whereNumber('id')->middleware('throttle:20,1');
         Route::post('checkin', 'checkin');
+        Route::get('admin/reports', [\App\Http\Controllers\ReportController::class,'index']);
+        Route::post('admin/reports/{id}', [\App\Http\Controllers\ReportController::class,'resolve'])->whereNumber('id');
         Route::get('admin', 'dashboard');
         Route::post('admin/accounts/{id}', 'account')->whereNumber('id');
         Route::post('admin/pets', [\App\Http\Controllers\PetController::class, 'configure']);
         Route::post('admin/roles', 'role');
+        Route::get('admin/announcements', 'announcementArchive');
         Route::post('admin/announcements', 'announcement');
+        Route::put('admin/announcements/{id}', 'announcement')->whereNumber('id');
+        Route::delete('admin/announcements/{id}', 'removeAnnouncement')->whereNumber('id');
         Route::get('admin/competitions/{id}', 'details')->whereNumber('id');
         Route::post('admin/competitions', 'competition');
         Route::post('admin/competitions/{id}', 'publish')->whereNumber('id');

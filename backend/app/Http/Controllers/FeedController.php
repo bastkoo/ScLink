@@ -62,6 +62,7 @@ class FeedController extends Controller
 
         return $parent ? $data + [
 
+            'can_manage' => $this->canManage($item),
             'participant' => hash_hmac('sha256', $post->id.':'.($item->user_id ?? $item->guest_id ?? 'unknown'), config('app.key')),
             'parent_id' => $item->parent_id,
             'replies' => (int) $item->replies_count,
@@ -79,9 +80,9 @@ class FeedController extends Controller
         ];
     }
 
-    private function canManage(Post $post): bool
+    private function canManage(Post|PostComment $post): bool
     {
-        if ($post->status !== 'published') {
+        if ($post instanceof Post && $post->status !== 'published') {
             return false;
         }
         $user = request()->user();
@@ -421,7 +422,7 @@ class FeedController extends Controller
         abort_unless($post->status === 'published', 404);
         $ids = DB::select(<<<'SQL'
             WITH RECURSIVE chain AS (
-                SELECT id,parent_id FROM post_comments WHERE post_id = ? AND id = ?
+                SELECT id,parent_id FROM post_comments WHERE deleted_at IS NULL AND post_id = ? AND id = ?
                 UNION
                 SELECT c.id,c.parent_id FROM post_comments c JOIN chain ON c.id = chain.parent_id WHERE c.post_id = ?
             ) SELECT id FROM chain ORDER BY id
@@ -460,11 +461,12 @@ class FeedController extends Controller
         $data = $request->validate([
             'content' => 'required|string|max:3000',
             'parent_id' => ['nullable', 'integer', 'min:1', \Illuminate\Validation\Rule::exists('post_comments', 'id')
-                ->where('post_id', $post->id)],
+                ->where('post_id', $post->id)->whereNull('deleted_at')],
         ], [
             'content.*' => 'Bình luận cần từ 1 đến 3.000 ký tự.',
         ]);
         $comment = DB::transaction(function () use ($post, $data) {
+            if (!empty($data['parent_id'])) $post->comments()->lockForUpdate()->findOrFail($data['parent_id']);
             $comment = $post->comments()->create($this->actor() + $data);
             Daily::record($comment->user_id,'create_comment',$comment->id);
             \App\Services\SocialActivity::mention($comment);
@@ -481,6 +483,25 @@ class FeedController extends Controller
         abort_unless($post->status === 'published', 404);
 
         return $this->like($post);
+    }
+
+    public function manageComment(Request $request, int $id)
+    {
+        return DB::transaction(function () use ($request, $id) {
+            $postId = PostComment::findOrFail($id)->post_id;
+            $post = Post::where('status', 'published')->lockForUpdate()->findOrFail($postId);
+            $comment = $post->comments()->lockForUpdate()->findOrFail($id);
+            abort_unless($this->canManage($comment), 403);
+            if ($request->isMethod('delete')) {
+                ReportController::removeComment($comment);
+                return response()->json($this->present($this->posts()->findOrFail($postId)));
+            }
+            $data = $request->validate(['content'=>'required|string|max:3000']);
+            $comment->update($data);
+            DB::table('mentions')->where('comment_id', $id)->delete();
+            \App\Services\SocialActivity::mention($comment);
+            return response()->json($data)->header('X-Activity', \App\Services\SocialActivity::recipients($comment));
+        });
     }
 
     public function commentLike(PostComment $comment)

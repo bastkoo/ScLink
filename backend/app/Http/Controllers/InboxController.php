@@ -89,6 +89,9 @@ class InboxController extends Controller
                 FROM mentions t JOIN posts p ON p.id=t.post_id LEFT JOIN post_comments c ON c.id=t.comment_id CROSS JOIN viewer
                 WHERE t.user_id=uid
                 UNION ALL
+                SELECT 'warning',w.id,w.reviewed_at,NULL,NULL,NULL,w.warning_number::text
+                FROM content_reports w CROSS JOIN viewer WHERE w.author_id=uid AND w.decision='warn'
+                UNION ALL
                 SELECT 'badge',ub.id,ub.earned_at,NULL,NULL,NULL,b.name
                 FROM user_badges ub JOIN badges b ON b.id=ub.badge_id CROSS JOIN viewer WHERE ub.user_id=uid
                 UNION ALL
@@ -103,7 +106,8 @@ class InboxController extends Controller
                 LEFT JOIN club_pending inv ON e.kind='club_invite' AND inv.id=e.event
                 LEFT JOIN notification_reads r ON r.user_id=uid AND r.kind=e.kind AND r.event=e.event
                 LEFT JOIN posts p ON p.id=e.post_id LEFT JOIN users u ON u.id=e.actor
-                WHERE p.status='published' OR e.kind IN ('badge','club_invite')
+                WHERE (p.status='published' AND NOT EXISTS (SELECT 1 FROM post_comments hidden WHERE hidden.id=e.comment_id AND hidden.deleted_at IS NOT NULL))
+                   OR e.kind IN ('warning','badge','club_invite')
             )
         SQL;
     }

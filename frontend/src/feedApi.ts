@@ -14,6 +14,7 @@ export interface Entry {
   liked: boolean
 }
 export interface CommentItem extends Entry {
+  can_manage?:boolean
   participant:string
   parent_id:number|null
   replies:number
