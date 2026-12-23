@@ -1,12 +1,13 @@
-import {useEffect,useRef,useState,type FormEvent} from 'react'
-import {ArrowLeft,MessageCircle,Search,Send,Smile,Sticker,X} from 'lucide-react'
+import RoleLabel from './RoleLabel'
+import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from 'react'
+import {Ellipsis,ArrowLeft,MessageCircle,Search,Send,Smile,Sticker,X} from 'lucide-react'
 import {api,message} from './feedApi'
 import {connected,sendChat} from './live'
 import RandomRoom from './RandomRoom'
 import Loading from './Loading'
 import './chat.css'
 
-type Peer={blocked?:boolean;restricted?:boolean;id:number;username:string;full_name:string|null;avatar:string|null;unread?:number;content?:string;created_at?:string;sender_id?:number}
+type Peer={role_label?:string|null;blocked?:boolean;restricted?:boolean;id:number;username:string;full_name:string|null;avatar:string|null;unread?:number;content?:string;created_at?:string;sender_id?:number}
 type Line={seen:boolean;id:number;sender_id:number;content:string|null;created_at:string}
 type History={peer:Peer;items:Line[];more:boolean}
 const stickers=[
@@ -94,6 +95,17 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
  const [busy,setBusy]=useState(false)
  const latest=useRef(0)
  const scroll=useRef<HTMLDivElement>(null)
+ const loadingOlder=useRef(false)
+ const previousTop=useRef(0)
+ const oldHeight=useRef<number|null>(null)
+ useLayoutEffect(()=>{
+   const box=scroll.current
+   if(box&&oldHeight.current!==null){
+     box.scrollTop+=box.scrollHeight-oldHeight.current
+     previousTop.current=box.scrollTop
+     oldHeight.current=null
+   }
+ },[lines])
  const path='me/chats/'+id
  useEffect(()=>{
    const ctrl=new AbortController()
@@ -151,22 +163,28 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
    return ()=>{ctrl.abort();clearInterval(timer);window.removeEventListener('chat-bottom',bottom);window.removeEventListener('social-update',refresh);window.removeEventListener('chat-seen',seen);window.removeEventListener('chat-update',refresh);document.removeEventListener('visibilitychange',refresh)}
  },[path,id,live])
  async function older(){
+   if(busy||loadingOlder.current||!more||!lines.length)return
+   loadingOlder.current=true
    setBusy(true)
    try{
      const data=await api<History>(path+'?before='+lines[0].id)
      const box=scroll.current
-     const height=box?.scrollHeight??0
+     oldHeight.current=box?.scrollHeight??null
      setMore(data.more);setLines(prev=>[...data.items.filter(m=>m.id<(prev[0]?.id??Infinity)),...prev])
-     requestAnimationFrame(()=>{if(box)box.scrollTop+=box.scrollHeight-height})
    }catch(e){setError(message(e))}
-   finally{setBusy(false)}
+   finally{loadingOlder.current=false;setBusy(false)}
  }
  const read=lines.filter(m=>m.sender_id!==id&&m.seen).at(-1)?.id
  const stamps=timeGroups(lines)
  return <section className="chatRoom">
    <header><button aria-label="Danh sách trò chuyện" onClick={back}><ArrowLeft/></button>
-     {peer&&<a href={'/trang-ca-nhan/'+id}><Avatar peer={peer}/><div><b>{name(peer)}</b><small>@{peer.username}</small></div></a>}
-     {peer&&<button className="blockPeer" disabled={busy} onClick={async()=>{
+     {peer&&<a href={'/trang-ca-nhan/'+id}><Avatar peer={peer}/><div><b>{name(peer)}<RoleLabel role={peer.role_label}/></b><small>@{peer.username}</small></div></a>}
+     {peer&&<details className="peerMenu" onBlur={e=>{
+       if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
+     }} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
+       <summary aria-label="Tùy chọn cuộc trò chuyện"><Ellipsis size={22}/></summary>
+       <button className="blockPeer" disabled={busy} onClick={async e=>{
+       e.currentTarget.closest('details')!.open=false
        if(!peer.blocked&&!window.confirm('Chặn tin nhắn với '+name(peer)+'? Hai bên sẽ không thể nhắn tin cho nhau.'))return
        setBusy(true)
        try{
@@ -174,15 +192,17 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
          window.dispatchEvent(new Event('chat-update'))
        }catch(e){setError(message(e))}
        finally{setBusy(false)}
-     }}>{peer.blocked?'Bỏ chặn':'Chặn tin nhắn'}</button>}
+     }}>{peer.blocked?'Bỏ chặn':'Chặn tin nhắn'}</button></details>}
    </header>
    {error&&<div role="alert">{error}<button onClick={()=>window.dispatchEvent(new Event('chat-update'))}>Thử lại</button></div>}
    {peer?<><div className="chatLog" onScroll={e=>{
      const box=e.currentTarget
+     if(box.scrollTop<previousTop.current&&box.scrollTop<=70)void older()
+     previousTop.current=box.scrollTop
      if(box.scrollHeight-box.scrollTop-box.clientHeight<8&&e.nativeEvent.isTrusted)window.dispatchEvent(new Event('chat-bottom'))
    }} ref={scroll} role="log" aria-label="Lịch sử trò chuyện">
-     {more&&<button disabled={busy} onClick={older}>Xem tin trước</button>}
-     {!lines.length&&<div className="chatHint"><Avatar peer={peer}/><b>{name(peer)}</b>Gửi lời chào đầu tiên nhé!</div>}
+     {more&&<button disabled={busy} onClick={older}>{busy?'Đang tải…':'Xem tin trước'}</button>}
+     {!lines.length&&<div className="chatHint"><Avatar peer={peer}/><b>{name(peer)}<RoleLabel role={peer.role_label}/></b>Gửi lời chào đầu tiên nhé!</div>}
      {lines.map((m,i)=>{
        const own=m.sender_id!==id
        const text=m.content??'Tệp đính kèm'
@@ -262,7 +282,7 @@ export default function Chat(){
          peers.map(p=>{
            const sticker=indexOfSticker(p.content||'')
            return <button key={p.id} aria-pressed={p.id===id} onClick={()=>choose(p.id)}>
-             <Avatar peer={p}/><span><b>{name(p)}</b><small>{p.created_at?(p.sender_id!==p.id?'Bạn: ':'')+(sticker>=0?stickers[sticker][0]:p.content||'Tệp đính kèm'):'@'+p.username}</small></span>
+             <Avatar peer={p}/><span><b>{name(p)}<RoleLabel role={p.role_label}/></b><small>{p.created_at?(p.sender_id!==p.id?'Bạn: ':'')+(sticker>=0?stickers[sticker][0]:p.content||'Tệp đính kèm'):'@'+p.username}</small></span>
              <span>{p.created_at&&<time>{time(p.created_at)}</time>}{!!p.unread&&<em>{p.unread}</em>}</span>
            </button>
          })}

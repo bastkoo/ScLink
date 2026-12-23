@@ -130,6 +130,9 @@ class ManagementController extends Controller
                     'id' => $p->id, 'content' => $p->content, 'images' => $p->images->sortBy('sort_order')->pluck('image_url')->values(),
                 ]);
         }
+        if (in_array('pets.manage', $rights)) {
+            $data['pets'] = DB::table('pets')->orderBy('id')->get();
+        }
         if (in_array('missions.manage', $rights)) {
             $data['missions'] = DB::table('missions')->where('mission_type', 'daily')->latest('id')->get();
         }

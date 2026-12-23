@@ -12,6 +12,22 @@ class Access
         return DB::table('roles as r')->join('user_roles as ur', 'ur.role_id', '=', 'r.id')->where('ur.user_id', $id)->pluck('r.name');
     }
 
+    public static function displayRole(iterable $names): ?string
+    {
+        $roles = collect($names)->map(fn ($name) => mb_strtolower(trim($name)));
+        foreach ([
+            'Admin' => ['admin', 'super_admin'],
+            'Manager' => ['manager', 'sch_manager'],
+            'CTV' => ['ctv', 'collaborator', 'cộng tác viên', 'moderator'],
+        ] as $label => $aliases) {
+            if ($roles->intersect($aliases)->isNotEmpty()) {
+                return $label;
+            }
+        }
+
+        return null;
+    }
+
     public static function rights(?User $user): array
     {
         if (! $user || $user->status !== 'active') {
@@ -19,7 +35,7 @@ class Access
         }
         $roles = self::roles($user->id);
         if ($roles->intersect(['super_admin', 'admin'])->isNotEmpty()) {
-            return ['users.lock', 'roles.manage', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage', 'confessions.publish'];
+            return ['users.lock', 'roles.manage', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage', 'pets.manage', 'confessions.publish'];
         }
 
         return DB::table('user_roles as ur')->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')

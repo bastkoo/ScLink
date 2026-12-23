@@ -1,11 +1,17 @@
+import RoleLabel from './RoleLabel'
+import ProfileMonkey from './ProfileMonkey'
+import ProfileBird from './ProfileBird'
+import {PetPage} from './Pets'
+import type {Companion,PetState} from './petTypes'
 import {useEffect,useState,type FormEvent} from 'react'
-import {Award,Camera,Coins,Heart,MessageCircle,ChevronLeft,ChevronRight,Flame,Settings,UserRound} from 'lucide-react'
+import {Award,Camera,Paperclip,Image as ImageIcon,LockKeyhole,Save,Coins,Heart,MessageCircle,Flame,Settings,UserRound} from 'lucide-react'
 import {api,message,type Post} from './feedApi'
 import {PageHeader} from './Shared'
 import type {User} from './Account'
 import {PartyHat,BirthdayConfetti} from './Birthday'
-import {Thread} from './Feed'
+import {List,Thread} from './Feed'
 import Activity from './Activity'
+import ProfileCat from './ProfileCat'
 import Chat from './Chat'
 import './showcase.css'
 import Loading from './Loading'
@@ -16,12 +22,11 @@ type Details={
  bio:string|null;school_id:number|null;class_id:number|null
 }
 type School={id:number;name:string}
-type Profile={birthdayToday:boolean;title:string|null;self?:boolean;
+type Profile={role_label?:string|null;pet?:Companion|null;birthdayToday:boolean;title:string|null;self?:boolean;
  username:string;email:string;profile:Details|null;school:string|null;class_name:string|null;sch:number;hearts:number;activity:Record<string,number>;
  questions:number;answers:number;streak:number;longest:number;badges:{id:number;image:string|null;name:string;earned:string}[];
  schools:School[];classes:(School&{school_id:number})[]
 }
-type Pagination<T>={data:T[];current_page:number;last_page:number;total:number}
 function useData<T>(path:string){
  const [result,setResult]=useState<{path:string;data?:T;error?:string}>()
  const [attempt,setAttempt]=useState(0)
@@ -37,24 +42,11 @@ function useData<T>(path:string){
    state:result?.path===path&&result.error?<p role="alert">{result.error}<button onClick={retry}>Thử lại</button></p>:<Loading/>}
 }
 
-function Pages({page,max,change}:{page:number;max:number;change:(n:number)=>void}){
- if(max<=1)return null
- return <div className="pageNumbers">
-   <button disabled={page===1} onClick={()=>change(page-1)}><ChevronLeft size={18}/>Trước</button>
-   <span>Trang {page} / {max}</span>
-   <button disabled={page>=max} onClick={()=>change(page+1)}>Sau<ChevronRight size={18}/></button>
- </div>
-}
-
 function History({member}:{member?:string}){
- const [page,setPage]=useState(1)
- const {data,state}=useData<Pagination<Post>>((member?'profiles/'+member:'me')+'/posts?page='+page)
+ const url=(member?'profiles/'+member:'me')+'/posts?stream=1'
  return <section id="my-posts">
    <h2>Bài đăng{!member&&' của tôi'}</h2>
-   {!data?state:<>
-     {data.data.length?data.data.map(post=><Thread key={post.id} post={post}/>):<p className="listState">Chưa có bài đăng nào.</p>}
-     <Pages page={page} max={data.last_page} change={n=>{setPage(n);document.getElementById('my-posts')?.scrollIntoView()}}/>
-   </>}
+   <List<Post> key={url} url={url} empty="Chưa có bài đăng nào." render={post=><Thread key={post.id} post={post}/>}/>
  </section>
 }
 
@@ -68,7 +60,7 @@ function Personal({info,member,signedIn}:{info:Profile;member?:string;signedIn:b
      <div className="profileIntro">
        <div className="face">{info.birthdayToday&&<PartyHat/>}{profile?.avatar?<img alt="" src={profile.avatar}/>:<UserRound size={44}/>}</div>
        {(!member||info.self)&&<a href="/tai-khoan"><Settings size={17}/> Chỉnh sửa</a>}
-       <h1>{profile?.full_name||info.username}</h1>
+       <h1>{profile?.full_name||info.username}<RoleLabel role={info.role_label}/></h1>
        <p>@{info.username}</p>
        <p>{[info.class_name,info.school].filter(Boolean).join(' · ')}</p>
        {member&&!info.self&&<div className="profileChat"><a href={'/nhan-tin?to='+member}><MessageCircle size={18}/>{signedIn?'Nhắn tin':'Đăng nhập để nhắn tin'}</a></div>}
@@ -89,17 +81,39 @@ function Personal({info,member,signedIn}:{info:Profile;member?:string;signedIn:b
    </section>
    <Activity days={info.activity}/>
    <History member={member}/>
+   <VisiblePet info={info} own={!member||!!info.self}/>
  </>
+}
+
+function VisiblePet({info,own}:{info:Profile;own:boolean}){
+ const [pet,setPet]=useState(info.pet)
+ useEffect(()=>{
+   if(!own)return
+   const change=(e:Event)=>{
+     const value=(e as CustomEvent<PetState>).detail.pet
+     setPet(value?.visible?value:null)
+   }
+   window.addEventListener('pet-change',change)
+   return ()=>window.removeEventListener('pet-change',change)
+ },[own])
+ if(pet?.species==='monkey')return <ProfileMonkey level={pet.level}/>
+ if(pet?.species==='sparrow'||pet?.species==='owl')return <ProfileBird kind={pet.species} level={pet.level}/>
+ return pet?<ProfileCat key={pet.species+pet.level} kind={pet.species} level={pet.level}/>:null
 }
 
 function PhotoField({name,title,initial}:{name:string;title:string;initial?:string|null}){
  const [src,setSrc]=useState(initial)
+ const [filename,setFilename]=useState('')
  useEffect(()=>()=>{if(src?.startsWith('blob:'))URL.revokeObjectURL(src)},[src])
  return <label className="pictureField">
-   <span><Camera size={16}/>{title}</span>
-   {src&&<img className={name} alt={title} src={src}/>}
-   <input type="file" name={name} accept="image/jpeg,image/png,image/webp" onChange={e=>{
-     const f=e.target.files?.[0];setSrc(f?URL.createObjectURL(f):initial)
+   <span className="photoTitle">{title}</span>
+   <span className={'photoPreview '+name}>
+     {src?<img alt={title} src={src}/>:name==='avatar'?<UserRound size={38}/>:<ImageIcon size={32}/>}
+   </span>
+   <span className="pickPhoto"><Paperclip size={16}/>Chọn tệp</span>
+   {filename&&<span className="photoName" title={filename}>{filename}</span>}
+   <input aria-label={title} type="file" name={name} accept="image/jpeg,image/png,image/webp" onChange={e=>{
+     const f=e.target.files?.[0];setFilename(f?.name??'');setSrc(f?URL.createObjectURL(f):initial)
    }}/>
  </label>
 }
@@ -121,13 +135,16 @@ function Edit({info}:{info:Profile}){
    try{await api('me','POST',body);location.assign('/trang-ca-nhan')}
    catch(err){setError(message(err));setBusy(false)}
  }
- return <form className="panel settings" onSubmit={save}>
+ return <form className="settings profileSettings" onSubmit={save}>
    <h1>Thông tin tài khoản</h1>
-   <p>Chọn ảnh JPG, PNG hoặc WebP, tối đa 2 MB mỗi ảnh.</p>
-   <div className="pair">
+   <section className="settingsPanel settingsPictures">
+     <h2><Camera/>Ảnh hồ sơ</h2>
+     <p>JPG, PNG hoặc WebP · Tối đa 2 MB mỗi ảnh</p>
      <PhotoField name="avatar" title="Ảnh đại diện" initial={profile?.avatar}/>
      <PhotoField name="cover_image" title="Ảnh bìa" initial={profile?.cover_image}/>
-   </div>
+   </section>
+   <section className="settingsPanel settingsPersonal">
+   <h2><UserRound/>Thông tin cá nhân</h2>
    <label>Họ và tên<input name="full_name" autoComplete="name" defaultValue={profile?.full_name||info.username} required maxLength={100}/></label>
    <div className="pair">
      <label>Ngày sinh<input name="birthday" type="date" defaultValue={profile?.birthday?.slice(0,10)||''}/></label>
@@ -140,7 +157,9 @@ function Edit({info}:{info:Profile}){
      </select></label>
    </div>
    <label>Giới thiệu<textarea name="bio" rows={3} defaultValue={profile?.bio||''} maxLength={1000}/></label>
-   <h2>Thông tin đăng nhập</h2>
+   </section>
+   <section className="settingsPanel settingsLogin">
+   <h2><LockKeyhole/>Thông tin đăng nhập</h2>
    <p>Nhập mật khẩu hiện tại khi đổi tên đăng nhập, email hoặc mật khẩu.</p>
    <div className="pair">
     <label>Tên đăng nhập<input name="username" autoComplete="username" required defaultValue={info.username} maxLength={50}/></label>
@@ -151,8 +170,11 @@ function Edit({info}:{info:Profile}){
     <label>Mật khẩu mới<input name="password" type="password" autoComplete="new-password" minLength={8}/></label>
     <label>Nhập lại mật khẩu mới<input name="password_confirmation" type="password" autoComplete="new-password"/></label>
    </div>
-   {error&&<p role="alert">{error}</p>}
-   <button className="primary" disabled={busy}>{busy?<Loading label="Đang lưu"/>:'Lưu thay đổi'}</button>
+   </section>
+   <div className="settingsActions">
+     {error&&<p role="alert">{error}</p>}
+     <button className="primary" disabled={busy}>{busy?<Loading label="Đang lưu"/>:<><Save size={17}/>Lưu thay đổi</>}</button>
+   </div>
  </form>
 }
 function DetailsPage({edit,member,signedIn}:{edit:boolean;member?:string;signedIn:boolean}){
@@ -165,10 +187,10 @@ export default function ProfilePage({path,member}:{path:string;member?:string}){
  const [user,setUser]=useState<User|null>()
  return <>
    <PageHeader onUser={setUser}/>
-   <main className={path==='/nhan-tin'?'memberPage chatPage':'memberPage'}>
-     {user===undefined?<Loading/>:!user&&!member?<section className="panel">Hãy đăng nhập để xem {path==='/nhan-tin'?'tin nhắn':'tài khoản'} của bạn.</section>:
+   <main className={path==='/nhan-tin'?'memberPage chatPage':path==='/tai-khoan'?'memberPage settingsPage':'memberPage'}>
+     {user===undefined?<Loading/>:!user&&!member?<section className="panel">Hãy đăng nhập để xem {path==='/nhan-tin'?'tin nhắn':path==='/thu-cung'?'thú cưng':'tài khoản'} của bạn.</section>:
      <div key={user?.username??'guest'}>
-       {path==='/nhan-tin'?<Chat/>:<DetailsPage signedIn={!!user} member={member} edit={path==='/tai-khoan'}/>}
+       {path==='/thu-cung'?<PetPage/>:path==='/nhan-tin'?<Chat/>:<DetailsPage signedIn={!!user} member={member} edit={path==='/tai-khoan'}/>}
      </div>}
    </main>
  </>

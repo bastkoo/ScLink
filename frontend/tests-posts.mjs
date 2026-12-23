@@ -19,10 +19,12 @@ test('post controls, rich content, save and delete',async t=>{
  const {pack,editableDocument,unpack}=await vite.ssrLoadModule('/src/content.ts')
  const rich='SL1:'+JSON.stringify([['t','abc',7],['m','x^2'],['t','\n',0],['t','def',0]])
  assert.deepEqual(unpack(pack(editableDocument(rich)).content),unpack(rich))
- const post={id:12,author:'Test',created_at:new Date().toISOString(),content:'Test content',type:'chat',images:['/photo'],likes:0,comments:0,preview:[],roots:0}
+ const post={id:12,author:'Test',role_label:'Manager',created_at:new Date().toISOString(),content:'Test content',type:'chat',images:['/photo'],likes:0,comments:0,preview:[],roots:0}
  const one=s=>document.querySelector(s)
  const render=can_manage=>act(()=>root.render(createElement(Thread,{post:{...post,can_manage}})))
  await render(false)
+ assert.equal(document.querySelector('.roleLabel')?.textContent,'Manager')
+ assert.equal(document.querySelector('.badge.b2'),null)
  assert.equal(one('.postTools'),null)
  await render(true)
  const sent=[]
@@ -49,6 +51,12 @@ test('post controls, rich content, save and delete',async t=>{
  ])
  const {default:Editor}=await vite.ssrLoadModule('/src/Editor.tsx')
  let submitted
+ let prompted=false
+ window.addEventListener('scholink-login',()=>{prompted=true},{once:true})
+ await act(async()=>root.render(createElement(Editor,{key:'guest',page:2,loginRequired:true,onSend:async body=>{submitted=body}})))
+ await act(async()=>one('.editor .primary').click())
+ assert.ok(prompted)
+ assert.equal(submitted,undefined)
  await act(async()=>root.render(createElement(Editor,{page:1,initial:{...post,grade:9,subject_code:'natural_science'},onSend:async body=>{submitted=body}})))
  const grade=one('select[name=grade]')
  const subject=one('select[name=subject_code]')

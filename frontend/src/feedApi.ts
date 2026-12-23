@@ -5,6 +5,7 @@ export interface Entry {
   id: number
   content: string
   profile_id:number|null
+  role_label?:string|null
   author: string
   created_at: string
   likes: number
@@ -51,6 +52,7 @@ export async function api<T>(path: string, method = 'GET', body?: FormData|Recor
   if(json)headers['Content-Type']='application/json'
   const response = await fetch('/api/v1/' + path, {method, body:json?JSON.stringify(body):body as FormData|undefined, signal, headers, cache: 'no-store'})
   if (response.ok&&((method==='POST'&&/^posts(\/\d+\/comments)?$/.test(path))||(method==='PUT'&&path.endsWith('/like'))))window.dispatchEvent(new Event('daily-refresh'))
+  if(response.status===401&&(path==='posts'||path==='confessions')&&method==='POST')window.dispatchEvent(new Event('scholink-login'))
   if (response.status === 401) throw new Error('Hãy đăng nhập để xem nội dung này.')
   if (response.status === 413) throw new Error('Ảnh vượt quá dung lượng cho phép.')
   if (response.status === 429) throw new Error('Bạn thao tác quá nhanh. Hãy thử lại sau một phút.')

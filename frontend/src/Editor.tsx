@@ -38,7 +38,7 @@ let curriculum:Grade[]|undefined
 
 type EditorProps={
   initial?:{content:string;images:string[];grade?:number|null;subject_code?:string|null}
-  page?:number;comment?:boolean;onSend:(body:FormData)=>Promise<void>
+  loginRequired?:boolean;page?:number;comment?:boolean;onSend:(body:FormData)=>Promise<void>
 }
 
 export default function Editor(props:EditorProps){
@@ -72,7 +72,7 @@ function MentionList({editor}:{editor:TipEditor}){
  </div>
 }
 
-function Composer({page=0,comment=false,initial,onSend}:EditorProps){
+function Composer({loginRequired=false,page=0,comment=false,initial,onSend}:EditorProps){
  const kind=page||1
  const question=!comment&&kind===1
  const [grades,setGrades]=useState(curriculum)
@@ -151,6 +151,7 @@ function Composer({page=0,comment=false,initial,onSend}:EditorProps){
  }
  async function submit(event:FormEvent){
    event.preventDefault()
+   if(loginRequired){window.dispatchEvent(new Event('scholink-login'));return}
    if(!editor||pending||formula||missing)return
    const {content,empty}=pack(editor.getJSON())
    if((empty&&!images.length)||content.length>max){setError('Nhập nội dung hợp lệ, tối đa '+max+' ký tự tính cả định dạng.');return}
@@ -179,7 +180,7 @@ function Composer({page=0,comment=false,initial,onSend}:EditorProps){
    finally{setPending(false);if(!editor.isDestroyed)editor.setEditable(true)}
  }
  const placeholder=comment?'Viết bình luận…':kind===1?'Bạn đang thắc mắc điều gì?':kind===2?'Bạn muốn chia sẻ điều gì?':'Điều bạn muốn thổ lộ…'
- return <form className={comment?'editor reply':'editor panel'} onSubmit={submit}>
+ return <form noValidate={loginRequired} className={comment?'editor reply':'editor panel'} onSubmit={submit}>
    <fieldset disabled={pending}>
      {!comment&&<>
        <div className="composerHead"><h2>{initial?'Chỉnh sửa bài viết':kind===1?'Đặt câu hỏi':kind===2?'Tạo bài viết':'Gửi Confession'}</h2>
@@ -232,7 +233,7 @@ function Composer({page=0,comment=false,initial,onSend}:EditorProps){
          const {from,to}=editor.state.selection
          setFormula({from,to,initial:''})
        }}><Sigma size={19}/>LaTeX</button>
-       <button className="primary" disabled={pending||missing||(editor.isEmpty&&!images.length)||!!formula}>{pending?<Loading label="Đang gửi"/>:<><Send size={16}/>{initial?'Lưu thay đổi':comment?'Gửi':kind===1?'Đăng câu hỏi':kind===3?'Gửi Confession':'Đăng bài'}</>}</button>
+       <button className="primary" disabled={pending||(!loginRequired&&(missing||(editor.isEmpty&&!images.length)))||!!formula}>{pending?<Loading label="Đang gửi"/>:<><Send size={16}/>{initial?'Lưu thay đổi':comment?'Gửi':kind===1?'Đăng câu hỏi':kind===3?'Gửi Confession':'Đăng bài'}</>}</button>
      </div>
    </fieldset>
    {formula&&<Suspense fallback={<Loading label="Đang mở trình soạn toán"/>}>

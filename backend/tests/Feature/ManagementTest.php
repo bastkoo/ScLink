@@ -28,7 +28,7 @@ class ManagementTest extends TestCase
         $author = User::factory()->create()->refresh();
         $text = 'test '.bin2hex(random_bytes(6));
         $body = ['content' => $text, 'type' => 'confession'];
-        $this->postJson('/api/v1/posts', $body)->assertForbidden();
+        $this->postJson('/api/v1/posts', $body)->assertUnauthorized();
         $this->actingAs($author)->postJson('/api/v1/posts', $body)->assertForbidden();
         $this->postJson('/api/v1/confessions', $body)->assertStatus(202);
         $id = DB::table('posts')->where('content', $text)->value('id');

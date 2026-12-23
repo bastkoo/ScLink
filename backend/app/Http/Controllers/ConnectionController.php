@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Daily;
 use App\Services\SocialActivity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -41,17 +42,32 @@ class ConnectionController extends Controller
         return response()->json(['blocked' => $blocked])->header('X-Activity', SocialActivity::signal([$user, $id]));
     }
 
+    public static function prune(): void
+    {
+        DB::transaction(function () {
+            self::lock();
+            self::removeStale();
+        });
+    }
+
+    private static function removeStale(): void
+    {
+        $stale = DB::table('connection_queue')->where('active_at', '<', now()->subSeconds(22));
+        $abandoned = (clone $stale)->whereNotNull('room')->pluck('room');
+        $stale->delete();
+        if ($abandoned->isNotEmpty()) {
+            DB::table('connection_queue')->whereIn('room', $abandoned)->update(['room' => null]);
+        }
+    }
+
     public function sync(Request $request)
     {
-        $data = $request->validate(['ticket' => 'required|uuid', 'action' => 'required|in:join,pulse,skip,leave', 'room' => 'required_if:action,skip|nullable|uuid']);
+        $data = $request->validate(['ticket' => 'required|uuid', 'action' => 'required|in:join,pulse,skip,leave,paired', 'room' => 'required_if:action,skip,paired|nullable|uuid']);
         $id = $request->user()->id;
         $room = DB::transaction(function () use ($id, $data) {
             self::lock();
             $queue = DB::table('connection_queue');
-            $stale = (clone $queue)->where('active_at', '<', now()->subSeconds(22));
-            $abandoned = (clone $stale)->whereNotNull('room')->pluck('room');
-            $stale->delete();
-            (clone $queue)->whereIn('room', $abandoned)->update(['room' => null]);
+            self::removeStale();
             $mine = (clone $queue)->where('user_id', $id);
             $entry = $mine->first();
             $action = $data['action'];
@@ -62,6 +78,17 @@ class ConnectionController extends Controller
                 }
             } else {
                 abort_unless($entry && $entry->ticket === $data['ticket'], 409);
+            }
+            if ($action === 'paired') {
+                if ($entry->room === $data['room']) {
+                    $pair = (clone $queue)->where('room', $entry->room)->orderBy('user_id')->pluck('user_id');
+                    if ($pair->count() === 2) {
+                        Daily::record($pair[0], 'connect_friend', $pair[1]);
+                        Daily::record($pair[1], 'connect_friend', $pair[0]);
+                    }
+                }
+
+                return $entry->room;
             }
             if ($action === 'leave') {
                 if ($entry->room) {
@@ -105,6 +132,6 @@ class ConnectionController extends Controller
             return $room;
         });
 
-        return response()->json(compact('room'))->header('Cache-Control','private, no-store');
+        return response()->json(['room' => $room, 'role_label' => \App\Services\Access::displayRole($request->user()->roles->pluck('name')), 'username' => $request->user()->username])->header('Cache-Control', 'private, no-store');
     }
 }

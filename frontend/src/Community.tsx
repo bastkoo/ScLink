@@ -1,3 +1,4 @@
+import type {User} from './Account'
 import {useEffect,useState} from 'react'
 import {Search,TrendingUp,Menu,X,PencilLine} from 'lucide-react'
 import {sections, icons, paths} from './navigation'
@@ -18,6 +19,7 @@ type Tag={tag:string;total:number}
 type Board={year:number;rank:Tag[];related:Tag[];channels:Record<string,number>}
 
 export default function Community({page}:{page:number}){
+ const [user,setUser]=useState<User|null>(null)
  const [query,setQuery]=useState(()=>new URLSearchParams(location.search).get('tag')?'#'+new URLSearchParams(location.search).get('tag'):'')
  const tag=query.trim().match(/^#([\p{L}\p{M}\p{N}_]{1,64})$/u)?.[1]?.toLowerCase()??''
  const [board,setBoard]=useState<Board>()
@@ -65,7 +67,7 @@ export default function Community({page}:{page:number}){
    setNotice('Đã đăng bài thành công.')
  }
  return <>
- <PageHeader>
+ <PageHeader onUser={setUser}>
  <button className="burger" aria-label="Danh mục" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
  <label className="search"><Search size={19}/><input aria-label="Tìm kiếm bài viết" type="search" maxLength={150} placeholder={`Tìm trong ${channel.name}…`} value={query} onChange={e=>search(e.target.value)}/></label>
  </PageHeader>
@@ -84,7 +86,7 @@ export default function Community({page}:{page:number}){
  <main>
  <section className={'banner channel channel'+page}><h1>{channel.name}</h1><p>{channel.intro}</p></section>
  <div className="tabs channels">{channels.map((c,i)=><a key={c.name} aria-current={page===i+1?'page':undefined} href={paths[i+1]}>{c.name}</a>)}</div>
- <Editor page={page} onSend={publish}/>
+ <Editor loginRequired={!user} page={page} onSend={publish}/>
  {notice&&<div className="toast" role="status">{notice}</div>}
  {tag&&<section id="tagResults" className="panel relatedTags">
    <header><h2>#{tag}</h2><button aria-label="Bỏ lọc hashtag" onClick={()=>search('')}><X size={18}/></button></header>

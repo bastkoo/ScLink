@@ -10,3 +10,7 @@ Artisan::command('inspire', function () {
 Artisan::command('competitions:award', function () {
     $this->info('Medals awarded: '.\App\Services\CompetitionAwards::distribute());
 })->purpose('Award competition medals to the top three finishers')->everyMinute();
+
+Artisan::command('connections:prune', function () {
+    \App\Http\Controllers\ConnectionController::prune();
+})->purpose('Release disconnected random chat sessions')->everyMinute();

@@ -1,4 +1,4 @@
-.homeSections{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;margin-top:26px}
+.homeSections{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:20px}
 .homeSections h2,.raceSection h2,.letterTop,.letterLink>span,.noticeDetail small{display:flex;align-items:center;gap:10px}
 .homeSections h2,.raceSection h2{margin:0 0 16px;color:#15366a;font-size:21px}
 .raceSection,.letterBox,.schoolNotices,.noticeDetail,.raceCard{min-width:0;overflow-wrap:anywhere}
@@ -77,3 +77,26 @@ dialog.confessionDialog{width:min(650px,94vw);max-height:90dvh;padding:0;overscr
 .confessionDialog .writing .tiptap{min-height:150px;max-height:36dvh}
 .confessionDialog .closeLetter{position:absolute;right:14px;top:14px;display:grid;place-items:center;background:#eef4ff;color:#345285;width:34px;height:34px;border-radius:50%}
 .confessionSender{display:block;line-height:32px;font-size:14px;color:#414bb0}
+
+.connectBanner{display:flex;align-items:center;gap:18px;width:100%;padding:8px 22px 8px 14px;box-sizing:border-box;text-decoration:none;border:1px solid #d7e5f4;border-radius:18px;background:linear-gradient(105deg,#d9efff 0%,#f5fbff 50%,#e5f2ff 100%);color:#123c78}
+.connectBanner:hover{border-color:#659fdf}
+.connectBanner>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.connectBanner strong{font-size:17px}
+.connectBanner small,.connectChallenge{display:block;margin-top:4px;color:#405c82;font-size:13px}
+.connectChallenge{font-weight:600;color:#08685e}
+.connectGo{display:flex;align-items:center;justify-content:center;flex:none;border-radius:14px}
+.chatFriends{display:block;flex:none;width:clamp(115px,15vw,158px);height:auto}
+@media(prefers-reduced-motion:no-preference){
+ .chatFriends .friendHead,.chatFriends .chatBubble{transform-box:fill-box;transform-origin:center bottom}
+ .chatFriends .friendHead{animation:friendNod 4.8s ease-in-out infinite}
+ .chatFriends .chatBubble{animation:friendTalk 4.8s ease-in-out infinite}
+ .chatFriends .second{animation-delay:-2.4s}
+ .chatFriends circle{animation:typingDot 1.2s ease-in-out infinite}
+ .chatFriends circle:nth-child(2){animation-delay:.15s}
+ .chatFriends circle:nth-child(3){animation-delay:.3s}
+ @keyframes friendNod{0%,34%,100%{transform:none}10%,24%{transform:translateY(2px) rotate(3deg)}17%{transform:translateY(-1px)}}
+ @keyframes friendTalk{0%,49%,100%{transform:scale(.76);opacity:.55}10%,38%{transform:translateY(-2px) scale(1);opacity:1}}
+ @keyframes typingDot{0%,45%,100%{transform:none}20%{transform:translateY(-2px)}}
+}
+.connectGo{padding:10px 15px;gap:6px;font-size:14px;font-weight:600;background:#175ac4;color:white}
+@media(max-width:540px){.connectBanner{gap:10px;padding:14px}.connectBanner strong{font-size:15px}.chatFriends{width:clamp(76px,22vw,110px)}.connectBanner small{font-size:12px}.connectBanner{padding:12px 10px}.connectGo{font-size:0;padding:8px;gap:0}}

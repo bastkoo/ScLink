@@ -12,6 +12,7 @@ class SocialTest extends TestCase
 
     public function test_yearly_tags_and_related_posts(): void
     {
+        $this->actingAs(User::factory()->create()->refresh());
         $tag = 'toán'.bin2hex(random_bytes(3));
         $other = 'học'.bin2hex(random_bytes(3));
         $content = "#$tag #".mb_strtoupper($tag)." #$other";

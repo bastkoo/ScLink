@@ -1,21 +1,24 @@
+import RoleLabel from './RoleLabel'
 import {useEffect,useRef,useState} from 'react'
-import {ArrowLeft,Mic,MicOff,Shuffle,SkipForward,Send,Volume2,VolumeX} from 'lucide-react'
+import {UserRound,EyeOff,X,ArrowLeft,Mic,MicOff,Shuffle,SkipForward,Send,Volume2,VolumeX} from 'lucide-react'
 import {csrf} from './feedApi'
 
 function voice(){
  let context:AudioContext|undefined,loaded:Promise<void>|undefined
  let stream:MediaStream|undefined,node:AudioWorkletNode|undefined
+ let input:MediaStreamAudioSourceNode|undefined
  let generation=0,until=0
  const sources=new Set<AudioBufferSourceNode>()
  function stop(){
    generation++
    stream?.getTracks().forEach(track=>track.stop())
    stream=undefined
-   if(node){node.port.onmessage=null;node.disconnect();node=undefined}
+   input?.disconnect();input=undefined
+   if(node){node.port.onmessage=null;node.port.close();node.disconnect();node=undefined}
  }
  function reset(){
    stop()
-   for(const source of sources)source.stop()
+   for(const source of sources){source.onended=null;source.stop();source.disconnect()}
    sources.clear();until=0
  }
  function unlock(){
@@ -37,7 +40,8 @@ function voice(){
      stream=media
      node=new AudioWorkletNode(audio,'scholink-voice')
      node.port.onmessage=e=>{if(request===generation)send(e.data)}
-     audio.createMediaStreamSource(media).connect(node).connect(audio.destination)
+     input=audio.createMediaStreamSource(media)
+     input.connect(node).connect(audio.destination)
      return true
    },
    play(data:ArrayBuffer){
@@ -49,7 +53,7 @@ function voice(){
      for(let i=0;i<pcm.length;i++)samples[i]=pcm[i]/32768
      const source=audio.createBufferSource()
      source.buffer=buffer;source.connect(audio.destination)
-     sources.add(source);source.onended=()=>sources.delete(source)
+     sources.add(source);source.onended=()=>{source.disconnect();sources.delete(source)}
      if(until<audio.currentTime)until=audio.currentTime+.065
      source.start(until);until+=buffer.duration
    }}
@@ -57,6 +61,10 @@ function voice(){
 
 export default function RandomRoom({back}:{back:()=>void}){
  const [state,setState]=useState<'idle'|'waiting'|'paired'>('idle')
+ const choice=useRef<HTMLDialogElement>(null)
+ const [anonymous,setAnonymous]=useState(false)
+ const [role,setRole]=useState<string|null>(null)
+ const [username,setUsername]=useState('')
  const [lines,setLines]=useState<{text:string;mine:boolean}[]>([])
  const [text,setText]=useState('')
  const [error,setError]=useState('')
@@ -77,7 +85,7 @@ export default function RandomRoom({back}:{back:()=>void}){
    function hide(){
      cleanup()
      turn.current=0
-     setText('');setLines([]);setState('idle');setMic(false);setRemote(false);setAsking(false)
+     setText('');setLines([]);setUsername('');setState('idle');setMic(false);setRemote(false);setAsking(false)
    }
    window.addEventListener('pagehide',hide)
    return ()=>{window.removeEventListener('pagehide',hide);cleanup()}
@@ -85,14 +93,16 @@ export default function RandomRoom({back}:{back:()=>void}){
  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[lines])
  function clearRoom(){
    turn.current=0;audio.current?.reset()
-   setLines([]);setText('');setMic(false);setRemote(false);setAsking(false);setError('')
+   setLines([]);setUsername('');setText('');setMic(false);setRemote(false);setAsking(false);setError('')
  }
  function leave(){
    clearRoom()
    socket.current?.close();socket.current=null
    audio.current?.close();audio.current=null;setState('idle')
  }
- function start(){
+ function start(hideName:boolean){
+   choice.current?.close()
+   setAnonymous(hideName)
    clearRoom();setState('waiting')
    const sound=voice()
    audio.current=sound
@@ -102,7 +112,7 @@ export default function RandomRoom({back}:{back:()=>void}){
    ws.onopen=async()=>{
      try{
        const token=await csrf()
-       if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({csrf:token}))
+       if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({csrf:token,named:!hideName}))
      }catch{ws.close()}
    }
    ws.onclose=e=>{
@@ -120,6 +130,8 @@ export default function RandomRoom({back}:{back:()=>void}){
      if(data.state){
        clearRoom()
        turn.current=data.turn??0
+       setRole(data.state==='paired'&&data.username?data.role_label:null)
+       setUsername(data.state==='paired'?(data.username?'@'+data.username:'Ẩn danh'):'')
        setState(data.state)
      }else if(turn.current){
        if(typeof data.mic==='boolean')setRemote(data.mic)
@@ -155,19 +167,28 @@ export default function RandomRoom({back}:{back:()=>void}){
  }
  return <section className="chatRoom randomRoom">
    <header><button aria-label="Danh sách trò chuyện" onClick={back}><ArrowLeft/></button>
-     <div><b>Kết nối ẩn danh</b><small>{state==='paired'?remote?'Người kia đã bật mic':'Đã ghép đôi':'Trò chuyện một đối một'}</small></div>
+     <div><b>{username||'Kết nối ngẫu nhiên'}{username&&<RoleLabel role={role}/>}</b><small>{state==='paired'?remote?'Đang bật mic':'Đã ghép đôi':'Trò chuyện một đối một'}</small></div>
+     {state!=='idle'&&anonymous&&<span className="ownPrivacy"><EyeOff size={14}/> Bạn đang ẩn danh</span>}
      {state!=='idle'&&<button className="blockPeer" onClick={leave}>Dừng kết nối</button>}
    </header>
+   <dialog className="identityChoice" ref={choice} aria-labelledby="identityTitle">
+     <button className="closeChoice" aria-label="Đóng" onClick={()=>choice.current?.close()}><X size={19}/></button>
+     <h2 id="identityTitle">Bạn muốn kết nối ẩn danh không?</h2>
+     <p>Lựa chọn này áp dụng cả khi đổi người, đến khi bạn dừng kết nối.</p>
+     <button className="anonymousChoice" onClick={()=>start(true)}><EyeOff size={21}/>Kết nối ẩn danh</button>
+     <button className="namedChoice" onClick={()=>start(false)}><UserRound size={21}/>Hiện tên người dùng</button>
+     <small>Giọng nói có thể khiến người khác nhận ra bạn.</small>
+   </dialog>
    {error&&<p role="alert">{error}</p>}
    {state!=='paired'?<div className="randomLobby">
      <div className={state==='waiting'?'searchPulse':''}><Shuffle size={34}/></div>
      <h2>{state==='waiting'?'Đang tìm người trò chuyện…':'Gặp một người bạn mới'}</h2>
-     <p>{state==='waiting'?'Bạn đang trong hàng chờ. Nếu chưa có người phù hợp, bạn có thể tiếp tục chờ hoặc dừng bất cứ lúc nào.':'Hai bên không thấy tên, ảnh hay hồ sơ của nhau. Tin nhắn không lưu vào hộp thư. Micro chỉ bật khi bạn chọn.'}</p>
-     <small>Giọng nói có thể làm lộ danh tính. Đừng chia sẻ trường lớp, số điện thoại hay địa chỉ.</small>
-     {state==='idle'&&<button className="startRandom" onClick={start}>Bật kết nối</button>}
+     <p>{state==='waiting'?'Bạn đang trong hàng chờ. Nếu chưa có người phù hợp, bạn có thể tiếp tục chờ hoặc dừng bất cứ lúc nào.':'Bạn có thể dùng tên tài khoản hoặc ẩn danh. Tin nhắn được xóa khi đổi người hoặc dừng kết nối. Micro mặc định tắt.'}</p>
+     <small>Đừng chia sẻ trường lớp, số điện thoại hay địa chỉ.</small>
+     {state==='idle'&&<button className="startRandom" onClick={()=>choice.current?.showModal()}>Bật kết nối</button>}
    </div>:<>
      <div className="chatLog" role="log" ref={log}>
-       <p className="chatDay">Đã kết nối với một bạn ẩn danh. Hãy bắt đầu bằng một lời chào!</p>
+       <p className="chatDay">Đã kết nối với <strong>{username}</strong>. Hãy bắt đầu bằng một lời chào!</p>
        {lines.map((m,i)=><div className={'chatLine'+(m.mine?' mine':'')} key={i}><div className="balloon">{m.text}</div></div>)}
      </div>
      <div className="randomActions">
@@ -179,7 +200,7 @@ export default function RandomRoom({back}:{back:()=>void}){
        <button onClick={()=>{send({action:'skip'});clearRoom();setState('waiting')}}><SkipForward size={17}/>Đổi người</button>
      </div>
      <form className="chatWrite" onSubmit={e=>{e.preventDefault();if(text.trim()){send({text});setText('')}}}>
-       <div><input aria-label="Tin nhắn ẩn danh" maxLength={1000} autoComplete="off" placeholder="Nhắn tin ẩn danh…" value={text} onChange={e=>setText(e.target.value)}/>
+       <div><input aria-label="Tin nhắn kết nối" maxLength={1000} autoComplete="off" placeholder={'Nhắn cho '+username+'…'} value={text} onChange={e=>setText(e.target.value)}/>
        <button className="sendChat" disabled={!text.trim()} aria-label="Gửi"><Send size={18}/></button></div>
      </form>
    </>}

@@ -1,6 +1,8 @@
+import {PetArt} from './PetArt'
+import {species,type PetType,type Species} from './petTypes'
 import MailHeart from './MailHeart'
 import {useEffect,useState,type FormEvent} from 'react'
-import {Users,UserCheck,LockKeyhole,Ban,Search,ChevronDown,ShieldCheck,Megaphone,Trophy,Flame} from 'lucide-react'
+import {PawPrint,Users,UserCheck,LockKeyhole,Ban,Search,ChevronDown,ShieldCheck,Megaphone,Trophy,Flame} from 'lucide-react'
 import {PageHeader} from './Shared'
 import type {User} from './Account'
 import {api,message} from './feedApi'
@@ -20,6 +22,7 @@ type Data={
  totals:Record<string,number>
  accounts:{total:number;data:Member[];current_page:number;last_page:number}
  reviews:{id:number;content:string;images:string[]}[]
+ pets:PetType[]
  missions:{id:number;title:string;action_type:string;target_count:number;is_active:boolean}[]
  competitions:{question_count:number;id:number;title:string;status:string;duration_minutes:number;start_at:string;end_at:string}[]
 }
@@ -27,10 +30,10 @@ type Save=(path:string,body:Record<string,unknown>|FormData,notice?:string)=>Pro
 const panels=[
  ['users.lock','Tài khoản',Users],['roles.manage','Vai trò và quyền',ShieldCheck],
  ['announcements.publish','Thông báo',Megaphone],['competition.create','Cuộc thi vui',Trophy],
- ['missions.manage','Thử thách ngày',Flame],['confessions.publish','Confession',MailHeart]
+ ['pets.manage','Thú cưng',PawPrint],['missions.manage','Thử thách ngày',Flame],['confessions.publish','Confession',MailHeart]
 ] as const
 const rights:Record<string,string>={'posts.moderate':'Sửa và xóa bài viết','users.lock':'Khóa và mở tài khoản','competition.create':'Tạo cuộc thi','competition.manage':'Mở và hủy cuộc thi','announcements.publish':'Đăng thông báo','missions.manage':'Cấu hình nhiệm vụ ngày'}
-const actions:Record<string,string>={daily_checkin:'Điểm danh',login:'Đăng nhập',create_post:'Đăng bài công khai',create_qa:'Đặt câu hỏi',create_comment:'Viết bình luận',like_post:'Thích bài viết'}
+const actions:Record<string,string>={daily_checkin:'Điểm danh',login:'Đăng nhập',create_post:'Đăng bài công khai',create_qa:'Đặt câu hỏi',create_comment:'Viết bình luận',like_post:'Thích bài viết',connect_friend:'Kết nối với bạn khác nhau'}
 const statuses:Record<string,string>={draft:'Bản nháp',open:'Đã mở',ongoing:'Đang diễn ra',finished:'Kết thúc',cancelled:'Đã hủy'}
 const isAdmin=(name:string)=>['admin','super_admin'].includes(name)
 const fields=(form:HTMLFormElement)=>Object.fromEntries(new FormData(form))
@@ -333,6 +336,37 @@ function Competitions({data,save}:{data:Data;save:Save}){
  </div>)}
  </>
 }
+function ManagePets({pets,save}:{pets:PetType[];save:Save}){
+ const [editing,edit]=useState<PetType>()
+ const [kind,setKind]=useState<Species>('cat')
+ const [version,reset]=useState(0)
+ function choose(pet?:PetType){
+   edit(pet);setKind(pet?.species??'cat');reset(v=>v+1)
+ }
+ return <>
+   <h3>{editing?'Chỉnh sửa '+editing.name:'Thêm thú cưng'}</h3>
+   <form key={version} onSubmit={async e=>{
+     e.preventDefault()
+     if(await save('pets',{...fields(e.currentTarget),id:editing?.id}))choose()
+   }}>
+     <div className="adminCols">
+       <label>Tên thú cưng<input required name="name" maxLength={60} defaultValue={editing?.name}/></label>
+       <label>Mẫu hình ảnh<select name="species" value={kind} onChange={e=>setKind(e.target.value as Species)}>{Object.entries(species).map(([code,name])=><option key={code} value={code}>{name}</option>)}</select></label>
+       <label>Đậu để lên cấp 2<input required name="level_two" min="1" max="1000000" type="number" defaultValue={editing?.level_two??200}/></label>
+       <label>Đậu thêm để lên cấp 3<input required name="level_three" min="1" max="1000000" type="number" defaultValue={editing?.level_three??500}/></label>
+     </div>
+     <div className="petPreviews">{[1,2,3].map(level=><PetArt key={level} kind={kind} level={level}/>)}</div>
+     {editing&&<p>Thay đổi áp dụng cho cả người đang nuôi. Tổng số Đậu đã cho ăn được giữ nguyên.</p>}
+     <div className="adminRow"><button className="primary">{editing?'Lưu thay đổi':'Thêm thú cưng'}</button>
+       {editing&&<button type="button" onClick={()=>choose()}>Hủy</button>}</div>
+   </form>
+   {pets.map(p=><div className="adminItem petItem" key={p.id}>
+     <PetArt kind={p.species} mini/><div><b>{p.name}</b><p>Cấp 2 · {p.level_two} Đậu — Cấp 3 · thêm {p.level_three} Đậu</p></div>
+     <button onClick={()=>{choose(p);document.querySelector('.petPreviews')?.closest('form')?.scrollIntoView({block:'center'})}}>Chỉnh sửa</button>
+   </div>)}
+ </>
+}
+
 function Missions({data,save}:{data:Data;save:Save}){
  const [action,setAction]=useState('daily_checkin')
  const once=['daily_checkin','login'].includes(action)
@@ -345,11 +379,12 @@ function Missions({data,save}:{data:Data;save:Save}){
    <label>Tên thử thách<input required name="title" maxLength={255}/></label>
    <div className="adminCols">
     <label>Hoạt động<select name="action_type" value={action} onChange={e=>setAction(e.target.value)}>{Object.entries(actions).map(([key,v])=><option key={key} value={key}>{v}</option>)}</select></label>
-    <label>Số lần<input key={action} type="number" min="1" max="1000" name="target_count" required defaultValue="1" readOnly={once}/></label>
+    <label>{action==='connect_friend'?'Số người khác nhau':'Số lần'}<input key={action} type="number" min="1" max="1000" name="target_count" required defaultValue={action==='connect_friend'?3:1} readOnly={once}/></label>
    </div>
+   {action==='connect_friend'&&<small>Mỗi bạn ghép thành công chỉ được tính một lần trong ngày cho cả hai bên.</small>}
    <button className="primary">Thêm thử thách</button>
   </form>
-  {data.missions.map(m=><div key={m.id} className="adminItem"><b>{m.title}</b><p>{actions[m.action_type]} · {m.target_count} lần mỗi ngày</p>
+  {data.missions.map(m=><div key={m.id} className="adminItem"><b>{m.title}</b><p>{actions[m.action_type]} · {m.target_count} {m.action_type==='connect_friend'?'người':'lần'} mỗi ngày</p>
    <button onClick={()=>save('missions/'+m.id,{active:!m.is_active})}>{m.is_active?'Tạm dừng':'Kích hoạt'}</button></div>)}
  </>
 }
@@ -435,6 +470,7 @@ function Workspace(){
      <label>Nội dung<textarea required rows={7} name="content" maxLength={5000}/></label>
      <button className="primary">Đăng thông báo</button></form>}
      {current[0]==='competition.create'&&<Competitions data={data} save={save}/>}
+     {current[0]==='pets.manage'&&<ManagePets pets={data.pets} save={save}/>}
      {current[0]==='missions.manage'&&<Missions data={data} save={save}/>}
      {current[0]==='confessions.publish'&&<Reviews data={data} save={save}/>}
    </fieldset>}

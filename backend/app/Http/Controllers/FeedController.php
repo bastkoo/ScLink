@@ -31,7 +31,7 @@ class FeedController extends Controller
     {
         $actor = $this->actor();
 
-        return $query->with(['user:id,username','user.profile:user_id,avatar,birthday'])->withCount('likes')
+        return $query->with(['user:id,username','user.roles:id,name','user.profile:user_id,avatar,birthday'])->withCount('likes')
             ->withExists(['likes as liked' => fn ($likes) => $likes->where($actor)]);
     }
 
@@ -48,6 +48,7 @@ class FeedController extends Controller
 
             'avatar' => $anonymous && $sameAuthor ? null : $item->user?->profile?->avatar,
             'birthdayToday' => !($anonymous && $sameAuthor) && ($item->user?->profile?->celebratesToday() ?? false),
+            'role_label' => $anonymous && $sameAuthor ? null : \App\Services\Access::displayRole($item->user?->roles->pluck('name') ?? []),
             'profile_id' => $anonymous && $sameAuthor ? null : $item->user?->id,
             'author' => $anonymous && $sameAuthor ? ($post->post_type === 'confession' ? 'SchoLink CONFESSTIONS' : 'Ẩn danh') : ($item->user?->username ?? 'Khách'),
             'content' => $item->content,
@@ -233,6 +234,7 @@ class FeedController extends Controller
         $request->validate([
             'type' => 'nullable|in:qa,chat,confession',
             'q' => 'nullable|string|max:150',
+            'page' => 'integer|min:1|max:100000',
             'before' => 'nullable|integer|min:1',
         ]);
         $type = $request->input('type') ?: 'qa';
@@ -249,11 +251,26 @@ class FeedController extends Controller
             $term = '%'.addcslashes($request->input('q'), '\\%_').'%';
             $query->where(fn ($q) => $q->where('title', 'ilike', $term)->orWhere('content', 'ilike', $term));
         }
-        $rows = $query->latest('id')->limit(16)->get();
+        if ($type === 'qa') {
+            $page = $query->latest('id')->paginate(10);
+
+            return response()->json([
+                'items' => $page->getCollection()->map(fn ($post) => $this->present($post)),
+                'more' => $page->hasMorePages(),
+                'last_page' => $page->lastPage(),
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
+        return $this->streamPosts($query);
+    }
+
+    private function streamPosts($query)
+    {
+        $rows = $query->latest('id')->limit(11)->get();
 
         return response()->json([
-            'items' => $rows->take(15)->map(fn ($post) => $this->present($post)),
-            'more' => $rows->count() > 15,
+            'items' => $rows->take(10)->map(fn ($post) => $this->present($post)),
+            'more' => $rows->count() > 10,
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -323,13 +340,21 @@ class FeedController extends Controller
 
     public function mine(Request $request, ?int $id = null)
     {
-        $request->validate(['type' => 'sometimes|in:chat', 'page' => 'integer|min:1|max:100000']);
+        $request->validate(['type' => 'sometimes|in:chat', 'before' => 'integer|min:1', 'page' => 'integer|min:1|max:100000']);
         if ($id !== null) {
             \App\Models\User::where('status', 'active')->findOrFail($id);
         }
         $posts = $this->posts()->where('user_id', $id ?? $request->user()->id)
             ->when($id !== null, fn ($q) => $q->where('is_anonymous', false))
-            ->where('post_type', 'chat')->latest('id')->paginate(10);
+            ->where('post_type', 'chat');
+        if ($request->boolean('stream')) {
+            if ($request->filled('before')) {
+                $posts->where('id', '<', $request->integer('before'));
+            }
+
+            return $this->streamPosts($posts);
+        }
+        $posts = $posts->latest('id')->paginate(10);
         $posts->through(fn ($post) => $this->present($post));
 
         return response()->json($posts)->header('Cache-Control', 'private, no-store');
@@ -444,7 +469,7 @@ class FeedController extends Controller
             \App\Services\SocialActivity::mention($comment);
             return $comment;
         });
-        $comment->load(['user:id,username','user.profile:user_id,avatar,birthday']);
+        $comment->load(['user:id,username','user.roles:id,name','user.profile:user_id,avatar,birthday']);
 
         return response()->json($this->present($comment, $post), 201)
             ->header('X-Activity', \App\Services\SocialActivity::recipients($comment));

@@ -5,6 +5,8 @@ import type {Duplex} from 'node:stream'
 
 type Participant={
  socket:WebSocket
+ username:string
+ role_label?:string|null
  room:string|null
  peer?:Participant
  turn:number
@@ -44,7 +46,9 @@ export function randomRelay(api:string){
    if(!other){rooms.set(room,client);return}
    if(other.peer||other===client){client.socket.close();return}
    client.peer=other;other.peer=client
-   for(const side of [client,other])emit(side,{state:'paired',turn:++side.turn})
+   emit(client,{state:'paired',turn:++client.turn,username:other.username||null,role_label:other.role_label})
+   emit(other,{state:'paired',turn:++other.turn,username:client.username||null,role_label:client.role_label})
+   return true
  }
  function upgrade(req:IncomingMessage,socket:Duplex,head:Buffer){
    const cookie=req.headers.cookie
@@ -56,16 +60,20 @@ export function randomRelay(api:string){
      ws.on('pong',()=>alive.add(ws))
      ws.on('error',()=>ws.terminate())
      const ticket=randomUUID()
-     let csrf='',joined=false,closed=false,busy=false,skip=false
+     let named=false,csrf='',joined=false,closed=false,busy=false,skip=false
      let timer=setTimeout(()=>ws.close(),8000)
-     const client:Participant={socket:ws,room:null,turn:0,wake:()=>{clearTimeout(timer);timer=setTimeout(sync,100)}}
+     const client:Participant={socket:ws,username:'',room:null,turn:0,wake:()=>{clearTimeout(timer);timer=setTimeout(sync,100)}}
      async function request(action:string,room?:string|null){
        const response=await fetch(api+'me/connections',{
          method:'POST',headers:{Cookie:cookie!,Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':csrf},
          body:JSON.stringify({ticket,action,room}),signal:AbortSignal.timeout(7000)
        })
        if(!response.ok)throw new Error(String(response.status))
-       return (await response.json() as {room:string|null}).room
+       const result=await response.json() as {room:string|null;username:string;role_label?:string|null}
+       if(!result.username)throw new Error('Missing username')
+       client.username=named?result.username:''
+       client.role_label=named?result.role_label:undefined
+       return result.room
      }
      async function sync(){
        if(busy||closed)return
@@ -78,7 +86,7 @@ export function randomRelay(api:string){
          joined=true
          if(closed)return
          if(action==='join')emit(client,{state:'waiting'})
-         if(!skip)enter(client,room)
+         if(!skip&&enter(client,room))await request('paired',room)
          timer=setTimeout(sync,skip?0:client.peer?4000:1500)
        }catch(e){
          if(!closed)ws.close(e instanceof Error&&e.message==='409'?4009:4010)
@@ -105,7 +113,9 @@ export function randomRelay(api:string){
        }
        try{
          const msg=JSON.parse(raw.toString())
-         if(!csrf&&typeof msg.csrf==='string'&&msg.csrf){csrf=msg.csrf;void sync();return}
+         // An older tab may still promise anonymity. Require the updated lobby.
+         if(!csrf&&typeof msg.named!=='boolean'){ws.close(4011);return}
+         if(!csrf&&typeof msg.csrf==='string'&&msg.csrf){named=msg.named;csrf=msg.csrf;void sync();return}
          if(!other||skip||msg.turn!==client.turn)return
          if(msg.action==='skip'){
            skip=true

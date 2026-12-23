@@ -1,6 +1,8 @@
+import PageNav from './PageNav'
 import {FinalBoard} from './Quiz'
 import MailHeart from './MailHeart'
 import {useEffect,useRef,useState} from 'react'
+import ChatFriends from './ChatFriends'
 import {X,Flame,Megaphone,Trophy,MessageCircle,ArrowUpRight} from 'lucide-react'
 import {api,message} from './feedApi'
 import Editor from './LazyEditor'
@@ -94,6 +96,8 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
 }
 export function Contest({data,home=false,history=false}:{data:Data;home?:boolean;history?:boolean}){
  const [filter,setFilter]=useState('all')
+ const [requested,setRequested]=useState(1)
+ const section=useRef<HTMLElement>(null)
  const [clock,setClock]=useState(()=>Date.now())
  useEffect(()=>{
    if(!data.contests.length)return
@@ -111,18 +115,24 @@ export function Contest({data,home=false,history=false}:{data:Data;home?:boolean
    ...(history?[{key:'past',label:'Đã kết thúc',items:data.contests.filter(c=>phase(c)==='past').sort((a,b)=>b.end_at.localeCompare(a.end_at))}]:[])
  ]
  const visible=groups.filter(g=>g.items.length&&(filter==='all'||filter===g.key))
+ const ordered=visible.flatMap(g=>g.items)
+ const max=Math.max(1,Math.ceil(ordered.length/5))
+ const page=Math.min(requested,max)
+ const subset=new Set(ordered.slice((page-1)*5,page*5))
+ const shown=history?visible.map(g=>({...g,items:g.items.filter(c=>subset.has(c))})).filter(g=>g.items.length):visible
  if(!visible.length&&home)return null
- return <section className="raceSection">
+ return <section className="raceSection" ref={section}>
    <h2><Trophy size={22}/> Cuộc thi vui</h2>
    {history&&<div className="raceFilters" role="group" aria-label="Trạng thái cuộc thi">
      {[{key:'all',label:'Tất cả',items:data.contests},...groups].map(g=>
-       <button key={g.key} aria-pressed={filter===g.key} onClick={()=>setFilter(g.key)}>{g.label} · {g.items.length}</button>)}
+       <button key={g.key} aria-pressed={filter===g.key} onClick={()=>{setRequested(1);setFilter(g.key)}}>{g.label} · {g.items.length}</button>)}
    </div>}
    {!visible.length&&<p>{history?'Chưa có cuộc thi phù hợp.':'Chưa có cuộc thi đang mở.'}</p>}
-   {visible.map(g=><div key={g.key}>
+   {shown.map(g=><div key={g.key}>
      {history&&filter==='all'&&<h3 className="raceGroup">{g.label}</h3>}
      {g.items.map(c=><RaceCard key={c.id} race={c} now={now} signedIn={data.signedIn}/>)}
    </div>)}
+   {history&&<PageNav page={page} max={max} change={n=>{setRequested(n);section.current?.scrollIntoView({block:'start'})}}/>}
  </section>
 }
 export function Feature({page}:{page:number}){
@@ -156,7 +166,7 @@ function Confession({data}:{data:Data}){
  return <section className="letterBox" id="confession">
    <div className="letterTop">
      <h2><span><MailHeart size={30}/></span>Confession</h2>
-     <button aria-haspopup="dialog" onClick={()=>{setOpen(true);setSent(false)}}>Gửi Confession</button>
+     <button aria-haspopup="dialog" onClick={()=>{if(!data.signedIn){window.dispatchEvent(new Event('scholink-login'));return}setOpen(true);setSent(false)}}>Gửi Confession</button>
    </div>
    {sent&&<p role="status">Đã gửi đến quản trị viên. Bài chỉ hiển thị sau khi được duyệt.</p>}
    {open&&<ConfessionDialog close={()=>setOpen(false)} sent={()=>{setSent(true);setOpen(false)}}/>}
@@ -174,6 +184,16 @@ export default function Portal(){
  const {data,state}=usePortal()
  if(!data)return state
  return <div className="homeSections">
+   <a href="/nhan-tin?connect" className="connectBanner">
+     <ChatFriends/>
+     <div>
+       <strong>Kết nối bạn bè ngẫu nhiên</strong>
+       <small>Gặp bạn mới, nhắn tin hoặc trò chuyện qua mic.</small>
+       {data.tasks.filter(task=>task.action==='connect_friend').map((task,i)=>
+         <span className="connectChallenge" key={i}>{task.title} · {task.progress}/{task.target} người {task.progress>=task.target?'✓':''}</span>)}
+     </div>
+     <span className="connectGo">Kết nối <ArrowUpRight size={18}/></span>
+   </a>
    <Contest data={data} home/>
    <Confession data={data}/>
    <section className="schoolNotices">

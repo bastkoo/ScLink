@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 
 class Daily
 {
-    public const TYPES = ['daily_checkin', 'login', 'create_post', 'create_qa', 'create_comment', 'like_post'];
+    public const TYPES = ['daily_checkin', 'login', 'create_post', 'create_qa', 'create_comment', 'like_post', 'connect_friend'];
 
     public static function today()
     {

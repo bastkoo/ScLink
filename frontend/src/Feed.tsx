@@ -1,12 +1,14 @@
+import RoleLabel from './RoleLabel'
+import PageNav from './PageNav'
 import MailHeart from './MailHeart'
 import {PartyHat} from './Birthday'
 import Attachments from './Attachments'
 import Loading from './Loading'
-import {useEffect, useState, type ReactNode} from 'react'
+import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {Ellipsis,Pencil,Trash2,Heart, MessageCircle, UserRound, ArrowUpRight} from 'lucide-react'
 import {api, message, types, type Entry, type CommentItem, type Post, type Page} from './feedApi'
 import './composer.css'
-import {paths,sections} from './navigation'
+import {paths} from './navigation'
 import Editor from './LazyEditor'
 import RichText from './RichText'
 
@@ -30,14 +32,18 @@ function Like({item,comment=false}:{item:Entry;comment?:boolean}){
    {error&&<small role="alert">{error}</small>}</>
 }
 
-function By({item,kind}:{item:Entry;kind?:number}){
+function By({item}:{item:Entry}){
  const Icon=item.author==='SchoLink CONFESSTIONS'||item.author==='Ẩn danh'?MailHeart:UserRound
  return <div className="by"><span className="portrait">{item.avatar?<img src={item.avatar} loading="lazy" alt=""/>:<Icon size={20}/>}{item.birthdayToday&&<PartyHat/>}</span>
- <div><b>{item.profile_id?<a href={'/trang-ca-nhan/'+item.profile_id}>{item.author}</a>:item.author}</b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
- {kind&&<span className={'badge b'+kind}>{sections[kind]}</span>}</div>
+ <div><b>{item.profile_id?<a href={'/trang-ca-nhan/'+item.profile_id}>{item.author}</a>:item.author}<RoleLabel role={item.role_label}/></b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
+</div>
 }
 
-function List<T extends Entry>({url,render,empty}:{url:string;render:(item:T)=>ReactNode;empty:string}){
+export function List<T extends Entry>({url,render,empty,numbered=false}:{url:string;numbered?:boolean;render:(item:T)=>ReactNode;empty:string}){
+ const [page,setPage]=useState(1)
+ const [max,setMax]=useState(1)
+ const start=useRef<HTMLDivElement>(null)
+ const sentinel=useRef<HTMLButtonElement>(null)
  const [rows,setRows]=useState<T[]>([])
  const [more,setMore]=useState(false)
  const [error,setError]=useState('')
@@ -47,22 +53,39 @@ function List<T extends Entry>({url,render,empty}:{url:string;render:(item:T)=>R
  useEffect(()=>{
    const control=new AbortController()
    const timer=setTimeout(()=>{
-     const suffix=cursor?(url.includes('?')?'&':'?')+'before='+cursor:''
-     api<Page<T>>(url+suffix,'GET',undefined,control.signal).then(data=>{
+     const suffix=numbered&&page>1?'&page='+page:cursor?(url.includes('?')?'&':'?')+'before='+cursor:''
+     api<Page<T>&{last_page?:number}>(url+suffix,'GET',undefined,control.signal).then(data=>{
        if(control.signal.aborted)return
        setRows(prev=>cursor?[...prev,...data.items]:data.items)
+       setMax(data.last_page??1)
        setMore(data.more)
      }).catch(e=>{if(!control.signal.aborted)setError(message(e))})
        .finally(()=>{if(!control.signal.aborted)setPending(false)})
    },url.includes('q=')?250:0)
    return ()=>{clearTimeout(timer);control.abort()}
- },[url,cursor,retry])
+ },[url,cursor,retry,page,numbered])
+ useEffect(()=>{
+   const button=sentinel.current
+   if(!button||!window.IntersectionObserver)return
+   const observer=new IntersectionObserver(entries=>{
+     if(entries.some(entry=>entry.isIntersecting))button.click()
+   })
+   observer.observe(button)
+   return ()=>observer.disconnect()
+ },[more,pending,error,rows])
+ function change(n:number){
+   if(page===n)return
+   start.current?.scrollIntoView({block:'start'})
+   setPending(true);setPage(n);setRows([])
+ }
  return <>
+   {numbered&&<div className="pageStart" ref={start}/>}
    {rows.map(render)}
    {error?<div role="alert">{error}<button onClick={()=>{setPending(true);setError('');setRetry(retry+1)}}>Thử lại</button></div>
     :pending?<div className="listState"><Loading/></div>
     :!rows.length?<p className="listState">{empty}</p>
-    :more&&<button className="more" onClick={()=>{setPending(true);setCursor(rows[rows.length-1].id)}}>Xem thêm</button>}
+    :numbered?<PageNav page={page} max={max} change={change}/>
+    :more&&<button ref={sentinel} className="more" onClick={()=>{setPending(true);setCursor(rows[rows.length-1].id)}}>Xem thêm</button>}
  </>
 }
 
@@ -175,7 +198,7 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
  return <article className="thread">
    <div className="postBody">
    <div className="postHeading">
-     <By item={post} kind={types.indexOf(post.type)}/>
+     <By item={post}/>
      {original.can_manage&&!editing&&<details className="postTools" onBlur={e=>{
        if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
      }} onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}>
@@ -228,6 +251,6 @@ export default function Feed({query,tab}:{query:string;tab:number}){
  if(tab===2)params.set('board','1')
  params.set('type',types[tab]||'qa')
  const url='posts?'+params.toString()
- return <List<Post> key={url} url={url} render={post=><Thread key={post.id} post={post}/>}
+ return <List<Post> numbered={params.get('type')==='qa'} key={url} url={url} render={post=><Thread key={post.id} post={post}/>}
    empty={query?'Không có bài viết phù hợp.':'Chưa có bài viết. Hãy là người đầu tiên chia sẻ!'}/>
 }

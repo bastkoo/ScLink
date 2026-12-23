@@ -1,0 +1,47 @@
+.seeds,.gripArm,.banana{display:none}
+.profileBird[data-pecking=true][data-flying=false] .seeds,.profileMonkey[data-eating=true] .banana,.profileMonkey[data-seated=false] .gripArm{display:block}
+.profileMonkey[data-seated=true] .vine,.profileMonkey[data-jumping=true] .vine,.profileMonkey[data-seated=false] .restArm{display:none}
+.profileMonkey{position:fixed;top:0;left:0;width:clamp(75px,8vw,98px);z-index:12;pointer-events:none}
+.profileMonkey[data-level="2"]{width:clamp(85px,9vw,112px)}
+.profileMonkey[data-level="3"]{width:clamp(94px,10vw,126px)}
+.profileMonkey svg{display:block;width:100%;overflow:visible}
+.swing{transform-origin:190px -194px}
+.owlWing{transform-origin:152px 98px}
+.monkeyLegs{transform-origin:104px 132px}
+.profileMonkey[data-seated=true] .monkeyLegs{transform:translateY(6px) scale(1.3,.75)}
+.profileMonkey[data-jumping=true] .monkeyLegs{transform:rotate(35deg)}
+@media(prefers-reduced-motion:no-preference){
+ .profileBird[data-pecking=true][data-flying=false] .birdBody{transform-origin:128px 158px;animation:peck .5s ease-in-out 4}
+ .profileBird[data-pecking=true][data-flying=false] .birdHead{animation:dipBeak .5s ease-in-out 4}
+ .profileBird[data-flying=true] .owlWing{animation:owlFlap .22s ease-in-out infinite}
+ .profileMonkey[data-seated=false][data-jumping=false] .swing{animation:vineSwing 1.55s ease-in-out infinite alternate}
+ .profileMonkey[data-eating=true] .peel{transform-origin:81px 135px;animation:peelBanana .45s ease-out forwards}
+ .profileMonkey[data-eating=true] .bananaHand{animation:bananaBite .5s .45s ease-in-out 3}
+ .profileMonkey[data-eating=true] .monkeyHead{transform-origin:110px 105px;animation:nibble .5s .45s ease-in-out 3}
+ @keyframes peck{0%,100%{transform:rotate(0)}52%,65%{transform:rotate(45deg)}}
+ @keyframes dipBeak{0%,100%{transform:rotate(0)}52%,65%{transform:rotate(12deg)}}
+ @keyframes owlFlap{50%{transform:rotate(-120deg) scaleY(1.25)}}
+ @keyframes vineSwing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+ @keyframes peelBanana{to{transform:rotate(111deg)}}
+ @keyframes bananaBite{50%{transform:translate(9px,0)}0%,100%{transform:translate(-5px,14px)}}
+ @keyframes nibble{50%{transform:rotate(-7deg)}}
+}
+
+.monkeyTail{transform-origin:133px 139px}
+.monkeyFootL,.monkeyFootR{transform-origin:88px 128px}
+.monkeyHead{transform-origin:103px 105px}
+@media(prefers-reduced-motion:no-preference){
+ .profileMonkey .monkeyEye,.petStage .monkeyEye{animation:monkeyBlink 3.9s infinite}
+ .profileMonkey .monkeyTail,.petStage .monkeyTail{animation:tailCurl 1.55s ease-in-out infinite alternate}
+ .profileMonkey[data-seated=false][data-jumping=false] .monkeyFootL{animation:footKick 1.55s -.25s ease-in-out infinite alternate}
+ .profileMonkey[data-seated=false][data-jumping=false] .monkeyFootR{animation:footKick 1.55s -.42s ease-in-out infinite alternate}
+ .profileMonkey[data-eating=false] .monkeyHead,.petStage .monkeyHead{animation:curiousTilt 4.8s ease-in-out infinite}
+ .vineLeaf{animation:leafFlutter 1.55s -.3s ease-in-out infinite alternate}
+ .profileMonkey[data-jumping=true] .swing{transform-origin:105px 100px;animation:monkeyLeap .6s ease-in-out}
+ @keyframes monkeyBlink{0%,91%,97%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}}
+ @keyframes tailCurl{from{transform:rotate(-9deg)}to{transform:rotate(12deg)}}
+ @keyframes footKick{from{transform:rotate(-12deg)}to{transform:rotate(22deg)}}
+ @keyframes curiousTilt{0%,45%,86%,100%{transform:rotate(0)}58%,72%{transform:rotate(-7deg)}}
+ @keyframes leafFlutter{from{transform:rotate(-6deg)}to{transform:rotate(8deg)}}
+ @keyframes monkeyLeap{45%{transform:rotate(-18deg)}85%{transform:rotate(6deg)}}
+}

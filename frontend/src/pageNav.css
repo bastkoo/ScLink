@@ -1,0 +1,7 @@
+.pageNav,.pageNav span{display:flex;justify-content:center;align-items:center;gap:5px}
+.pageNav{margin:22px auto;flex-wrap:wrap;color:#526a84}
+.pageNav button{min-width:36px;height:38px;padding:0 8px;background:white;color:#1957a6;border:1px solid #c9d9ee;border-radius:10px;font-weight:650}
+.pageNav button[aria-current=page]{background:#185dc5;color:white;border-color:#185dc5}
+.pageNav button:disabled{opacity:.45}
+.pageNav button:enabled:hover{border-color:#185dc5}
+.pageStart,.raceSection{scroll-margin-top:90px}

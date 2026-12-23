@@ -1,4 +1,5 @@
 import Home from './Home'
+import Footer from './Footer'
 import Loading from './Loading'
 import {lazy, Suspense} from 'react'
 import {sections, paths} from './navigation'
@@ -21,10 +22,14 @@ const channel=paths.indexOf('/'+path.split('/')[1])
 const questionId=channel>=1&&channel<=3?(path.slice(paths[channel].length).match(/^\/([1-9]\d{0,17})$/)?.[1] ??
  (path===paths[channel]?new URLSearchParams(location.search).get('post')?.match(/^[1-9]\d{0,17}$/)?.[0]:undefined)):undefined
 const page=(path==='/cong-dong') ? 2 : paths.indexOf(path)
-const personal=exam?(exam[2]==='thi'?'Phòng thi':'Chi tiết cuộc thi'):contestSettings?'Cài đặt cuộc thi':announcement?'Thông báo':path==='/quan-ly'?'Quản lý':path==='/tai-khoan'?'Thông tin tài khoản':path==='/trang-ca-nhan'||member?'Trang cá nhân':null
+const personal=path==='/thu-cung'?'Thú cưng':exam?(exam[2]==='thi'?'Phòng thi':'Chi tiết cuộc thi'):contestSettings?'Cài đặt cuộc thi':announcement?'Thông báo':path==='/quan-ly'?'Quản lý':path==='/tai-khoan'?'Thông tin tài khoản':path==='/trang-ca-nhan'||member?'Trang cá nhân':null
 document.title=(questionId?(channel===1?'Chi tiết câu hỏi':'Chi tiết bài viết'):personal ?? sections[page] ?? (path==='/'?'Trang chủ':'Không tìm thấy trang'))+' · SchoLink'
 
 export default function App(){
+ return <><Page/><Footer/></>
+}
+
+function Page(){
 
  if(exam)return <><PageHeader/><Suspense fallback={<Loading/>}><Quiz id={Number(exam[1])} board={exam[2]!=='thi'}/></Suspense></>
  if(announcement)return <Suspense fallback={<Loading/>}><Announcement id={announcement}/></Suspense>

@@ -56,6 +56,35 @@ class ProfileTest extends TestCase
         $this->actingAs($other)->getJson('/api/v1/me/posts?type=chat')->assertJsonCount(0, 'data');
     }
 
+    public function test_post_and_chat_page_boundaries(): void
+    {
+        $user = User::factory()->create()->refresh();
+        $peer = User::factory()->create()->refresh();
+        $this->actingAs($user);
+        $term = 'paging'.$user->id.'test';
+        foreach (['qa', 'chat'] as $type) {
+            foreach (range(1, 11) as $i) {
+                $user->posts()->create(['post_type' => $type, 'content' => "$term $i"]);
+            }
+        }
+        $qa = "/api/v1/posts?type=qa&q=$term";
+        $this->getJson($qa)->assertJsonCount(10, 'items')->assertJsonPath('last_page', 2);
+        $this->getJson("$qa&page=2")->assertJsonCount(1, 'items')->assertJsonPath('items.0.content', "$term 1");
+        foreach (["/api/v1/posts?type=chat&board=1&q=$term", "/api/v1/profiles/$user->id/posts?stream=1"] as $url) {
+            $cursor = $this->getJson($url)->assertJsonCount(10, 'items')->assertJsonPath('more', true)->json('items.9.id');
+            $this->getJson("$url&before=$cursor")->assertJsonCount(1, 'items')->assertJsonPath('more', false)
+                ->assertJsonPath('items.0.content', "$term 1");
+        }
+        foreach (range(1, 21) as $i) {
+            $this->postJson("/api/v1/me/messages/to/$peer->id", ['content' => "line $i"])->assertCreated();
+        }
+        $url = "/api/v1/me/chats/$peer->id";
+        $cursor = $this->getJson($url)->assertJsonCount(20, 'items')->assertJsonPath('more', true)
+            ->assertJsonPath('items.0.content', 'line 2')->json('items.0.id');
+        $this->getJson("$url?before=$cursor")->assertJsonCount(1, 'items')->assertJsonPath('more', false)
+            ->assertJsonPath('items.0.content', 'line 1');
+    }
+
     public function test_public_profile_and_direct_messages(): void
     {
         $a = User::factory()->create()->refresh();

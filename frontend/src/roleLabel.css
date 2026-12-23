@@ -1,0 +1,3 @@
+span.roleLabel{display:inline-flex;align-items:center;vertical-align:middle;margin-inline-start:6px;padding:2px 7px;border-radius:6px;background:#ffebeb;color:#a32235;font:700 11px/1.4 system-ui;letter-spacing:.02em;white-space:nowrap;flex:none}
+span.roleLabel[data-role=Manager]{color:#184fa3;background:#e1eeff}
+span.roleLabel[data-role=CTV]{color:#08685e;background:#d6f6ec}

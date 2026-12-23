@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {Bell,ChevronDown,LogOut,MessageCircle,Settings,UserRound} from 'lucide-react'
+import {PawPrint,LayoutDashboard,Bell,ChevronDown,LogOut,MessageCircle,Settings,UserRound} from 'lucide-react'
 import type {User} from './Account'
 import {api,message,types} from './feedApi'
 import {paths,sections} from './navigation'
@@ -135,9 +135,10 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
    </button>
    {menu==='profile'&&<div className="popover userMenu">
      <strong>@{user.username}</strong>
-     {!!user.rights?.length&&<a href="/quan-ly"><Settings/>Trang quản lý</a>}
+     <a href="/trang-ca-nhan"><UserRound/>Trang cá nhân</a>
      <a href="/tai-khoan"><Settings/>Thay đổi thông tin tài khoản</a>
-     <a href="/trang-ca-nhan"><UserRound/>Xem trang cá nhân</a>
+     <a className="openPet" href="/thu-cung"><PawPrint/>Thú cưng</a>
+     {!!user.rights?.length&&<a href="/quan-ly"><LayoutDashboard/>Quản lý</a>}
      <button onClick={logout} disabled={pending}><LogOut/>Đăng xuất</button>
    </div>}
    {menu==='alerts'&&<section className="popover alerts" onScroll={e=>{

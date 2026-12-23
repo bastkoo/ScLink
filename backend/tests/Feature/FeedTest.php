@@ -19,9 +19,24 @@ class FeedTest extends TestCase
         \App\Models\Role::firstOrCreate(['name'=>'admin'])->users()->attach($user,['assigned_at'=>now()]);
     }
 
+    public function test_role_labels_follow_users_and_are_not_client_supplied(): void
+    {
+        $actor = User::factory()->create()->refresh();
+        $viewer = User::factory()->create()->refresh();
+        foreach (['moderator' => 'CTV', 'sch_manager' => 'Manager', 'super_admin' => 'Admin'] as $role => $label) {
+            \App\Models\Role::firstOrCreate(['name' => $role])->users()->attach($actor, ['assigned_at' => now()]);
+            $this->actingAs($actor)->postJson('/api/v1/posts', ['type' => 'chat', 'content' => 'Role test', 'role_label' => 'Fake'])
+                ->assertCreated()->assertJsonPath('role_label', $label);
+            $this->actingAs($viewer)->getJson("/api/v1/profiles/$actor->id")->assertJsonPath('role_label', $label);
+            $this->getJson("/api/v1/me/chats/$actor->id")->assertJsonPath('peer.role_label', $label);
+            $this->getJson('/api/v1/me/chats?q='.urlencode($actor->username))->assertJsonFragment(['role_label' => $label]);
+        }
+    }
+
     public function test_question_curriculum(): void
     {
         $this->getJson('/api/v1/curriculum')->assertOk()->assertJsonCount(12)->assertJsonPath('11.grade', 12);
+        $this->actingAs(User::factory()->create()->refresh());
         $url = '/api/v1/posts';
         $body = ['type'=>'qa','content'=>'Question'];
         $this->postJson($url, $body)->assertJsonValidationErrors(['grade','subject_code']);
@@ -33,14 +48,13 @@ class FeedTest extends TestCase
         $this->getJson("/api/v1/questions/$id")->assertJsonPath('question.subject','Vật lí');
     }
 
-    public function test_post_changes_are_scoped_to_the_guest_session(): void
+    public function test_publication_requires_an_active_account(): void
     {
-        $id = $this->postJson('/api/v1/posts', ['type'=>'chat','content'=>'before'])->assertCreated()->assertJsonPath('can_manage',true)->json('id');
-        $url = "/api/v1/posts/$id";
-        $this->patchJson($url,['content'=>'after'])->assertOk()->assertJsonPath('content','after');
-        $this->withSession(['feed_guest'=>(string) \Illuminate\Support\Str::uuid()]);
-        $this->patchJson($url,['content'=>'other'])->assertForbidden();
-        $this->deleteJson($url)->assertForbidden();
+        foreach (['posts', 'confessions'] as $route) {
+            $this->postJson("/api/v1/$route", ['type'=>'chat','content'=>'before'])->assertUnauthorized();
+        }
+        $user = User::factory()->create(['status' => 'locked'])->refresh();
+        $this->actingAs($user)->postJson('/api/v1/posts', ['type'=>'chat','content'=>'before'])->assertForbidden();
     }
 
     public function test_post_author_and_moderation_controls(): void
@@ -71,12 +85,15 @@ class FeedTest extends TestCase
         $this->deleteJson("/api/v1/posts/$own")->assertOk();
     }
 
-    public function test_guest_can_publish_comment_and_like_once(): void
+    public function test_guest_can_comment_and_authenticated_users_can_like_once(): void
     {
+        $author = User::factory()->create()->refresh();
+        $this->actingAs($author);
         $base = '/api/v1/posts';
         $this->postJson($base, ['type' => 'qa', 'content' => '  '])->assertUnprocessable();
         $post = $this->postJson($base, ['type' => 'qa', 'grade'=>8, 'subject_code'=>'math', 'content' => 'Tính $x^2$'])
-            ->assertCreated()->assertJsonPath('author', 'Khách')->assertJsonMissingPath('guest_id')->json('id');
+            ->assertCreated()->assertJsonPath('author', $author->username)->assertJsonMissingPath('guest_id')->json('id');
+        auth()->logout();
         $comment = $this->postJson("$base/$post/comments", ['content' => 'Đáp án'])
             ->assertCreated()->assertJsonPath('likes', 0)->json('id');
         $this->putJson("$base/$post/like")->assertUnauthorized();
@@ -106,7 +123,7 @@ class FeedTest extends TestCase
         $cloud->shouldReceive('read')->once()->andReturn(file_get_contents($file->getRealPath()));
         $response = $this->postJson('/api/v1/posts', [
             'type' => 'confession', 'content' => 'Xin chào', 'images' => [$file],
-        ])->assertCreated()->assertJsonPath('author', 'SchoLink CONFESSTIONS')->assertJsonMissingPath('user_id');
+        ])->assertCreated()->assertJsonPath('author', 'SchoLink CONFESSTIONS')->assertJsonPath('role_label', null)->assertJsonMissingPath('user_id');
         $id = $response->json('id');
         $image = $response->json('images.0');
         $etag = $this->get($image)->assertOk()->headers->get('ETag');

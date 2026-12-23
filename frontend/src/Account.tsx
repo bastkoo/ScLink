@@ -88,7 +88,7 @@ export default function Account({onUser}:AccountProps){
  <h2 id="auth-title">{register?'Tạo tài khoản':'Đăng nhập'}</h2>
  <form key={mode} onSubmit={submit}>
  {register&&<label>Tên đăng nhập<input autoComplete="username" required minLength={3} maxLength={50} name="username" placeholder="minhanh_12"/></label>}
- <label>Email<input autoComplete="email" type="email" required maxLength={255} name="email" placeholder="ban@example.com"/></label>
+ {register?<label>Email<input autoComplete="email" type="email" required maxLength={255} name="email" placeholder="ban@example.com"/></label>:<label>Tên đăng nhập hoặc email<input autoComplete="username" autoCapitalize="none" required maxLength={255} name="login" placeholder="Tên đăng nhập hoặc email"/></label>}
  <label>Mật khẩu<span className="pass"><input type={visible?'text':'password'} autoComplete={register?'new-password':'current-password'} required minLength={register?8:1} name="password" placeholder={register?'Tối thiểu 8 ký tự':'Nhập mật khẩu'}/><button type="button" aria-label={visible?'Ẩn mật khẩu':'Hiện mật khẩu'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></span></label>
  {register&&<label>Xác nhận mật khẩu<input type={visible?'text':'password'} autoComplete="new-password" required name="password_confirmation" placeholder="Nhập lại mật khẩu"/></label>}
  {error&&<p role="alert">{error}</p>}

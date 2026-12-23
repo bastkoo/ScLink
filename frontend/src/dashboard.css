@@ -13,7 +13,7 @@
 .profileCard dl>div+div{border-left:1px solid var(--line)}
 .profileCard dt{display:flex;gap:7px;align-items:center;color:var(--muted);font-size:13px;font-weight:500}
 .profileCard dt svg{color:#2569cc;width:19px;height:19px}
-.profileCard dl>div:last-child svg{color:#b82e50;fill:#ff8fac}
+.profileCard dl>div:nth-child(3) svg{color:#b82e50;fill:#ff8fac}
 .profileCard dd{margin:7px 0 0;font-size:19px;font-weight:700;letter-spacing:-.45px}
 @media(max-width:990px){
 .identity{padding:22px 27% 35px 18px;gap:12px;background-size:40% auto,cover}

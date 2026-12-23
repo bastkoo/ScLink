@@ -25,6 +25,8 @@ class SessionTest extends TestCase
         $this->postJson($prefix.'logout')->assertJsonPath('user', null);
         $this->postJson($prefix.'register', $data)->assertUnprocessable();
         $this->postJson($prefix.'login', ['password' => 'wrong'] + $data)->assertUnprocessable();
+        $this->postJson($prefix.'login', ['login' => $name, 'password' => $data['password']])->assertOk();
+        $this->postJson($prefix.'logout');
         $this->postJson($prefix.'login', $data)->assertOk();
         $this->assertAuthenticatedAs($user);
         $this->postJson($prefix.'logout');

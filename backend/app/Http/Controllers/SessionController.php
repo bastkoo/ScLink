@@ -82,13 +82,20 @@ class SessionController extends Controller
     public function login(Request $request): JsonResponse
     {
         abort_if(Auth::check(), 409);
+        $request->merge(['login' => $request->input('login') ?? $request->input('email') ?? $request->input('username')]);
         $data = $request->validate([
-            'email' => ['required', 'string', 'max:255'],
+            'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
         ]);
-        $data['email'] = strtolower($data['email']);
+        $login = trim($data['login']);
+        unset($data['login']);
+        if (str_contains($login, '@')) {
+            $data['email'] = strtolower($login);
+        } else {
+            $data['username'] = $login;
+        }
         if (! Auth::attempt($data + ['status' => 'active'])) {
-            throw ValidationException::withMessages(['email' => 'Email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.']);
+            throw ValidationException::withMessages(['login' => 'Tên đăng nhập, email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.']);
         }
         $request->session()->regenerate();
 

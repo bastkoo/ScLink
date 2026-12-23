@@ -1,0 +1,67 @@
+.profileCat{
+  --stride:.62s;
+  --cat-dir:1;
+  --lift:0px;
+  position:fixed;
+  left:0;
+  bottom:0;
+  z-index:12;
+  width:clamp(74px,8vw,100px);
+  aspect-ratio:112/80;
+  pointer-events:none;
+  user-select:none;
+  will-change:transform;
+}
+.profileCat svg{display:block;width:100%;height:100%;transform:translateY(var(--lift)) scaleX(var(--cat-dir))}
+.catShadow{position:absolute;left:17%;right:11%;bottom:0;height:9%;border-radius:100%;background:#18396930;transform:scaleX(var(--shadow-scale,1))}
+.catHead{transform-origin:81px 51px}
+.catTail{transform-origin:38px 53px}
+.catEyes{transform-origin:88px 36px}
+.catBody{transform-origin:65px 61px}
+.rearNear{transform-origin:39px 55px}
+.rearFar{transform-origin:46px 54px}
+.frontNear{transform-origin:66px 57px}
+.frontFar{transform-origin:74px 54px}
+.scratchPaw{display:none;transform-origin:62px 60px}
+.profileCat[data-pose=run]{--stride:.25s}
+.profileCat[data-pose=scratch] .frontNear{display:none}
+.profileCat[data-pose=scratch] .scratchPaw{display:block}
+.profileCat[data-pose=scratch] .catEyes{transform:scaleY(.16)}
+.profileCat[data-pose=jump] .frontNear{transform:rotate(-112deg)}
+.profileCat[data-pose=jump] .frontFar{transform:rotate(-130deg)}
+.profileCat[data-pose=jump] .catHead{transform:translate(-5px,-6px) rotate(-16deg)}
+.profileCat[data-pose=jump] .rearNear,.profileCat[data-pose=jump] .rearFar{transform:rotate(42deg)}
+.profileCat[data-pose=jump] .catTail{transform:rotate(-40deg)}
+@media(prefers-reduced-motion:no-preference){
+  .profileCat:not([data-pose=jump]) .catTail{animation:tailSway 1.6s ease-in-out infinite alternate}
+  .profileCat:not([data-pose=scratch]) .catEyes{animation:catBlink 3.7s linear infinite}
+  .profileCat:is([data-pose=walk],[data-pose=run]) .catLeg{animation:catStep var(--stride) linear infinite}
+  .profileCat:is([data-pose=walk],[data-pose=run]) :is(.frontNear,.rearFar){animation-delay:calc(var(--stride)*-.5)}
+  .profileCat:is([data-pose=walk],[data-pose=run]) :is(.catBody,.catHead){animation:catBounce calc(var(--stride)*.5) ease-in-out infinite}
+  .profileCat[data-pose=scratch] .scratchPaw{animation:rubCheek .3s ease-in-out infinite}
+  .profileCat[data-pose=scratch] .catHead{animation:tiltCheek .6s ease-in-out infinite}
+  @keyframes catStep{0%{transform:rotate(-22deg)}50%{transform:rotate(22deg)}75%{transform:translateY(-5px)}100%{transform:rotate(-22deg)}}
+  @keyframes catBounce{50%{transform:translateY(-2px)}}
+  @keyframes tailSway{from{transform:rotate(-18deg)}to{transform:rotate(12deg)}}
+  @keyframes catBlink{0%,93%,99%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+  @keyframes rubCheek{0%,100%{transform:translate(-1px,4px) rotate(-8deg)}50%{transform:translate(0,-3px) rotate(5deg)}}
+  @keyframes tiltCheek{0%,100%{transform:rotate(-5deg)}50%{transform:translate(-2px,1px) rotate(-12deg)}}
+}
+
+.walkingPet[data-kind=hamster]{--stride:.38s}
+.profileCat[data-pose=run] .walkingPet[data-kind=hamster]{--stride:.18s}
+.walkingPet .floppyEar{transform-origin:74px 25px}
+.profileCat[data-pose=watch] .walkingPet .catHead{transform:rotate(-9deg)}
+@media(prefers-reduced-motion:no-preference){
+  .profileCat:is([data-pose=walk],[data-pose=run]) .walkingPet .floppyEar{animation:earFlap calc(var(--stride)*.5) ease-in-out infinite alternate}
+  .profileCat:is([data-pose=walk],[data-pose=run]) .walkingPet .catLeg{animation-name:petStride}
+  .profileCat[data-pose=run] .walkingPet{--reach:38deg;--paw-lift:-7px}
+  .profileCat[data-pose=run] .walkingPet .catTail{animation-duration:.24s}
+  @keyframes earFlap{to{transform:rotate(20deg)}}
+  @keyframes petStride{
+    0%,100%{transform:translateY(2px) rotate(calc(-1 * var(--reach,24deg)))}
+    25%{transform:rotate(0deg)}
+    50%{transform:translateY(2px) rotate(var(--reach,24deg))}
+    75%{transform:translateY(var(--paw-lift,-5px)) rotate(0deg)}
+  }
+}

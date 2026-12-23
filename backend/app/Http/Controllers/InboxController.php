@@ -151,7 +151,14 @@ class InboxController extends Controller
                 ->orderByDesc('m.id');
         }
 
-        return response()->json($people->get())->header('Cache-Control', 'private, no-store');
+        $peers = $people->get();
+        $roles = DB::table('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')
+            ->whereIn('ur.user_id', $peers->pluck('id'))->get(['ur.user_id', 'r.name'])->groupBy('user_id');
+        foreach ($peers as $peer) {
+            $peer->role_label = \App\Services\Access::displayRole($roles->get($peer->id, collect())->pluck('name'));
+        }
+
+        return response()->json($peers)->header('Cache-Control', 'private, no-store');
     }
 
     public function history(Request $request, int $id)
@@ -160,6 +167,7 @@ class InboxController extends Controller
         $user = $request->user()->id;
         $peer = $this->people($user)->where('u.id', $id)->first();
         abort_unless($peer, 404);
+        $peer->role_label = \App\Services\Access::displayRole(\App\Services\Access::roles($id));
         $peer->blocked = DB::table('message_blocks')->where(['user_id'=>$user,'peer_id'=>$id])->exists();
         $peer->restricted = $peer->blocked || DB::table('message_blocks')->where(['user_id'=>$id,'peer_id'=>$user])->exists();
         $rows = $this->rooms($user)->where('peer.user_id', $id)
@@ -168,10 +176,10 @@ class InboxController extends Controller
             ->when($request->filled('before'), fn ($q) => $q->where('m.id', '<', $request->integer('before')))
             ->select('m.id', 'm.content', 'm.sender_id', 'm.created_at')
             ->selectRaw('(CASE WHEN peer.read_message_id IS NULL THEN peer.last_read_at >= m.created_at ELSE peer.read_message_id >= m.id END) AS seen')
-            ->orderByDesc('m.id')->limit(41)->get();
+            ->orderByDesc('m.id')->limit(21)->get();
 
-        return response()->json(['peer' => $peer, 'items' => $rows->take(40)->reverse()->values(),
-            'more' => $rows->count() > 40])->header('Cache-Control', 'private, no-store');
+        return response()->json(['peer' => $peer, 'items' => $rows->take(20)->reverse()->values(),
+            'more' => $rows->count() > 20])->header('Cache-Control', 'private, no-store');
     }
 
     public function readChat(Request $request, int $id)

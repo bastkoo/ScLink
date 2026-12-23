@@ -17,7 +17,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  t.after(async()=>{await act(()=>root.unmount());window.close()})
  const {default:Home}=await vite.ssrLoadModule('/src/Home.tsx')
  await vite.ssrLoadModule('/src/Portal.tsx')
- const data={signedIn:true,contests:[],announcements:[{id:3,title:'Tin',content:'Nội dung'}],latest:{id:1,comments:0,images:[],content:'Confession #confestion #học_tập'}}
+ const data={signedIn:true,tasks:[{action:'connect_friend',title:'Kết nối',progress:1,target:3}],contests:[],announcements:[{id:3,title:'Tin',content:'Nội dung'}],latest:{id:1,comments:0,images:[],content:'Confession #confestion #học_tập'}}
  let registered=false
  globalThis.fetch=async url=>{
    if(url.endsWith('competitions/7/register'))registered=true
@@ -33,6 +33,9 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.ok(one('.topRoutes a[href="/bang-tin"]'))
  assert.ok(one('.topRoutes a[href="/cuoc-thi"]'))
  assert.ok(!one('.raceSection,.quickLinks,.portalMain,.liveFire,.taskLine'))
+ assert.equal(one('.homeSections > :first-child').getAttribute('href'),'/nhan-tin?connect')
+ assert.equal(document.querySelectorAll('.connectBanner .chatFriends .friendHead').length,2)
+ assert.match(one('.connectChallenge').textContent,/1\/3 người/)
  assert.equal(one('.confessionSender').textContent,'SchoLink CONFESSTIONS')
  assert.deepEqual([...document.querySelectorAll('.letterLink .postHashtag')].map(n=>n.textContent),['#confestion','#học_tập'])
  window.HTMLDialogElement.prototype.showModal=function(){this.open=true}
@@ -49,6 +52,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  data.contests=[{id:7,title:'Quiz',occupied:0,max_participants:2,start_at:date(90000000),end_at:date(93000000),questions:2,duration_minutes:15}]
  await act(async()=>window.dispatchEvent(new Event('daily-refresh')))
  await wait()
+ assert.ok(one('.connectBanner + .raceSection + .letterBox'))
  assert.equal(document.querySelectorAll('.raceClock strong').length,8)
  await act(async()=>one('.raceCard button').click())
  assert.ok(registered)
@@ -87,6 +91,12 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.equal(one('.quizRoom'),null)
  assert.equal(one('.quizResults .primary'),null)
 
+ window.HTMLElement.prototype.scrollIntoView=()=>{}
+ const many={...races,contests:Array.from({length:7},(_,i)=>({...races.contests[0],id:100+i}))}
+ await act(()=>root.render(createElement(Contest,{key:'many',data:many,history:true})))
+ assert.equal(document.querySelectorAll('.raceDetailLink').length,5)
+ await act(()=>one('.pageNav [aria-label="Trang 2"]').click())
+ assert.equal(document.querySelectorAll('.raceDetailLink').length,2)
  await act(()=>root.render(createElement(Contest,{data:races,history:true})))
  assert.ok(one('.pastRace'))
  await act(()=>one('.raceFilters button:last-child').click())

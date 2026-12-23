@@ -25,7 +25,7 @@ class CloudinaryTest extends TestCase
     {
         Storage::fake('local');
         config(['services.cloudinary.url' => null]);
-        $this->postJson('/api/v1/posts', [
+        $this->actingAs(User::factory()->create()->refresh())->postJson('/api/v1/posts', [
             'type' => 'chat', 'content' => 'Missing config', 'images' => [$this->image()],
         ])->assertUnprocessable()->assertJsonValidationErrors('images');
         $this->assertEmpty(Storage::disk('local')->allFiles());
@@ -39,7 +39,7 @@ class CloudinaryTest extends TestCase
         $cloud->shouldReceive('upload')->once()->andReturn($url);
         $cloud->shouldReceive('upload')->once()->andThrow(ValidationException::withMessages(['images' => 'failed']));
         $cloud->shouldReceive('discard')->once()->with($url);
-        $this->postJson('/api/v1/posts', [
+        $this->actingAs(User::factory()->create()->refresh())->postJson('/api/v1/posts', [
             'type' => 'chat', 'content' => 'Partial', 'images' => [$this->image(), $this->image()],
         ])->assertUnprocessable();
         $this->assertSame($count, Post::count());

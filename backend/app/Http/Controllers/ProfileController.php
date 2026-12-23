@@ -21,8 +21,10 @@ class ProfileController extends Controller
         CompetitionAwards::distribute(participant: $user->id);
 
         return response()->json([
+            'pet' => \App\Services\PetCare::publicPet($user->id),
             'birthdayToday' => $user->profile?->celebratesToday() ?? false,
             'username' => $user->username,
+            'role_label' => \App\Services\Access::displayRole($user->roles->pluck('name')),
             'email' => $user->email,
             'profile' => $profile?->only(['full_name', 'avatar', 'cover_image', 'bio', 'birthday', 'gender', 'school_id', 'class_id']),
             'school' => $profile?->school?->name,
@@ -52,8 +54,10 @@ class ProfileController extends Controller
         CompetitionAwards::distribute(participant: $user->id);
 
         return response()->json([
+            'pet' => \App\Services\PetCare::publicPet($user->id),
             'birthdayToday' => $user->profile?->celebratesToday() ?? false,
             'username' => $user->username,
+            'role_label' => \App\Services\Access::displayRole($user->roles->pluck('name')),
             'sch' => $user->points?->sch_points ?? 0,
             'hearts' => \App\Services\SocialActivity::hearts($user->id),
             'activity' => \App\Services\SocialActivity::days($user->id),
