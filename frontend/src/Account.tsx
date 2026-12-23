@@ -39,7 +39,7 @@ export default function Account({onUser}:AccountProps){
  useEffect(()=>{
    const controller=new AbortController()
    const timer=setTimeout(()=>{
-   request(onUser?'session?home=1':'session').then(data=>{if(!controller.signal.aborted){setUser(data.user);onUser?.(data.user)}})
+   request('session').then(data=>{if(!controller.signal.aborted){setUser(data.user);onUser?.(data.user)}})
     .catch(()=>{if(!controller.signal.aborted){onUser?.(null);errorToast('Chưa kết nối được máy chủ. Hãy tải lại trang.')}})
    },0)
    return ()=>{clearTimeout(timer);controller.abort()}
@@ -61,7 +61,7 @@ export default function Account({onUser}:AccountProps){
    setPending(true)
    try{
      body.set('_token',await csrf())
-     const data=await request((event?mode:'logout')+(onUser?'?home=1':''),body)
+     const data=await request(event?mode:'logout',body)
      setUser(data.user)
      onUser?.(data.user)
      window.dispatchEvent(new Event('account-change'))

@@ -134,7 +134,7 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
      button.current=e.currentTarget;setMenu(menu==='profile'?null:'profile')
    }}>
      {user.birthdayToday&&<PartyHat/>}
-     {user.avatar?<img src={user.avatar} alt=""/>:<span>{user.username.slice(0,2).toUpperCase()}</span>}
+     {user.avatar?<img src={user.avatar.startsWith('/api/v1/media/cloud/')?user.avatar+'?thumb=1':user.avatar} alt=""/>:<span>{user.username.slice(0,2).toUpperCase()}</span>}
      <ChevronDown size={15}/>
    </button>
    {menu==='profile'&&<div className="popover userMenu">

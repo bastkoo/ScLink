@@ -1,7 +1,10 @@
+import TagBoard from './TagBoard'
+import Hot,{type Ranks} from './HotBoard'
+import {useStickyOffset} from './useStickyOffset'
 import {successToast} from './feedback'
 import type {User} from './Account'
-import {useEffect,useState} from 'react'
-import {Search,TrendingUp,Menu,X,PencilLine} from 'lucide-react'
+import {useEffect,useState,useRef} from 'react'
+import {Search,Menu,X} from 'lucide-react'
 import {sections, icons, paths} from './navigation'
 import {usePortal} from './usePortal'
 import {Daily,Contest} from './Portal'
@@ -17,7 +20,7 @@ const channels=[
 ]
 
 type Tag={tag:string;total:number}
-type Board={year:number;rank:Tag[];related:Tag[];channels:Record<string,number>}
+type Board={rankings:Omit<Ranks,'tags'>;year:number;rank:Tag[];related:Tag[];channels:Record<string,number>}
 
 export default function Community({page}:{page:number}){
  const [user,setUser]=useState<User|null>(null)
@@ -25,12 +28,14 @@ export default function Community({page}:{page:number}){
  const tag=query.trim().match(/^#([\p{L}\p{M}\p{N}_]{1,64})$/u)?.[1]?.toLowerCase()??''
  const [board,setBoard]=useState<Board>()
  const [failed,setFailed]=useState(false)
+ const layout=useRef<HTMLDivElement>(null)
+ useStickyOffset(layout)
  const [menu,setMenu]=useState(false)
  const [version,setVersion]=useState(0)
  useEffect(()=>{
    const ctrl=new AbortController()
    const timer=setTimeout(()=>{
-     api<Board>('hashtags?tag='+encodeURIComponent(tag),'GET',undefined,ctrl.signal)
+     api<Board>('hashtags?hot=1&tag='+encodeURIComponent(tag),'GET',undefined,ctrl.signal)
        .then(data=>{if(!ctrl.signal.aborted){setBoard(data);setFailed(false)}})
        .catch(()=>{if(!ctrl.signal.aborted)setFailed(true)})
    },tag?180:0)
@@ -62,22 +67,18 @@ export default function Community({page}:{page:number}){
    setVersion(v=>v+1)
    successToast('Đã đăng bài thành công.')
  }
+ const hot=board?.rankings&&<Hot rankings={board.rankings}/>
  return <>
  <PageHeader onUser={setUser}>
  <button className="burger" aria-label="Danh mục" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
  <label className="search"><Search size={19}/><input aria-label="Tìm kiếm bài viết" type="search" maxLength={150} placeholder={`Tìm trong ${channel.name}…`} value={query} onChange={e=>search(e.target.value)}/></label>
  </PageHeader>
- <div className="layout">
+ <div className="layout communityLayout" ref={layout}>
  <aside className={menu?'left open':'left'}><nav>{sections.map((label,i)=>{
  if(i===0||i===3)return null
  const Icon=icons[i];return <a href={paths[i]} key={label} aria-current={tab===i?'page':undefined}><Icon/>{label}</a>})}</nav>
- <div className="topics yearly"><h3><TrendingUp size={18}/> BXH hashtag {board?.year}</h3>
- <small>Số bài đăng toàn hệ thống</small>
- {failed?<button onClick={()=>setVersion(v=>v+1)}>Thử lại</button>:!board?<p>Đang tải…</p>:board.rank.length?board.rank.map((t,i)=>
-   <button key={t.tag} aria-pressed={tag===t.tag} onClick={()=>selectTag(t.tag)}>
-     <i>{i+1}</i><span>#{t.tag}</span><b>{t.total.toLocaleString('vi-VN')}</b>
-   </button>):<p>Chưa có hashtag trong năm nay.</p>}
- </div>
+ <TagBoard year={board?.year} tags={board?.rank} active={tag} select={selectTag} retry={failed?()=>setVersion(v=>v+1):undefined}/>
+ <div className="compactHot">{hot}</div>
  </aside>
  <main>
  <section className={'banner channel channel'+page}><h1>{channel.name}</h1><p>{channel.intro}</p></section>
@@ -97,6 +98,6 @@ export default function Community({page}:{page:number}){
  <div className="mobileExtras">{data?<><Daily data={data}/><Contest data={data}/></>:state}</div>
  </main>
  <aside className="right">{data?<><Daily data={data}/><Contest data={data}/></>:state}
- <section className="panel preview"><h2><PencilLine/>Góc chia sẻ</h2><p>{page===1?'Nhấn LaTeX để chèn công thức vào câu hỏi.':'Chia sẻ bài viết, tin tức hoặc gắn hashtag để mọi người dễ tìm thấy.'}</p></section></aside>
+ {hot}</aside>
  </div></>
 }

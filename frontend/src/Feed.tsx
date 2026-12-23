@@ -1,3 +1,4 @@
+import {useBoardRead} from './useBoardRead'
 import {successToast,errorToast} from './feedback'
 import ReportButton from './ReportButton'
 import RoleLabel from './RoleLabel'
@@ -36,8 +37,8 @@ function Like({item,comment=false}:{item:Entry;comment?:boolean}){
 
 function By({item}:{item:Entry}){
  const Icon=item.author==='SchoLink CONFESSTIONS'||item.author==='Ẩn danh'?MailHeart:UserRound
- return <div className="by"><span className="portrait">{item.avatar?<img src={item.avatar} loading="lazy" alt=""/>:<Icon size={20}/>}{item.birthdayToday&&<PartyHat/>}</span>
- <div><b>{item.profile_id?<a href={'/trang-ca-nhan/'+item.profile_id}>{item.author}</a>:item.author}{item.club?.logo&&<a className="clubPin" href={'/clb/'+item.club.id} title={item.club.name}><img src={item.club.logo} alt={item.club.name}/></a>}<RoleLabel role={item.role_label}/></b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
+ return <div className="by"><span className="portrait">{item.avatar?<img src={item.avatar.startsWith('/api/v1/media/cloud/')?item.avatar+'?thumb=1':item.avatar} loading="lazy" decoding="async" alt=""/>:<Icon size={20}/>}{item.birthdayToday&&<PartyHat/>}</span>
+ <div><b className={item.author==='SchoLink CONFESSTIONS'?'confessionName':undefined}>{item.profile_id?<a href={'/trang-ca-nhan/'+item.profile_id}>{item.author}</a>:item.author}{item.club?.logo&&<a className="clubPin" href={'/clb/'+item.club.id} title={item.club.name}><img src={item.club.logo} alt={item.club.name}/></a>}<RoleLabel role={item.role_label}/></b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
 </div>
 }
 
@@ -50,14 +51,16 @@ export function List<T extends Entry>({url,render,empty,numbered=false}:{url:str
  const [more,setMore]=useState(false)
  const [error,setError]=useState('')
  const [pending,setPending]=useState(true)
- const [cursor,setCursor]=useState(0)
+ const [cursor,setCursor]=useState('')
+ const nextCursor=useRef('')
  const [retry,setRetry]=useState(0)
  useEffect(()=>{
    const control=new AbortController()
    const timer=setTimeout(()=>{
-     const suffix=numbered&&page>1?'&page='+page:cursor?(url.includes('?')?'&':'?')+'before='+cursor:''
-     api<Page<T>&{last_page?:number}>(url+suffix,'GET',undefined,control.signal).then(data=>{
+     const suffix=numbered&&page>1?'&page='+page:cursor?(url.includes('?')?'&':'?')+cursor:''
+     api<Page<T>&{last_page?:number;cursor?:string}>(url+suffix,'GET',undefined,control.signal).then(data=>{
        if(control.signal.aborted)return
+       nextCursor.current=data.cursor?'cursor='+encodeURIComponent(data.cursor):''
        setRows(prev=>cursor?[...prev,...data.items]:data.items)
        setMax(data.last_page??1)
        setMore(data.more)
@@ -87,7 +90,7 @@ export function List<T extends Entry>({url,render,empty,numbered=false}:{url:str
     :pending?<div className="listState"><Loading/></div>
     :!rows.length?<p className="listState">{empty}</p>
     :numbered?<PageNav page={page} max={max} change={change}/>
-    :more&&<button ref={sentinel} className="more" onClick={()=>{setPending(true);setCursor(rows[rows.length-1].id)}}>Xem thêm</button>}
+    :more&&<button ref={sentinel} className="more" onClick={()=>{setPending(true);setCursor(nextCursor.current||'before='+rows[rows.length-1].id)}}>Xem thêm</button>}
  </>
 }
 
@@ -204,6 +207,7 @@ function Discussion({url,onRemoved,postId,initial=[],count,parent,onAdded,partic
 export function Thread({post:original,detail=false}:{post:Post;detail?:boolean}){
  const [revision,setRevision]=useState<Post>()
  const post=revision??original
+ const bodyRef=useBoardRead(original.track_read?post.id:null)
  const [editing,setEditing]=useState(false)
  const [deleted,setDeleted]=useState(false)
  const [deleting,setDeleting]=useState(false)
@@ -238,7 +242,7 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
  },[focus,target])
  if(deleted)return null
  return <article className="thread">
-   <div className="postBody">
+   <div ref={bodyRef} className="postBody">
    <div className="postHeading">
      <By item={post}/>
      {!editing&&<details className="postTools" onBlur={e=>{
@@ -292,7 +296,7 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
 
 export default function Feed({query,tab}:{query:string;tab:number}){
  const params=new URLSearchParams()
- const post=new URLSearchParams(location.search).get('post')
+ const post=location.pathname==='/'?null:new URLSearchParams(location.search).get('post')
  if(query.trim())params.set('q',query.trim())
  else if(post)params.set('post',post)
  if(tab===2)params.set('board','1')

@@ -25,7 +25,6 @@ export function Daily({data}:{data:Data}){
  const remaining=data.tasks.length-completed
  return <section className="panel portalBox">
    <h2><Flame color="#da5107" fill="#ffba45"/> Streak · {data.streak} ngày</h2>
-   <h3>Nhiệm vụ hôm nay {data.signedIn&&data.tasks.length>0&&' · '+completed+'/'+data.tasks.length}</h3>
    {data.tasks.map((t,i)=><div className="taskLine" key={i}>
      <b>{t.title}</b> · {t.progress}/{t.target}
      <progress value={t.progress} max={t.target}/>
@@ -93,8 +92,7 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
 
    </div>
    <div className="clocks">
-     {!started&&<Countdown label="Bắt đầu sau" until={start} now={now}/>}
-     <Countdown label="Kết thúc sau" until={end} now={now}/>
+     <Countdown label={started?'Kết thúc sau':'Bắt đầu sau'} until={started?end:start} now={now}/>
    </div>
  </article>
 }
@@ -124,6 +122,14 @@ export function Contest({data,home=false,history=false}:{data:Data;home?:boolean
  const page=Math.min(requested,max)
  const subset=new Set(ordered.slice((page-1)*5,page*5))
  const shown=history?visible.map(g=>({...g,items:g.items.filter(c=>subset.has(c))})).filter(g=>g.items.length):visible
+ if(!history&&!home)return ordered.length?<section className="briefRaces">{ordered.map(c=>{
+   const live=phase(c)==='live'
+   const until=Date.parse((live?c.end_at:c.start_at).replace(' ','T')+'Z')
+   return <a key={c.id} href={'/cuoc-thi/'+c.id}>
+     <strong>{c.title}</strong>
+     <Countdown label={live?'Kết thúc sau':'Bắt đầu sau'} until={until} now={now}/>
+   </a>
+ })}</section>:null
  if(!visible.length&&home)return null
  return <section className="raceSection" ref={section}>
    <h2><Trophy size={22}/> Cuộc thi vui</h2>
@@ -201,10 +207,10 @@ function TomatoClock(){
  </svg>
 }
 
-export default function Portal(){
+export default function Portal({children}:{children?:React.ReactNode}){
  const {data,state}=usePortal()
  if(!data)return state
- return <div className="homeSections">
+ return <><div className="homeSections">
    <div className="homeShortcuts">
    <a href="/nhan-tin?connect" className="connectBanner">
      <ChatFriends/>
@@ -241,5 +247,5 @@ export default function Portal(){
      </a>)}
      <a className="allNoticeLink" href="/thong-bao">Xem tất cả thông báo <ArrowUpRight size={16}/></a>
    </section>
- </div>
+ </div>{children}</>
 }

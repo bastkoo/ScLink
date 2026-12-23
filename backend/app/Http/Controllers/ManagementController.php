@@ -23,7 +23,7 @@ class ManagementController extends Controller
     {
         $user = $request->user();
         $latest = Post::where('post_type', 'confession')->where('status', 'published')
-            ->latest('created_at')->latest('id')->with('images')->first();
+            ->latest('created_at')->latest('id')->withCount('comments')->with('images')->first();
         $day = Daily::today()->toDateString();
         $progress = $user ? DB::table('user_missions')->where('user_id', $user->id)
             ->where('period_start', $day)->get()->keyBy('mission_id') : collect();
@@ -37,21 +37,22 @@ class ManagementController extends Controller
         $contests = DB::table('competitions')
             ->whereIn('status', $history ? ['open', 'ongoing', 'finished'] : ['open', 'ongoing'])
             ->when(! $history, fn ($q) => $q->where('end_at', '>', now()));
-        $medals = DB::table('competition_medals as m')->join('badges as b', 'm.badge_id', '=', 'b.id')
-            ->whereIn('m.competition_id', (clone $contests)->select('id'))
+        $contests = $contests
+            ->orderBy('start_at')->select('id', 'title', 'status', 'description', 'start_at', 'end_at', 'duration_minutes', 'max_participants', 'prizes')
+            ->selectRaw("(SELECT COUNT(*) FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.status <> 'cancelled') AS occupied")
+            ->selectRaw("EXISTS(SELECT 1 FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.user_id=? AND r.status <> 'cancelled') AS registered", [$user?->id])
+            ->selectRaw('(SELECT s.status FROM competition_submissions s WHERE s.competition_id=competitions.id AND s.user_id=? ORDER BY s.id DESC LIMIT 1) AS attempt', [$user?->id])
+            ->selectRaw('(SELECT COUNT(*) FROM competition_questions q WHERE q.competition_id=competitions.id) AS questions')->get();
+        $medals = $contests->isEmpty() ? collect() : DB::table('competition_medals as m')->join('badges as b', 'm.badge_id', '=', 'b.id')
+            ->whereIn('m.competition_id', $contests->pluck('id'))
             ->get(['m.competition_id', 'm.medal', 'b.image_url'])->groupBy('competition_id');
 
         return response()->json([
             'announcements' => $this->visibleAnnouncements()->latest('id')->limit(5)->get(['id', 'title', 'content'])->map(fn ($a) => [
                 'id' => $a->id, 'title' => $a->title, 'content' => Str::limit(Str::squish($a->content), 150, '…'),
             ]),
-            'latest' => $latest ? ['id' => $latest->id, 'comments' => $latest->comments()->count(), 'content' => $latest->content, 'images' => $latest->images->sortBy('sort_order')->pluck('image_url')->values()] : null,
-            'contests' => $contests
-                ->orderBy('start_at')->select('id', 'title', 'status', 'description', 'start_at', 'end_at', 'duration_minutes', 'max_participants', 'prizes')
-                ->selectRaw("(SELECT COUNT(*) FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.status <> 'cancelled') AS occupied")
-                ->selectRaw("EXISTS(SELECT 1 FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.user_id=? AND r.status <> 'cancelled') AS registered", [$user?->id])
-                ->selectRaw('(SELECT s.status FROM competition_submissions s WHERE s.competition_id=competitions.id AND s.user_id=? ORDER BY s.id DESC LIMIT 1) AS attempt', [$user?->id])
-                ->selectRaw('(SELECT COUNT(*) FROM competition_questions q WHERE q.competition_id=competitions.id) AS questions')->get()->each(function ($contest) use ($medals) {
+            'latest' => $latest ? ['id' => $latest->id, 'comments' => $latest->comments_count, 'content' => $latest->content, 'images' => $latest->images->sortBy('sort_order')->pluck('image_url')->values()] : null,
+            'contests' => $contests->each(function ($contest) use ($medals) {
                     $contest->prizes = json_decode($contest->prizes);
                     $contest->medals = $medals->get($contest->id, collect())->pluck('image_url', 'medal');
                 }),

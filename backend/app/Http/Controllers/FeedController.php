@@ -213,7 +213,8 @@ class FeedController extends Controller
         $request->validate(['tag' => ['nullable','string','regex:/^[\pL\pM\pN_]{1,64}$/u']]);
         $tag = mb_strtolower($request->input('tag') ?? '');
         $base = Hashtags::yearPosts()->whereIn('p.post_type',['qa','chat','confession']);
-        $rank = (clone $base)->selectRaw('h.tag, count(*) as total')->groupBy('h.tag')
+        $rankings = $request->boolean('hot') ? \App\Services\HomeRankings::get() : null;
+        $rank = $rankings['tags'] ?? (clone $base)->selectRaw('h.tag, count(*) as total')->groupBy('h.tag')
             ->orderByDesc('total')->orderBy('h.tag')->limit(10)->get();
         $related = $channels = [];
         if ($tag !== '') {
@@ -228,7 +229,37 @@ class FeedController extends Controller
                 ->groupBy('h.tag')->orderByDesc('shared')->orderByDesc('total')->orderBy('h.tag')->limit(8)->get();
         }
 
-        return response()->json(['year'=>now('Asia/Ho_Chi_Minh')->year]+compact('rank','related','channels'));
+        return response()->json(['year'=>now('Asia/Ho_Chi_Minh')->year]+compact('rank','related','channels') + ($rankings ? ['rankings'=>array_diff_key($rankings, ['tags'=>true])] : []));
+    }
+
+    public function homeBoard(Request $request)
+    {
+        $uid = $request->user()?->id;
+        $query = $this->posts()->whereIn('post_type', ['chat', 'confession']);
+        if ($uid) {
+            [$ids] = \App\Services\BoardStream::page($uid, null, true);
+            $rows = $query->whereKey($ids)->get()->keyBy('id');
+            $posts = collect($ids)->map(fn ($id) => $rows->get($id))->filter()->values();
+        } else {
+            $posts = $query->latest('id')->limit(10)->get();
+        }
+
+        return response()->json([
+            'items' => $posts->map(fn ($post) => $this->present($post) + ['track_read' => (bool) $uid]),
+            'rankings' => \App\Services\HomeRankings::get(),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function markBoardRead(Request $request)
+    {
+        $data = $request->validate(['ids'=>'required|array|max:30', 'ids.*'=>'integer|min:1']);
+        $ids = Post::where('status','published')->whereIn('post_type',['chat','confession'])
+            ->whereIn('id',$data['ids'])->pluck('id');
+        DB::table('feed_reads')->insertOrIgnore($ids->map(fn ($id) => [
+            'user_id'=>$request->user()->id, 'post_id'=>$id,
+        ])->all());
+
+        return response()->json(['ok'=>true]);
     }
 
     public function index(Request $request)
@@ -261,6 +292,19 @@ class FeedController extends Controller
                 'more' => $page->hasMorePages(),
                 'last_page' => $page->lastPage(),
             ])->header('Cache-Control', 'private, no-store');
+        }
+
+        if ($type === 'chat' && $request->boolean('board') && $request->user()
+            && !$request->anyFilled(['post','q','before'])) {
+            $request->validate(['cursor'=>'nullable|string|max:2048']);
+            [$ids, $cursor] = \App\Services\BoardStream::page($request->user()->id, $request->input('cursor'));
+            $rows = $query->whereKey($ids)->get()->keyBy('id');
+            return response()->json([
+                'items' => collect($ids)->map(fn ($id) => $rows->get($id))->filter()->values()
+                    ->map(fn ($post) => $this->present($post) + ['track_read'=>true]),
+                'more' => $cursor !== null,
+                'cursor' => $cursor,
+            ])->header('Cache-Control','private, no-store');
         }
 
         return $this->streamPosts($query);

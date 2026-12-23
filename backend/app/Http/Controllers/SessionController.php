@@ -24,6 +24,7 @@ class SessionController extends Controller
             $account['rights'] = \App\Services\Access::rights($user);
             $account['birthdayToday'] = $user->profile?->celebratesToday() ?? false;
             $account['avatar'] = $user->profile?->avatar;
+            if ($account['birthdayToday']) $account['name'] = $user->profile?->full_name;
         }
         if ($user && $request->boolean('home')) {
             $user->loadMissing(['profile.school:id,name', 'profile.classRoom:id,name', 'points']);

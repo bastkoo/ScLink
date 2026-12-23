@@ -1,4 +1,8 @@
-.dashboard{width:min(1110px,92%);margin:26px auto 64px;color:#142f56}
+@media(min-width:961px){
+ #root:has(.dashboard){--landing-width:min(1480px,94%)}
+ #root:has(.dashboard) .homeBar,#root:has(.dashboard) .appFooter>div{width:var(--landing-width)}
+}
+.dashboard{width:var(--landing-width,min(1110px,92%));margin:26px auto 64px;color:#142f56}
 .studyWelcome{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:18px;background:#233e89 url(/evening.svg) center / cover;border-radius:22px;color:white;padding:40px 16px 30px}
 .studyWelcome h1{font-size:clamp(25px,3vw,38px);margin:0;line-height:1.25;letter-spacing:-.035em;color:white}
 .studyDate,.studyWelcome a,.studySearch{display:flex;align-items:center;gap:9px}
@@ -62,3 +66,6 @@
 .dashboard .letterPaper{padding:14px 14px 14px 32px}
 .dashboard .letterTop{gap:8px}
 }
+
+.homeBoard{margin:28px auto 0;min-height:140px;overflow-wrap:anywhere}
+.homeBoard .listState{padding:12px 20px;border-radius:12px}

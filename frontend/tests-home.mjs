@@ -23,6 +23,10 @@ test('birthday, home layout, countdown and contest registration',async t=>{
    if(url.endsWith('competitions/7/register'))registered=true
    if(url.includes('/auth/session'))return Response.json({user:{username:'student',birthdayToday:true},csrf:'token'})
    if(url.endsWith('/announcements/active'))return Response.json([{id:9,title:'Thông báo mới',display_until:'2099-12-31'},{id:10,title:'Tin tiếp theo',display_until:'2099-12-31'}])
+   if(url.endsWith('/home-board')){
+     const items=Array.from({length:10},(_,i)=>({id:20-i,type:'chat',content:'Bài '+i,author:'Test',created_at:'2026-12-24 10:00:00',images:[],likes:0,comments:0,roots:0,preview:[]}))
+     return Response.json({items,rankings:{year:2026,month:12,tags:[{tag:'toan',total:7}],monthly:[{id:1,username:'An',total:2}],overall:[{id:2,username:'Vy',total:32}]}})
+   }
    if(url.endsWith('/community'))return Response.json({...data,serverTime:Date.now()})
    return Response.json({unread:0,notifications:[],registered})
  }
@@ -30,6 +34,14 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  await act(()=>root.render(createElement(Home)))
  await wait();await wait();await wait()
  const one=s=>document.querySelector(s)
+ for(let i=0;i<10&&!one('.goBoard');i++)await wait()
+ assert.equal(one('.goBoard').pathname,'/bang-tin')
+ assert.equal(document.querySelectorAll('.homeBoard .thread').length,10)
+ assert.equal(one('.homeBoard .more'),null)
+ assert.equal(one('.tagBoard a').search,'?tag=toan')
+ assert.equal(one('.hotBoard a').pathname,'/trang-ca-nhan/1')
+ await act(()=>one('.rankPeriods button:last-child').click())
+ assert.equal(one('.hotBoard a').pathname,'/trang-ca-nhan/2')
  assert.ok(one('.profileIcon .partyHat'))
  assert.equal(one('.noticeStrip a').pathname,'/thong-bao/9')
  assert.equal(one('.studySearch').getAttribute('action'),'/hoi-dap')
@@ -64,7 +76,8 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  await act(async()=>window.dispatchEvent(new Event('daily-refresh')))
  await wait()
  assert.ok(one('.homeShortcuts + .raceSection + .letterBox'))
- assert.equal(document.querySelectorAll('.raceClock strong').length,8)
+ assert.equal(document.querySelectorAll('.raceClock strong').length,4)
+ assert.equal(one('.raceClock b').textContent,'Bắt đầu sau')
  await act(async()=>one('.raceCard button').click())
  assert.ok(registered)
  assert.ok(one('.raceJoined'))
@@ -84,7 +97,12 @@ test('birthday, home layout, countdown and contest registration',async t=>{
    }
    return previous(url,init)
  }
+ await act(()=>root.render(createElement(Contest,{data:races})))
+ assert.equal(document.querySelectorAll('.briefRaces>a').length,2)
+ assert.equal(one('.briefRaces button'),null)
  await act(()=>root.render(createElement(Contest,{data:races,home:true})))
+ assert.equal(document.querySelectorAll('.raceClock').length,2)
+ assert.equal(one('.raceCard.live .raceClock b').textContent,'Kết thúc sau')
  assert.equal(document.querySelectorAll('.raceCard').length,2)
  assert.equal(one('.pastRace'),null)
  assert.equal(one('.live .raceDetailLink').getAttribute('href'),'/cuoc-thi/8')

@@ -76,7 +76,7 @@ dialog.confessionDialog{width:min(650px,94vw);max-height:90dvh;padding:0;overscr
 .confessionDialog .composerHead h2{font-size:20px;margin:0}
 .confessionDialog .writing .tiptap{min-height:150px;max-height:36dvh}
 .confessionDialog .closeLetter{position:absolute;right:14px;top:14px;display:grid;place-items:center;background:#eef4ff;color:#345285;width:34px;height:34px;border-radius:50%}
-.confessionSender{display:block;line-height:32px;font-size:14px;color:#414bb0}
+.confessionSender{display:block;line-height:32px;font-size:14px;color:#d51d56}
 
 .connectBanner{display:flex;align-items:center;gap:18px;width:100%;padding:8px 22px 8px 14px;box-sizing:border-box;text-decoration:none;border:1px solid #d7e5f4;border-radius:18px;background:linear-gradient(105deg,#d9efff 0%,#f5fbff 50%,#e5f2ff 100%);color:#123c78}
 .connectBanner:hover{border-color:#659fdf}

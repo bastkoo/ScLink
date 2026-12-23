@@ -20,6 +20,7 @@ export interface CommentItem extends Entry {
   replies:number
 }
 export interface Post extends Entry {
+  track_read?:boolean
   grade:number|null
   subject_code:string|null
   subject:string|null

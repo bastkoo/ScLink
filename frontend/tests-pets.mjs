@@ -20,11 +20,13 @@ test('pet wallet, paid adoption, feeding and visibility',async t=>{
  window.confirm=()=>true
  const {default:Home}=await vite.ssrLoadModule('/src/Home.tsx')
  await vite.ssrLoadModule('/src/Portal.tsx')
+ await vite.ssrLoadModule('/src/HomeBoard.tsx')
  const pet={id:1,name:'Mèo',species:'cat',level_two:200,level_three:500}
  const dog={...pet,id:2,species:'dog',name:'Chó'}
  let data={owned:[],sch:999,unlock:1000,beans:10000,pet:null,choices:[pet,dog]}
  globalThis.fetch=async(url,init)=>{
    if(url.includes('/auth/session'))return Response.json({user:{username:'test',sch:1000},csrf:'token'})
+   if(url.endsWith('home-board'))return Response.json({items:[],rankings:{year:2026,month:12,tags:[],monthly:[],overall:[]}})
    if(url.endsWith('me/pet')){
      if(init.method==='POST'){
        const body=JSON.parse(init.body)
@@ -46,7 +48,7 @@ test('pet wallet, paid adoption, feeding and visibility',async t=>{
  const one=s=>document.querySelector(s)
  const click=s=>act(async()=>one(s).click())
  await act(async()=>root.render(createElement(Home)))
- for(let i=0;i<12&&!one('.accountTrigger');i++)await act(async()=>new Promise(r=>setTimeout(r,60)))
+ for(let i=0;i<12&&!one('.goBoard');i++)await act(async()=>new Promise(r=>setTimeout(r,60)))
  assert.equal(one('.beanBalance'),null)
  await click('.accountTrigger')
  assert.equal(one('.openPet').pathname,'/thu-cung')

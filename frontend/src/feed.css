@@ -97,3 +97,5 @@ h3 .rich{font-size:18px;line-height:1.45}
 math-field,math-field::part(content){scrollbar-width:none}
 
 .postReadMore{width:fit-content;margin-top:6px}
+
+.confessionName,.confessionName>a:first-child{color:#d51d56}

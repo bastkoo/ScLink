@@ -27,10 +27,12 @@ export function usePortal(history=false){
    const now=Date.now()+7*3600000
    const poll=window.setInterval(refresh,60000)
    const timer=setTimeout(reload,86400000-now%86400000+1000)
-   api<Data>(history?'community?history=1':'community','GET',undefined,ctrl.signal).then(d=>{
+   const initial=window.setTimeout(()=>{
+   void api<Data>(history?'community?history=1':'community','GET',undefined,ctrl.signal).then(d=>{
      if(!ctrl.signal.aborted){setData({...d,clockOffset:d.serverTime-Date.now()});setError('')}
    }).catch(e=>{if(!ctrl.signal.aborted)setError(message(e))})
-   return ()=>{ctrl.abort();clearInterval(poll);clearTimeout(timer);window.removeEventListener('account-change',reload);window.removeEventListener('daily-refresh',reload);document.removeEventListener('visibilitychange',refresh)}
+   },0)
+   return ()=>{window.clearTimeout(initial);ctrl.abort();clearInterval(poll);clearTimeout(timer);window.removeEventListener('account-change',reload);window.removeEventListener('daily-refresh',reload);document.removeEventListener('visibilitychange',refresh)}
  },[version,history])
  return {data,state:error?<p role="alert">{error}<button onClick={()=>setVersion(v=>v+1)}>Thử lại</button></p>:<Loading/>}
 }

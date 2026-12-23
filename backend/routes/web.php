@@ -21,7 +21,9 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\FeedController::class)
     Route::get('curriculum', 'curriculum');
     Route::match(['patch','delete'], 'comments/{id}', 'manageComment')->whereNumber('id')->middleware('throttle:40,1,comment-edit-');
     Route::post('reports', [\App\Http\Controllers\ReportController::class,'store'])->middleware('throttle:15,1,reports-');
+    Route::get('home-board', 'homeBoard');
     Route::get('posts', 'index');
+    Route::post('board/reads', 'markBoardRead')->middleware([\App\Http\Middleware\ActiveAccount::class, 'throttle:120,1,board-reads-']);
     Route::post('confessions', 'store')->middleware([\App\Http\Middleware\ActiveAccount::class, 'throttle:5,1'])->name('confessions.submit');
     Route::post('posts', 'store')->middleware([\App\Http\Middleware\ActiveAccount::class, 'throttle:10,1']);
     Route::get('hashtags', 'hashtags');

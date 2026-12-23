@@ -1,4 +1,5 @@
-import {lazy,Suspense,useState} from 'react'
+import {useStickyOffset} from './useStickyOffset'
+import {lazy,Suspense,useState,useEffect,useRef} from 'react'
 import {ArrowRight,Search} from 'lucide-react'
 import {PageHeader} from './Shared'
 import type {User} from './Account'
@@ -7,6 +8,29 @@ import {PartyHat} from './Birthday'
 import './dashboard.css'
 
 const Portal=lazy(()=>import('./Portal'))
+
+const Board=lazy(()=>import('./HomeBoard'))
+
+function HomeBoard(){
+ const section=useRef<HTMLElement>(null)
+ const [ready,setReady]=useState(false)
+ useEffect(()=>{
+   if(!section.current)return
+   if(!window.IntersectionObserver){
+     const timer=setTimeout(()=>setReady(true),0)
+     return ()=>clearTimeout(timer)
+   }
+   const observer=new IntersectionObserver(entries=>{
+     if(entries.some(e=>e.isIntersecting)){setReady(true);observer.disconnect()}
+   },{rootMargin:'0px 0px 240px'})
+   observer.observe(section.current)
+   return ()=>observer.disconnect()
+ },[])
+ useStickyOffset(section)
+ return <section ref={section} className="homeBoard" aria-label="Bảng tin">
+   {ready&&<Suspense fallback={<Loading/>}><Board/></Suspense>}
+ </section>
+}
 
 export default function Home(){
  const [user,setUser]=useState<User|null>()
@@ -23,7 +47,9 @@ export default function Home(){
        </form>
        <a href="/hoi-dap">Khám phá Hỏi đáp <ArrowRight size={16}/></a>
      </section>
-     <Suspense fallback={<Loading/>}><Portal key={user?.username??'guest'}/></Suspense>
+     <Suspense fallback={<Loading/>}>
+       <Portal>{user!==undefined&&<HomeBoard key={user?.username??'guest'}/>}</Portal>
+     </Suspense>
    </main>
  </>
 }
