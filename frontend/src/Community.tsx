@@ -1,3 +1,4 @@
+import {Season} from './Season'
 import TagBoard from './TagBoard'
 import Hot,{type Ranks} from './HotBoard'
 import {useStickyOffset} from './useStickyOffset'
@@ -69,6 +70,7 @@ export default function Community({page}:{page:number}){
  }
  const hot=board?.rankings&&<Hot rankings={board.rankings}/>
  return <>
+ <Season effect={data?.effect}/>
  <PageHeader onUser={setUser}>
  <button className="burger" aria-label="Danh mục" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
  <label className="search"><Search size={19}/><input aria-label="Tìm kiếm bài viết" type="search" maxLength={150} placeholder={`Tìm trong ${channel.name}…`} value={query} onChange={e=>search(e.target.value)}/></label>

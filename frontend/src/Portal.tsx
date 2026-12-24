@@ -1,3 +1,6 @@
+import {roomSizes} from './roomSizes'
+import {CupArt,Rules} from './CupArt'
+import {Season} from './Season'
 import {successToast,errorToast} from './feedback'
 import PageNav from './PageNav'
 import {FinalBoard,StartRing} from './Quiz'
@@ -64,6 +67,15 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
    }catch(e){errorToast(message(e));window.dispatchEvent(new Event('daily-refresh'))}
    finally{setBusy(false)}
  }
+ if(race.format==='cup')return <article className="arenaBanner">
+   <CupArt type={race.trophy} season={race.season}/>
+   <div><div className="arenaLabel">Đấu trường Tri thức <Rules race={race}/></div>
+     <h3><a className="raceDetailLink" href={'/dau-truong/'+race.id}>{race.title}</a></h3>
+     <p>Vòng 1 → 3 · {roomSizes(race).join(' / ')} người mỗi phòng · {race.cup_minutes} phút</p>
+     <a className="arenaGo" href={'/dau-truong/'+race.id+(started&&!ended&&signedIn?'?ghep=1':'')}>{ended?'Xem kết quả':started?'Ghép nối':'Xem đấu trường'}</a>
+   </div>
+   {ended?<b>Đã kết thúc</b>:<Countdown label={started?'Kết thúc sau':'Bắt đầu sau'} until={started?end:start} now={now}/>}
+ </article>
  if(ended)return <article className="pastRace">
    <div> <span>Đã kết thúc</span><h3><a className="raceDetailLink" href={'/cuoc-thi/'+race.id}>{race.title}</a></h3>
      <p>{local(race.start_at)} – {local(race.end_at)}</p>
@@ -142,7 +154,7 @@ export function Contest({data,home=false,history=false}:{data:Data;home?:boolean
  if(!history&&!home)return ordered.length?<section className="briefRaces">{ordered.map(c=>{
    const live=phase(c)==='live'
    const until=Date.parse((live?c.end_at:c.start_at).replace(' ','T')+'Z')
-   return <a key={c.id} href={'/cuoc-thi/'+c.id}>
+   return <a key={c.id} href={(c.format==='cup'?'/dau-truong/':'/cuoc-thi/')+c.id}>
      <strong>{c.title}</strong>
      <Countdown label={live?'Kết thúc sau':'Bắt đầu sau'} until={until} now={now}/>
    </a>
@@ -254,6 +266,7 @@ export default function Portal({children}:{children?:React.ReactNode}){
    </a>
    <a className="pomodoroLink" href="/pomodoro"><TomatoClock/><span>Pomodoro<small>Hẹn giờ học cùng âm nhạc</small></span><ArrowUpRight size={17}/></a>
    </div>
+   <Season effect={data.effect}/>
    <Contest data={data} home/>
    <Confession data={data}/>
    <section className="schoolNotices">

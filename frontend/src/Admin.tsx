@@ -1,3 +1,6 @@
+import {roomSizes} from './roomSizes'
+import {CupFields,type CupInfo} from './CupArt'
+import {SeasonSettings,type Effect} from './Season'
 import {successToast,errorToast} from './feedback'
 import Reports from './Reports'
 import AnnouncementList from './AnnouncementList'
@@ -5,7 +8,7 @@ import {PetArt} from './PetArt'
 import {species,type PetType,type Species} from './petTypes'
 import MailHeart from './MailHeart'
 import {useEffect,useState,type FormEvent} from 'react'
-import {Flag,PawPrint,Users,UserCheck,LockKeyhole,Ban,Search,ChevronDown,ShieldCheck,Megaphone,Trophy,Flame} from 'lucide-react'
+import {Sparkles,Flag,PawPrint,Users,UserCheck,LockKeyhole,Ban,Search,ChevronDown,ShieldCheck,Megaphone,Trophy,Flame} from 'lucide-react'
 import {PageHeader} from './Shared'
 import type {User} from './Account'
 import {api,message} from './feedApi'
@@ -21,19 +24,20 @@ import './admin.css'
 type Named={id:number;name:string}
 type Member={id:number;username:string;email:string;profile?:{full_name:string|null;avatar:string|null}|null;status:keyof typeof userStatus;user_roles:{role_id:number}[]}
 type Data={
+ effect:Effect
  self:number;root:boolean;rights:string[];roles:(Named&{permissions:Named[]})[];permissions:Named[]
  totals:Record<string,number>
  accounts:{total:number;data:Member[];current_page:number;last_page:number}
  reviews:{id:number;content:string;images:string[]}[]
  pets:PetType[]
  missions:{id:number;title:string;action_type:string;target_count:number;is_active:boolean}[]
- competitions:{question_count:number;id:number;title:string;status:string;start_at:string;end_at:string|null}[]
+ competitions:{format?:string;season?:string;question_count:number;id:number;title:string;status:string;start_at:string;end_at:string|null}[]
 }
 type Save=(path:string,body:Record<string,unknown>|FormData,notice?:string)=>Promise<boolean>
 const panels=[
  ['users.lock','Tài khoản',Users],['roles.manage','Vai trò và quyền',ShieldCheck],
  ['announcements.publish','Thông báo',Megaphone],['competition.create','Cuộc thi vui',Trophy],
- ['pets.manage','Thú cưng',PawPrint],['missions.manage','Thử thách ngày',Flame],['confessions.publish','Confession',MailHeart],['posts.moderate','Báo cáo',Flag]
+ ['pets.manage','Thú cưng',PawPrint],['missions.manage','Thử thách ngày',Flame],['confessions.publish','Confession',MailHeart],['posts.moderate','Báo cáo',Flag],['appearance.manage','Hiệu ứng mùa',Sparkles]
 ] as const
 const rights:Record<string,string>={'clubs.manage':'Gỡ logo và giải tán CLB','clubs.settings':'Đặt ngưỡng tạo CLB','clubs.gift':'Tặng điểm CLB','posts.moderate':'Kiểm duyệt bài viết, bình luận và xử lý báo cáo','users.lock':'Khóa và mở tài khoản','competition.create':'Tạo cuộc thi','competition.manage':'Mở và hủy cuộc thi','announcements.publish':'Đăng thông báo','missions.manage':'Cấu hình nhiệm vụ ngày'}
 const actions:Record<string,string>={daily_checkin:'Điểm danh',login:'Đăng nhập',create_post:'Đăng bài công khai',create_qa:'Đặt câu hỏi',create_comment:'Viết bình luận',like_post:'Thích bài viết',connect_friend:'Kết nối với bạn khác nhau'}
@@ -134,7 +138,7 @@ function Roles({data,save}:{data:Data;save:Save}){
   <button className="primary">Lưu quyền</button>
  </form>
 }
-function QuestionFields({n,remove,q}:{n:number;remove?:()=>void;q?:Exam['questions'][number]}){
+function QuestionFields({n,remove,q,cup}:{cup?:boolean;n:number;remove?:()=>void;q?:Exam['questions'][number]}){
  const [type,setType]=useState(q?.question_type??'choice')
  const letters=['A','B','C','D','E','F'].slice(0,Math.max(4,q?.options.length??0))
  return <fieldset className="quizFields"><legend>Câu {n}</legend>
@@ -142,7 +146,7 @@ function QuestionFields({n,remove,q}:{n:number;remove?:()=>void;q?:Exam['questio
    <div className="adminCols"><label>Loại câu hỏi<select name="type" value={type} onChange={e=>setType(e.target.value)}><option value="choice">Trắc nghiệm</option><option value="text">Trả lời ngắn</option></select></label>
    <label>Điểm<input type="number" name="points" defaultValue={q?.points??1} min="1" max="1000" required/></label><label>Thời gian (giây)<input type="number" name="seconds" min="1" max="86400" required defaultValue={q?.time_seconds??30}/></label></div>
    {type==='choice'?<>
-     <div className="adminCols">{letters.map((letter,i)=><label key={letter}>{letter}<input name="option" defaultValue={q?.options[i]?.option_text} required={i<2} placeholder={i<2?'Đáp án':'Không bắt buộc'}/></label>)}</div>
+     <div className="adminCols">{letters.map((letter,i)=><label key={letter}>{letter}<input name="option" defaultValue={q?.options[i]?.option_text} required={cup||i<2} placeholder={cup||i<2?'Đáp án':'Không bắt buộc'}/></label>)}</div>
      <label>Đáp án đúng<select name="correct" defaultValue={Math.max(0,q?.options.findIndex(o=>o.is_correct)??0)}>{letters.map((s,i)=><option key={s} value={i}>{s}</option>)}</select></label>
    </>:<label>Đáp án đúng<input required name="answer" defaultValue={q?.answers[0]?.correct_answer}/></label>}
    {remove&&<button type="button" onClick={remove}>Bỏ câu hỏi</button>}
@@ -151,8 +155,8 @@ function QuestionFields({n,remove,q}:{n:number;remove?:()=>void;q?:Exam['questio
 const medalNames={gold:'Vàng',silver:'Bạc',bronze:'Đồng'}
 type Exam={
  medals:Record<string,string>
- contest:{prizes?:Prize[];prizes_locked?:boolean;title:string;description:string|null;max_participants:number;status:string;start_at:string;end_at:string|null}
- questions:{id:number;question_type:string;time_seconds:number;question_text:string;points:number;options:{option_text:string;option_label:string;is_correct:boolean}[];answers:{correct_answer:string}[]}[]
+ contest:Partial<CupInfo>&{format?:string;prizes?:Prize[];prizes_locked?:boolean;title:string;description:string|null;max_participants:number;status:string;start_at:string;end_at:string|null}
+ questions:{stage:number;id:number;question_type:string;time_seconds:number;question_text:string;points:number;options:{option_text:string;option_label:string;is_correct:boolean}[];answers:{correct_answer:string}[]}[]
 }
 function Medal({name,title,url,editable}:{name:string;title:string;url?:string;editable:boolean}){
  const [preview,setPreview]=useState('')
@@ -188,6 +192,22 @@ function upload(form:HTMLFormElement){
  for(const name of Object.keys(medalNames))if(!(body.get(name) as File)?.size)body.delete(name)
  return body
 }
+function QuestionBatch({active,round,cup,count,total,busy,submit}:{active:boolean;round:number;cup:boolean;count:number;total:number;busy:boolean;submit:(e:FormEvent<HTMLFormElement>)=>void}){
+ const [keys,setKeys]=useState([1])
+ const full=total+keys.length>=100
+ function append(amount:number){
+   const first=Math.max(...keys)+1
+   setKeys([...keys,...Array.from({length:Math.min(amount,100-total-keys.length)},(_,i)=>first+i)])
+ }
+ return <form id={active?'newQuestions':undefined} onSubmit={submit}>
+   {keys.map((k,i)=><QuestionFields cup={cup} key={k} n={count+i+1} remove={keys.length>1?()=>setKeys(keys.filter(id=>id!==k)):undefined}/>)}
+   <div className="adminRow">
+     <button type="button" disabled={full} onClick={()=>append(1)}>+ Thêm câu hỏi</button>
+     {cup&&<button type="button" disabled={full} onClick={()=>append(5)}>+ {Math.min(5,Math.max(0,100-total-keys.length))} câu</button>}
+     <button className="primary" disabled={total+keys.length>100}>{busy?'Đang lưu…':cup?'Lưu '+keys.length+' câu · Vòng '+round:'Lưu câu hỏi'}</button>
+   </div>
+ </form>
+}
 function Settings({id,canPublish}:{id:number;canPublish:boolean}){
  const [busy,setBusy]=useState(false)
 
@@ -206,7 +226,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
  const [error,setError]=useState('')
  const [version,reload]=useState(0)
  const [editing,setEditing]=useState<number>()
- const [keys,setKeys]=useState([1])
+ const [stage,selectStage]=useState(1)
  const path='competitions/'+id
  useEffect(()=>{
    const ctrl=new AbortController()
@@ -223,17 +243,19 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
      return {seconds:value('seconds'),text:value('text'),points:value('points'),type:value('type'),options:options.filter(Boolean),answer:value('answer')??options[Number(value('correct'))]}
    })
    const edit=e.currentTarget.dataset.edit
-   if(await save(path+'/questions',{questions,edit},edit?'Đã sửa câu hỏi.':'Đã thêm câu hỏi vào đề.')){
+   if(await save(path+'/questions',{questions,edit,stage:exam?.contest.format==='cup'?stage:undefined},edit?'Đã sửa câu hỏi.':'Đã thêm câu hỏi vào đề.')){
      setEditing(undefined)
-     setKeys([1]);reload(v=>v+1)
+     reload(v=>v+1)
    }
  }
- if(published)return <section className="panel examEditor"><h2>Đã công khai cuộc thi</h2><p>Đề thi đã khóa. Người chơi có thể xem lịch và đăng ký.</p><a className="examReturn" href={'/cuoc-thi/'+id}>Xem cuộc thi ↗</a></section>
+ if(published)return <section className="panel examEditor"><h2>Đã công khai cuộc thi</h2><p>Đề thi đã khóa. {exam?.contest.format==='cup'?'Người chơi có thể ghép nối khi đấu trường mở.':'Người chơi có thể xem lịch và đăng ký.'}</p><a className="examReturn" href={(exam?.contest.format==='cup'?'/dau-truong/':'/cuoc-thi/')+id}>Xem cuộc thi ↗</a></section>
  if(error)return <p role="alert">{error}<button onClick={()=>reload(v=>v+1)}>Thử lại</button></p>
  if(!exam)return <Loading/>
 
  const dateValue=(v:string)=>new Date(Date.parse(v.replace(' ','T')+'Z')+7*3600000).toISOString().slice(0,16)
  const contest=exam.contest
+ const cup=contest.format==='cup'
+ const selected=cup?exam.questions.filter(q=>q.stage===stage):exam.questions
  const points=exam.questions.reduce((sum,q)=>sum+q.points,0)
  return <div className="manageGrid examLayout">
   <aside className="examSummary panel">
@@ -243,12 +265,12 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
     <dl>
       <div><dt>Số câu đã lưu</dt><dd>{exam.questions.length} / 100</dd></div>
       <div><dt>Tổng điểm</dt><dd>{points}</dd></div>
-      <div><dt>Thời lượng</dt><dd>{exam.questions.reduce((n,q)=>n+q.time_seconds,0)} giây</dd></div>
+      <div><dt>Thời lượng</dt><dd>{cup?contest.cup_minutes+' phút':exam.questions.reduce((n,q)=>n+q.time_seconds,0)+' giây'}</dd></div>
       <div><dt>Số người tối đa</dt><dd>{contest.max_participants}</dd></div>
     </dl>
     <p>Bắt đầu · {local(contest.start_at)}<br/>Kết thúc · {contest.end_at?local(contest.end_at):'Tự tính khi thêm câu hỏi'}</p>
     <h3>Đi đến câu hỏi</h3>
-    <div className="questionIndex">{exam.questions.map((q,i)=><a key={q.id} href={'#saved-'+q.id}>{i+1}</a>)}</div>
+    <div className="questionIndex">{selected.map((q,i)=><a key={q.id} href={'#saved-'+q.id}>{i+1}</a>)}</div>
     {exam.questions.length<100&&<a className="newQuestionLink" href="#newQuestions">+ Soạn câu hỏi</a>}
   </aside>
   <section className="panel examEditor">
@@ -265,7 +287,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
 
    <fieldset disabled={busy}>
    {contest.status!=='draft'&&<p>Chỉ quản trị viên cấp cao nhất được sửa đề đã công khai. Thay đổi không chấm lại các câu đã trả lời.</p>}
-   <details><summary>Thông tin và lịch thi</summary>
+   <details><summary>Thông tin và lịch thi{cup?' · Cúp, giải thưởng và thể lệ':''}</summary>
      <form key={'settings'+version} onSubmit={async e=>{
        e.preventDefault()
        if(await save(path+'/settings',new FormData(e.currentTarget),'Đã cập nhật lịch và thông tin.'))reload(n=>n+1)
@@ -274,12 +296,13 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
        <label>Mô tả<textarea name="description" defaultValue={contest.description??''}/></label>
        <div className="adminCols">
          <label>Bắt đầu<input type="datetime-local" required name="start_at" defaultValue={dateValue(contest.start_at)}/></label>
-         <label>Số người tối đa<input type="number" min="1" max="100000" name="max_participants" required defaultValue={contest.max_participants}/></label>
+         <label>Số người tối đa<input type="number" min={cup?2:1} max="100000" name="max_participants" required defaultValue={contest.max_participants}/></label>
        </div>
+       {cup&&<CupFields race={contest}/>}
        <button className="primary">Lưu thông tin</button>
      </form>
    </details>
-   <details><summary>Huy hiệu và giải thưởng TOP 3</summary>
+   {!cup&&<details><summary>Huy hiệu và giải thưởng TOP 3</summary>
    <form key={'medals'+version} onSubmit={async e=>{
      e.preventDefault()
      if(await save(path+'/medals',upload(e.currentTarget),'Đã cập nhật giải thưởng.'))reload(v=>v+1)
@@ -287,12 +310,18 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
      <Medals urls={exam.medals}/><ContestPrizes values={exam.contest.prizes} locked={exam.contest.prizes_locked}/>
      <button>Lưu giải thưởng</button>
    </form>
-   </details>
-   <h3>Đề thi · {exam.questions.length} câu</h3>
-   {!exam.questions.length&&<p>Chưa có câu hỏi. Soạn câu đầu tiên bên dưới.</p>}
-   <ol className="examSaved">{exam.questions.map((q,i)=><li key={q.id} id={'saved-'+q.id}>
+   </details>}
+   {cup&&<div className="stageTabs" role="group" aria-label="Chọn vòng soạn đề">
+     {['Khởi động','Bứt phá','Chung kết'].map((name,i)=><button key={name} type="button" disabled={busy} aria-pressed={stage===i+1} onClick={()=>{
+       if(stage===i+1||editing&&!confirm('Bỏ thay đổi của câu đang sửa?'))return
+       setEditing(undefined);selectStage(i+1)
+     }}><b>Vòng {i+1} · {name}</b><small>{exam.questions.filter(q=>q.stage===i+1).length} câu · {roomSizes(contest)[i]} người/phòng</small></button>)}
+   </div>}
+   <h3>{cup?'Đề vòng '+stage:'Đề thi'} · {selected.length} câu</h3>
+   {!selected.length&&<p>Chưa có câu hỏi. Soạn câu đầu tiên bên dưới.</p>}
+   <ol className="examSaved">{selected.map((q,i)=><li key={q.id} id={'saved-'+q.id}>
      {editing===q.id?<form onSubmit={add} data-edit={q.id}>
-       <QuestionFields n={i+1} q={q}/>
+       <QuestionFields cup={cup} n={i+1} q={q}/>
        <button className="primary">Lưu câu hỏi</button>
        <button type="button" onClick={()=>setEditing(undefined)}>Đóng</button>
      </form>:<><strong>{q.question_text}</strong> · {q.points} điểm · {q.time_seconds} giây
@@ -306,16 +335,18 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
          finally{setBusy(false)}
        }}>Sửa câu hỏi và đáp án</button></>}
    </li>)}</ol>
-   {exam.questions.length<100&&<form id="newQuestions" key={exam.questions.length} onSubmit={add}>
-     {keys.map((k,i)=><QuestionFields key={k} n={exam.questions.length+i+1} remove={keys.length>1?()=>setKeys(keys.filter(id=>id!==k)):undefined}/>)}
-     <div className="adminRow"><button type="button" disabled={exam.questions.length+keys.length>=100}  onClick={()=>setKeys([...keys,Math.max(...keys)+1])}>+ Thêm câu hỏi</button>
-     <button className="primary">{busy?'Đang lưu…':'Lưu câu hỏi'}</button></div>
-   </form>}
+   {exam.questions.length<100&&(cup?[1,2,3]:[1]).map(round=>{
+     const count=cup?exam.questions.filter(q=>q.stage===round).length:exam.questions.length
+     return <div key={round+'-'+count} hidden={round!==stage}>
+       <QuestionBatch active={stage===round} round={round} cup={cup} count={count} total={exam.questions.length} busy={busy} submit={add}/>
+     </div>
+   })}
    </fieldset>
   </section>
  </div>
 }
 function Competitions({data,save}:{data:Data;save:Save}){
+ const [format,setFormat]=useState('quiz')
  const [version,setVersion]=useState(0)
  async function submit(e:FormEvent<HTMLFormElement>){
    e.preventDefault()
@@ -326,18 +357,19 @@ function Competitions({data,save}:{data:Data;save:Save}){
  return <>
  {data.rights.includes('competition.create')&&<details key={'create-'+version} open={!data.competitions.length}><summary>+ Tạo cuộc thi</summary>
  <form onSubmit={submit}>
+   <label>Loại cuộc thi<select name="format" value={format} onChange={e=>setFormat(e.target.value)}><option value="quiz">Cuộc thi vui</option><option value="cup">Đấu trường Tri thức · 3 vòng</option></select></label>
    <label>Tên cuộc thi<input name="title" maxLength={255} required/></label>
    <label>Mô tả<textarea name="description"/></label>
    <div className="adminCols">
     <label>Bắt đầu (giờ Việt Nam)<input required type="datetime-local" name="start_at"/></label>
-    <label>Số người tối đa<input name="max_participants" type="number" required min="1" defaultValue="100"/></label>
+    <label>Số người tối đa<input name="max_participants" type="number" required min={format==='cup'?2:1} defaultValue="100"/></label>
    </div>
-   <Medals/><ContestPrizes/>
+   {format==='cup'?<CupFields/>:<><Medals/><ContestPrizes/></>}
    <button className="primary">Tạo cuộc thi</button>
  </form></details>}
  <h3>Danh sách cuộc thi</h3>
  {!data.competitions.length&&<p>Chưa có cuộc thi nào.</p>}
- {data.competitions.map(c=><div className="adminItem" key={c.id}><b>{c.title} · {statuses[c.status]}</b>
+ {data.competitions.map(c=><div className="adminItem" key={c.id}><b>{c.format==='cup'?'Đấu trường S'+c.season+' · ':''}{c.title} · {statuses[c.status]}</b>
    <p>{local(c.start_at)}{c.end_at?' – '+local(c.end_at):''} · {c.question_count} câu</p>
    <div className="adminRow">{c.status==='draft'||data.root?<a className="configLink" href={'/quan-ly/cuoc-thi/'+c.id+'/cai-dat'}>Cài đặt cuộc thi</a>:<span>Đã khóa đề</span>}
    {data.rights.includes('competition.manage')&&<>
@@ -472,6 +504,9 @@ function Workspace(){
    {!data&&!error&&<Loading/>}
    {data&&!current&&<a href="/quan-ly/clb">Mở quản lý CLB</a>}
    {data&&current&&<fieldset disabled={busy}>
+     {current[0]==='appearance.manage'&&<SeasonSettings active={data.effect} change={(effect,label)=>{
+       void save('effect',{effect},effect==='off'?'Đã tắt hiệu ứng rơi.':'Đã bật '+label.toLowerCase()+' rơi.')
+     }}/>}
      {current[0]==='posts.moderate'&&<Reports version={version}/>}
      {current[0]==='users.lock'&&<Accounts data={data} save={save} search={setQuery}/>}
      {current[0]==='roles.manage'&&<Roles data={data} save={save}/>}

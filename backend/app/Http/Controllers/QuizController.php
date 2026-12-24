@@ -21,7 +21,7 @@ class QuizController extends Controller
         $key = ['competition_id' => $id, 'user_id' => $request->user()->id];
 
         return DB::transaction(function () use ($data, $key, $id) {
-            $race = DB::table('competitions')->sharedLock()->find($id);
+            $race = DB::table('competitions')->where('format','quiz')->sharedLock()->find($id);
             abort_unless($race && in_array($race->status, ['open', 'ongoing', 'finished']), 404);
             $registration = DB::table('competition_registrations')->where($key)->lockForUpdate()->first();
             abort_unless($registration && $registration->status !== 'cancelled', 403);
@@ -110,7 +110,7 @@ class QuizController extends Controller
 
     public function board(Request $request, int $id)
     {
-        $race = DB::table('competitions')->whereIn('status', ['open', 'ongoing', 'finished'])->find($id);
+        $race = DB::table('competitions')->where('format','quiz')->whereIn('status', ['open', 'ongoing', 'finished'])->find($id);
         abort_unless($race, 404);
         $ended = $race->status === 'finished' || now('UTC')->gte($race->end_at);
 

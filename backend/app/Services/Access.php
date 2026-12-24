@@ -35,7 +35,7 @@ class Access
         }
         $roles = self::roles($user->id);
         if ($roles->intersect(['super_admin', 'admin'])->isNotEmpty()) {
-            return ['posts.moderate', 'clubs.manage', 'clubs.settings', 'clubs.gift', 'users.lock', 'roles.manage', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage', 'pets.manage', 'confessions.publish'];
+            return ['appearance.manage', 'posts.moderate', 'clubs.manage', 'clubs.settings', 'clubs.gift', 'users.lock', 'roles.manage', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage', 'pets.manage', 'confessions.publish'];
         }
 
         $rights = DB::table('user_roles as ur')->join('role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')

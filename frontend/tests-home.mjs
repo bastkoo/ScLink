@@ -17,7 +17,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  t.after(async()=>{await act(()=>root.unmount());window.close()})
  const {default:Home}=await vite.ssrLoadModule('/src/Home.tsx')
  await vite.ssrLoadModule('/src/Portal.tsx')
- const data={signedIn:true,tasks:[{action:'connect_friend',title:'Kết nối',progress:1,target:3}],contests:[],announcements:[{id:3,title:'Tin',content:'Nội dung'}],latest:{id:1,comments:0,images:[],content:'Confession #confestion #học_tập'}}
+ const data={effect:"snow",signedIn:true,tasks:[{action:'connect_friend',title:'Kết nối',progress:1,target:3}],contests:[],announcements:[{id:3,title:'Tin',content:'Nội dung'}],latest:{id:1,comments:0,images:[],content:'Confession #confestion #học_tập'}}
  let registered=false
  globalThis.fetch=async url=>{
    if(url.endsWith('competitions/7/register'))registered=true
@@ -75,6 +75,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  data.contests=[{id:7,title:'Quiz',occupied:0,max_participants:2,start_at:date(90000000),end_at:date(93000000),questions:2,duration_minutes:15}]
  await act(async()=>window.dispatchEvent(new Event('daily-refresh')))
  await wait()
+ assert.ok(one('.seasonSky[data-season=snow]'))
  assert.ok(one('.homeShortcuts + .raceSection + .letterBox'))
  assert.equal(document.querySelectorAll('.raceClock strong').length,4)
  assert.equal(one('.raceClock b').textContent,'Bắt đầu sau')
@@ -116,8 +117,14 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.equal(one('.live .primary').getAttribute('href'),'/cuoc-thi/8/thi')
  const soon={...races,contests:[{...races.contests[0],start_at:date(45000)}]}
  await act(()=>root.render(createElement(Contest,{data:soon,home:true})))
+ assert.equal(one('.seasonSky'),null)
  assert.ok(one('.startRing'))
  assert.equal(one('.raceClock'),null)
+ const cup={...races.contests[0],format:'cup',id:43,season:'1',trophy:4,cup_minutes:60,cup_sch:30,cup_beans:10,start_at:date(-1000),end_at:date(60000)}
+ await act(()=>root.render(createElement(Contest,{data:{...races,signedIn:true,contests:[cup]},home:true})))
+ assert.equal(one('.arenaGo').getAttribute('href'),'/dau-truong/43?ghep=1')
+ assert.equal(one('.arenaBanner .cupArt b').textContent,'S1')
+ assert.ok(one('.arenaBanner .cupInfo'))
  const {default:Quiz}=await vite.ssrLoadModule('/src/Quiz.tsx')
  await act(async()=>root.render(createElement(Quiz,{id:8,board:false})))
  assert.ok(one('.rankCards'))

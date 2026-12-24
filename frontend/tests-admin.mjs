@@ -17,7 +17,7 @@ test('admin tabs, forms and staged publishing',async t=>{
  const root=createRoot(document.getElementById('root'))
  t.after(async()=>{await act(()=>root.unmount());dom.window.close()})
  const {default:Admin}=await vite.ssrLoadModule('/src/Admin.tsx')
- const rights=['users.lock','roles.manage','announcements.publish','competition.create','competition.manage','missions.manage','confessions.publish']
+ const rights=['appearance.manage','users.lock','roles.manage','announcements.publish','competition.create','competition.manage','missions.manage','confessions.publish']
  const data={self:1,root:true,rights,totals:{active:1},accounts:{total:1,current_page:1,last_page:1,data:[{id:2,username:'Test',user_roles:[],status:'active'}]},roles:[],permissions:[],missions:[],reviews:[1,2].map(id=>({id,images:[],content:'Post '+id})),competitions:[]}
  let settingsReads=0
  const sent=[]
@@ -28,6 +28,7 @@ test('admin tabs, forms and staged publishing',async t=>{
      return Response.json({data:[{id,title:'Tin '+id,content:'Test',created_at:'2026-12-24 00:00:00'}],total:11,last_page:2})
    }
    if(method==='POST'){
+     if(path==='admin/effect')data.effect=JSON.parse(body).effect
      sent.push([path,typeof body==='string'?JSON.parse(body):Object.fromEntries(body)])
      if(path==='admin/competitions')data.competitions=[{id:1,title:'Test',status:'draft',start_at:'2027-01-01 01:00:00',end_at:'2027-01-02 01:00:00',question_count:0}]
      return Response.json({ok:true})
@@ -65,6 +66,14 @@ test('admin tabs, forms and staged publishing',async t=>{
  await tab(4)
  assert.equal(document.querySelectorAll('.quizFields').length,0)
  assert.equal(document.querySelectorAll('input[type=file]').length,3)
+ const format=one('select[name=format]')
+ const chooseFormat=async value=>act(()=>{format.value=value;format.dispatchEvent(new window.Event('change',{bubbles:true}))})
+ await chooseFormat('cup')
+ assert.equal(document.querySelectorAll('[name=trophy]').length,10)
+ assert.equal(one('[name=cup_minutes]').value,'60')
+ assert.equal(document.querySelectorAll('.cupSizes input').length,3)
+ assert.equal(document.querySelectorAll('input[type=file]').length,0)
+ await chooseFormat('quiz')
  assert.equal(document.querySelector('[name=end_at]'),null)
  assert.equal(document.querySelector('[name=duration_minutes]'),null)
  await submit(one('.manageGrid form'),'competitions')
@@ -82,6 +91,21 @@ test('admin tabs, forms and staged publishing',async t=>{
  await click(one('.publishContest button'))
  assert.equal(settingsReads,before)
  assert.equal(one('.examEditor .examReturn').getAttribute('href'),'/cuoc-thi/1')
+ data.competitions[0].format='cup'
+ await act(()=>root.render(createElement(Admin,{key:'cup',contestId:1})))
+ await wait();await wait()
+ const draft=one('#newQuestions textarea')
+ draft.value='Unsent'
+ await click(one('.stageTabs button:nth-child(2)'))
+ assert.equal(one('#newQuestions textarea').value,'')
+ await click(one('#newQuestions .adminRow button'))
+ assert.equal(document.querySelectorAll('#newQuestions .quizFields').length,2)
+ assert.equal(document.querySelectorAll('#newQuestions [name=stage]').length,0)
+ await submit(one('#newQuestions'),'competitions/1/questions')
+ assert.equal(sent.at(-1)[1].stage,2)
+ assert.equal(sent.at(-1)[1].questions.length,2)
+ await click(one('.stageTabs button'))
+ assert.equal(one('#newQuestions textarea').value,'Unsent')
  await act(()=>root.render(createElement(Admin)))
  await wait();await wait()
  await tab(5)
@@ -90,4 +114,14 @@ test('admin tabs, forms and staged publishing',async t=>{
  await click(one('.reviewActions input'))
  await click(one('.reviewActions .primary'))
  assert.deepEqual(sent.at(-1),['admin/reviews',{ids:[1,2],approve:true}])
+ await click([...document.querySelectorAll('.manageGrid nav button')].find(b=>b.textContent.includes('Hiệu ứng mùa')))
+ const switches=document.querySelectorAll('.seasonSettings [role=switch]')
+ assert.equal(switches.length,4)
+ await click(switches[0])
+ assert.equal(switches[0].checked,true)
+ await click(switches[3])
+ assert.equal(switches[0].checked,false)
+ assert.equal(switches[3].checked,true)
+ await click(switches[3])
+ assert.equal(data.effect,'off')
 })

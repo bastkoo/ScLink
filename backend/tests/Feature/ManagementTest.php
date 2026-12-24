@@ -15,6 +15,22 @@ class ManagementTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function test_seasonal_effect_is_exclusive_and_admin_only(): void
+    {
+        $url = '/api/v1/admin/effect';
+        $user = User::factory()->create()->refresh();
+        $this->actingAs($user)->postJson($url, ['effect' => 'snow'])->assertForbidden();
+        $admin = User::factory()->create()->refresh();
+        Role::firstOrCreate(['name'=>'admin'])->users()->attach($admin, ['assigned_at'=>now()]);
+        $this->actingAs($admin)->postJson($url, ['effect' => 'rain'])->assertUnprocessable();
+        foreach (['sakura','apricot','autumn','snow','off'] as $effect) {
+            $this->postJson($url, compact('effect'))->assertOk();
+            $this->getJson('/api/v1/community')->assertJsonPath('effect', $effect);
+            $this->getJson('/api/v1/admin')->assertJsonPath('effect', $effect);
+        }
+        $this->assertDatabaseCount('seasonal_effect', 1);
+    }
+
     private function root(): User
     {
         $user = User::factory()->create()->refresh();

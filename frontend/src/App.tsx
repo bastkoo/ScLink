@@ -17,6 +17,8 @@ const Question=lazy(()=>import('./Question'))
 const ProfilePage=lazy(()=>import('./ProfilePage'))
 const Community = lazy(() => import('./Community'))
 const path=window.location.pathname.replace(/^\/tam-chuyen(?=\/|$)/,'/bang-tin').replace(/\/+$/,'') || '/'
+const Arena=lazy(()=>import('./Arena'))
+const arena=path.match(/^\/dau-truong\/([1-9]\d{0,15})$/)?.[1]
 const Quiz=lazy(()=>import('./Quiz'))
 const exam=path.match(/^\/cuoc-thi\/([1-9]\d{0,15})(?:\/(thi|bxh))?$/)
 const contestSettings=path.match(/^\/quan-ly\/cuoc-thi\/([1-9]\d{0,15})\/cai-dat$/)?.[1]
@@ -27,7 +29,7 @@ const questionId=channel>=1&&channel<=3?(path.slice(paths[channel].length).match
  (path===paths[channel]?new URLSearchParams(location.search).get('post')?.match(/^[1-9]\d{0,17}$/)?.[0]:undefined)):undefined
 const page=(path==='/cong-dong') ? 2 : paths.indexOf(path)
 const club=path.match(/^\/clb(?:\/([1-9]\d*))?$/)
-const personal=path==='/quan-ly/clb'?'Quản lý CLB':club?'Câu lạc bộ':path==='/pomodoro'?'Pomodoro':path==='/thu-cung'?'Thú cưng':exam?(exam[2]==='thi'?'Phòng thi':'Chi tiết cuộc thi'):contestSettings?'Cài đặt cuộc thi':path==='/thong-bao'?'Tất cả thông báo':announcement?'Thông báo':path==='/quan-ly'?'Quản lý':path==='/tai-khoan'?'Thông tin tài khoản':path==='/trang-ca-nhan'||member?'Trang cá nhân':null
+const personal=arena?'Đấu trường Tri thức':path==='/quan-ly/clb'?'Quản lý CLB':club?'Câu lạc bộ':path==='/pomodoro'?'Pomodoro':path==='/thu-cung'?'Thú cưng':exam?(exam[2]==='thi'?'Phòng thi':'Chi tiết cuộc thi'):contestSettings?'Cài đặt cuộc thi':path==='/thong-bao'?'Tất cả thông báo':announcement?'Thông báo':path==='/quan-ly'?'Quản lý':path==='/tai-khoan'?'Thông tin tài khoản':path==='/trang-ca-nhan'||member?'Trang cá nhân':null
 document.title=(questionId?(channel===1?'Chi tiết câu hỏi':'Chi tiết bài viết'):personal ?? sections[page] ?? (path==='/'?'Trang chủ':'Không tìm thấy trang'))+' · SchoLink'
 
 export default function App(){
@@ -39,6 +41,7 @@ function Page(){
  if(path==='/quan-ly/clb')return <><PageHeader/><Suspense fallback={<Loading/>}><ClubAdmin/></Suspense></>
  if(club)return <><PageHeader/><Suspense fallback={<Loading/>}><Clubs id={Number(club[1])||undefined}/></Suspense></>
  if(path==='/pomodoro')return <><PageHeader/><Suspense fallback={<Loading/>}><Pomodoro/></Suspense></>
+ if(arena)return <><PageHeader/><Suspense fallback={<Loading/>}><Arena id={Number(arena)}/></Suspense></>
  if(exam)return <><PageHeader/><Suspense fallback={<Loading/>}><Quiz id={Number(exam[1])} board={exam[2]!=='thi'}/></Suspense></>
  if(announcement||path==='/thong-bao')return <Suspense fallback={<Loading/>}><Announcement id={announcement}/></Suspense>
  if(contestSettings||path==='/quan-ly')return <Suspense fallback={<Loading/>}><Admin contestId={contestSettings?Number(contestSettings):undefined}/></Suspense>

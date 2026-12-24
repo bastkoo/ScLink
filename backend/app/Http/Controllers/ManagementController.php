@@ -38,7 +38,7 @@ class ManagementController extends Controller
             ->whereIn('status', $history ? ['open', 'ongoing', 'finished'] : ['open', 'ongoing'])
             ->when(! $history, fn ($q) => $q->where('end_at', '>', now()));
         $contests = $contests
-            ->orderBy('start_at')->select('id', 'title', 'status', 'description', 'start_at', 'end_at', 'max_participants', 'prizes')
+            ->orderBy('start_at')->select('id', 'title', 'format', 'season', 'trophy', 'room_size_1', 'room_size_2', 'room_size_3', 'cup_minutes', 'cup_sch', 'cup_beans', 'cup_rules', 'status', 'description', 'start_at', 'end_at', 'max_participants', 'prizes')
             ->selectRaw("(SELECT COUNT(*) FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.status <> 'cancelled') AS occupied")
             ->selectRaw("EXISTS(SELECT 1 FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.user_id=? AND r.status <> 'cancelled') AS registered", [$user?->id])
             ->selectRaw('(SELECT s.status FROM competition_submissions s WHERE s.competition_id=competitions.id AND s.user_id=? ORDER BY s.id DESC LIMIT 1) AS attempt', [$user?->id])
@@ -56,9 +56,19 @@ class ManagementController extends Controller
                     $contest->prizes = json_decode($contest->prizes);
                     $contest->medals = $medals->get($contest->id, collect())->pluck('image_url', 'medal');
                 }),
+            'effect' => DB::table('seasonal_effect')->value('effect'),
             'serverTime' => now()->getTimestampMs(),
             'day' => $day, 'tasks' => $tasks, 'streak' => Daily::streak($user?->streak()->first()), 'signedIn' => (bool) $user,
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function effect(Request $request)
+    {
+        Access::check('appearance.manage');
+        $data = $request->validate(['effect' => 'required|string|in:off,sakura,apricot,autumn,snow']);
+        DB::table('seasonal_effect')->where('id', 1)->update($data);
+
+        return $data;
     }
 
     private function visibleAnnouncements()
@@ -86,7 +96,7 @@ class ManagementController extends Controller
     {
         return DB::transaction(function () use ($request, $id) {
             $contest = DB::table('competitions')->lockForUpdate()->find($id);
-            abort_unless($contest && $contest->status === 'open', 404);
+            abort_unless($contest && $contest->format === 'quiz' && $contest->status === 'open', 404);
             if (Carbon::parse($contest->start_at, 'UTC')->lte(now())) {
                 throw ValidationException::withMessages(['competition' => 'Cuộc thi đã bắt đầu, đăng ký đã đóng.']);
             }
@@ -119,6 +129,9 @@ class ManagementController extends Controller
         abort_unless($rights, 403);
         $request->validate(['q' => 'nullable|string|max:100', 'page' => 'integer|min:1|max:100000', 'status' => 'nullable|in:active,locked,banned', 'role' => 'nullable|integer|min:1']);
         $data = ['rights' => $rights, 'self' => $request->user()->id, 'root' => Access::roles($request->user()->id)->contains('super_admin')];
+        if (in_array('appearance.manage', $rights)) {
+            $data['effect'] = DB::table('seasonal_effect')->value('effect');
+        }
         if (in_array('users.lock', $rights)) {
             $accounts = User::select('id', 'username', 'status', 'email')->with(['userRoles:id,user_id,role_id', 'profile:id,user_id,full_name,avatar']);
             $data['totals'] = DB::table('users')->selectRaw('status,count(*) as total')->groupBy('status')->pluck('total', 'status');
@@ -152,7 +165,7 @@ class ManagementController extends Controller
         }
         if (in_array('competition.create', $rights) || in_array('competition.manage', $rights)) {
             $data['competitions'] = DB::table('competitions')->when(! in_array('competition.manage', $rights), fn ($q) => $q->where('creator_id', $request->user()->id))
-                ->latest('id')->select('id', 'title', 'status', 'start_at', 'end_at')
+                ->latest('id')->select('id', 'title', 'format', 'season', 'trophy', 'room_size_1', 'room_size_2', 'room_size_3', 'cup_minutes', 'cup_sch', 'cup_beans', 'cup_rules', 'status', 'start_at', 'end_at')
                 ->selectRaw('(SELECT count(*) FROM competition_questions q WHERE q.competition_id=competitions.id) AS question_count')->get();
         }
 
@@ -299,8 +312,11 @@ class ManagementController extends Controller
     public function updateContest(Request $request, int $id)
     {
         return DB::transaction(function () use ($request, $id) {
-            $this->contest($request, $id, true);
-            $values = $this->values($request);
+            $contest = $this->contest($request, $id, true);
+            if ($contest->format === 'cup') {
+                $request->mergeIfMissing(array_intersect_key((array)$contest,array_flip(['room_size_1','room_size_2','room_size_3'])));
+            }
+            $values = $this->values($request, $contest->format);
             if (DB::table('competition_registrations')->where('competition_id', $id)->where('status', '<>', 'cancelled')->count() > $values['max_participants']) {
                 throw ValidationException::withMessages(['max_participants' => 'Đã có nhiều người đăng ký hơn giới hạn này.']);
             }
@@ -310,7 +326,7 @@ class ManagementController extends Controller
         });
     }
 
-    private function values(Request $request)
+    private function values(Request $request, ?string $format = null)
     {
         $data = $request->validate([
             'title' => 'required|string|max:255', 'description' => 'nullable|string|max:5000',
@@ -319,14 +335,37 @@ class ManagementController extends Controller
             'questions' => 'prohibited',
         ]);
         unset($data['questions']);
+        $format ??= $request->validate(['format'=>'sometimes|in:quiz,cup'])['format'] ?? 'quiz';
+        $data['format'] = $format;
         $data['max_participants'] = $request->integer('max_participants');
         $data['start_at'] = Carbon::parse($data['start_at'], 'Asia/Ho_Chi_Minh')->utc();
 
+        if ($format === 'cup') {
+            $data += $request->validate([
+                'cup_minutes'=>'required|integer|between:1,10080', 'season'=>'required|string|max:24',
+                'trophy'=>'required|integer|between:1,10', 'cup_rules'=>'nullable|string|max:5000',
+                'cup_sch'=>'required|integer|between:0,1000000','cup_beans'=>'required|integer|between:0,1000000',
+                'max_participants'=>'required|integer|between:2,100000',
+                'room_size_1'=>'sometimes|integer|min:2|lte:max_participants',
+                'room_size_2'=>'sometimes|integer|min:2|lte:max_participants',
+                'room_size_3'=>'sometimes|integer|min:2|lte:max_participants',
+                'prizes'=>'prohibited','gold'=>'prohibited','silver'=>'prohibited','bronze'=>'prohibited',
+            ]);
+            foreach ([1,2,3] as $stage) {
+                $key = 'room_size_'.$stage;
+                $data[$key] ??= min(4,$data['max_participants']);
+            }
+            $data['end_at'] = $data['start_at']->copy()->addMinutes((int) $data['cup_minutes']);
+        }
         return $data;
     }
 
     private function schedule(int $id, $start): array
     {
+        $minutes = DB::table('competitions')->where('id', $id)->value('cup_minutes');
+        if ($minutes) {
+            return ['end_at'=>Carbon::parse($start, 'UTC')->addMinutes($minutes)];
+        }
         $seconds = (int) DB::table('competition_questions')->where('competition_id', $id)->sum('time_seconds');
 
         return ['end_at' => $seconds ? Carbon::parse($start, 'UTC')->addSeconds($seconds) : null];
@@ -334,12 +373,15 @@ class ManagementController extends Controller
 
     private const MEDALS = ['gold' => 'Vàng', 'silver' => 'Bạc', 'bronze' => 'Đồng'];
 
-    private function contest(Request $request, int $id, bool $lock = false)
+    private function contest(Request $request, int $id, bool $lock = false, bool $publishing = false)
     {
         $rights = Access::rights($request->user());
         $contest = DB::table('competitions')->when($lock, fn ($q) => $q->lockForUpdate())->find($id);
         abort_unless($contest, 404);
         abort_unless(in_array('competition.manage', $rights) || (in_array('competition.create', $rights) && $contest->creator_id === $request->user()->id), 403);
+        if ($lock && $contest->format === 'cup' && $contest->status !== 'draft' && now()->gte($contest->start_at) && ! $publishing) {
+            throw ValidationException::withMessages(['format'=>'Đấu trường đã bắt đầu, không thể thay đổi cấu hình.']);
+        }
         if ($contest->status !== 'draft') {
             abort_unless(Access::roles($request->user()->id)->contains('super_admin'), 403);
         }
@@ -352,7 +394,7 @@ class ManagementController extends Controller
         $rule = 'sometimes|required|file|image|mimes:jpg,jpeg,png,webp|max:2048|dimensions:max_width=6000,max_height=6000';
         $files = $request->validate(array_fill_keys(array_keys(self::MEDALS), $rule));
         if ($id !== null) {
-            $this->contest($request, $id);
+            abort_unless($this->contest($request, $id)->format === 'quiz', 422);
             if (! $files && ! $request->has('prizes')) {
                 throw ValidationException::withMessages(['medal' => 'Hãy chọn ít nhất một ảnh huy hiệu.']);
             }
@@ -417,6 +459,8 @@ class ManagementController extends Controller
         $this->contest($request, $id);
         $data = $request->validate([
             'edit' => 'nullable|integer|min:1',
+            'stage' => 'sometimes|integer|between:1,3',
+            'questions.*.stage' => 'sometimes|integer|between:1,3',
             'questions.*.seconds' => 'sometimes|integer|min:1|max:86400',
             'questions' => 'required|array|min:1|max:100', 'questions.*.text' => 'required|string|max:5000',
             'questions.*.type' => 'required|in:choice,text', 'questions.*.points' => 'required|integer|min:1|max:1000',
@@ -435,8 +479,21 @@ class ManagementController extends Controller
                 throw ValidationException::withMessages(['questions' => 'Mỗi cuộc thi có tối đa 100 câu hỏi.']);
             }
             $stamp = ['created_at' => now(), 'updated_at' => now()];
+            $counts = DB::table('competition_questions')->where('competition_id',$id)
+                ->selectRaw('stage, max(sort_order) as last_position')->groupBy('stage')->pluck('last_position','stage')->all();
             foreach (array_values($items) as $index => $question) {
-                $fields = ['question_text' => $question['text'], 'points' => $question['points'], 'time_seconds' => $question['seconds'] ?? 30, 'question_type' => $question['type'], 'updated_at' => now()];
+                if (isset($data['stage'])) {
+                    $question['stage'] = $data['stage'];
+                }
+                if ($contest->format === 'cup' && $edit && ! DB::table('competition_questions')
+                    ->where('id',$edit)->where('stage',$question['stage'] ?? null)->exists()) {
+                    throw ValidationException::withMessages(['stage'=>'Không thể chuyển câu đã lưu sang vòng khác.']);
+                }
+                if ($contest->format === 'cup' && (! isset($question['stage']) ||
+                    ($question['type'] === 'choice' && count($question['options'] ?? []) !== 4))) {
+                    throw ValidationException::withMessages(['questions'=>'Chọn vòng thi và nhập đủ bốn lựa chọn cho câu trắc nghiệm.']);
+                }
+                $fields = ['stage'=>$question['stage'] ?? 1, 'question_text' => $question['text'], 'points' => $question['points'], 'time_seconds' => $question['seconds'] ?? 30, 'question_type' => $question['type'], 'updated_at' => now()];
                 $previous = collect();
                 if ($edit) {
                     $qid = $edit;
@@ -444,7 +501,10 @@ class ManagementController extends Controller
                     DB::table('competition_text_answers')->where('question_id', $qid)->delete();
                     $previous = DB::table('competition_options')->where('question_id', $qid)->orderBy('option_label')->pluck('id');
                 } else {
-                    $qid = DB::table('competition_questions')->insertGetId($fields + $stamp + ['competition_id' => $id, 'sort_order' => $existing + $index]);
+                    $stage = $fields['stage'];
+                    $counts[$stage] = ($counts[$stage] ?? 0) + 1;
+                    $position = $contest->format === 'cup' ? $counts[$stage] : $existing + $index;
+                    $qid = DB::table('competition_questions')->insertGetId($fields + $stamp + ['competition_id' => $id, 'sort_order' => $position]);
                 }
                 $used = 0;
                 if ($question['type'] === 'text') {
@@ -482,7 +542,7 @@ class ManagementController extends Controller
     {
         $contest = $this->contest($request, $id);
         $medals = DB::table('competition_medals as m')->join('badges as b', 'm.badge_id', '=', 'b.id')->where('competition_id', $id)->pluck('image_url', 'medal');
-        $questions = DB::table('competition_questions')->where('competition_id', $id)->orderBy('sort_order')->get();
+        $questions = DB::table('competition_questions')->where('competition_id', $id)->orderBy('stage')->orderBy('sort_order')->get();
         $ids = $questions->pluck('id')->filter(fn ($qid) => $qid === $request->integer('edit'));
         $choices = DB::table('competition_options')->whereIn('question_id', $ids)->orderBy('option_label')->get()->groupBy('question_id');
         $answers = DB::table('competition_text_answers')->whereIn('question_id', $ids)->get()->groupBy('question_id');
@@ -501,13 +561,23 @@ class ManagementController extends Controller
         Access::check('competition.manage');
         $request->validate(['status' => 'required|in:open,cancelled']);
         return DB::transaction(function () use ($request, $id) {
-            $contest = $this->contest($request, $id, true);
+            $contest = $this->contest($request, $id, true, true);
             $changes = ['status' => $request->status, 'updated_at' => now()];
             if ($request->status === 'open') {
                 abort_unless($contest->status === 'draft', 409);
+                if ($contest->format === 'cup') {
+                    $stages = DB::table('competition_questions')->where('competition_id', $id)->distinct()->pluck('stage')->all();
+                    $missing = array_diff([1, 2, 3], $stages);
+                    if ($missing) {
+                        throw ValidationException::withMessages(['questions' => 'Chưa có câu hỏi ở vòng '.implode(', ', $missing).'. Hãy thêm và lưu câu hỏi trước khi mở.']);
+                    }
+                }
                 $changes += $this->schedule($id, $contest->start_at);
-                if (! $changes['end_at'] || $changes['end_at']->isPast()) {
-                    throw ValidationException::withMessages(['start_at' => 'Cần có câu hỏi và lịch thi chưa kết thúc. Hãy kiểm tra giờ bắt đầu.']);
+                if (! $changes['end_at']) {
+                    throw ValidationException::withMessages(['questions' => 'Hãy lưu ít nhất một câu hỏi trước khi mở cuộc thi.']);
+                }
+                if (now('UTC')->gte($changes['end_at'])) {
+                    throw ValidationException::withMessages(['start_at' => 'Đã hết thời gian thi. Vui lòng cập nhật giờ bắt đầu trong phần Thông tin và lịch thi.']);
                 }
             } else {
                 abort_unless(in_array($contest->status, ['draft', 'open', 'ongoing']), 409);

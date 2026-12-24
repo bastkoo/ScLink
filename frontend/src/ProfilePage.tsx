@@ -1,3 +1,4 @@
+import {CupArt,type PrizeCup} from './CupArt'
 import {errorToast,redirectWithSuccess} from './feedback'
 import ClubChampion from './ClubChampion'
 import SchIcon from './SchIcon'
@@ -27,7 +28,7 @@ type Details={
 type School={id:number;name:string}
 type Profile={club?:{id:number;name:string;logo:string|null;description:string}|null;role_label?:string|null;pet?:Companion|null;birthdayToday:boolean;title:string|null;self?:boolean;
  username:string;email:string;profile:Details|null;school:string|null;class_name:string|null;sch:number;hearts:number;activity:Record<string,number>;
- club_years?:number[];questions:number;answers:number;streak:number;longest:number;badges:{medal:'gold'|'silver'|'bronze';competition_id:number;competition_title:string;id:number;image:string|null;name:string;earned:string}[];
+ cups?:PrizeCup[];club_years?:number[];questions:number;answers:number;streak:number;longest:number;badges:{medal:'gold'|'silver'|'bronze';competition_id:number;competition_title:string;id:number;image:string|null;name:string;earned:string}[];
  schools:School[];classes:(School&{school_id:number})[]
 }
 function useData<T>(path:string){
@@ -131,6 +132,9 @@ function Personal({info,member,signedIn}:{info:Profile;member?:string;signedIn:b
    {info.club&&<a className="profileClub" href={'/clb/'+info.club.id}>
      {info.club.logo&&<img src={info.club.logo} alt=""/>}<div><small>Câu lạc bộ</small><strong>{info.club.name}</strong></div><span>Đến CLB →</span>
    </a>}
+   {!!info.cups?.length&&<section className="cupShelf"><h2>Tủ cúp Đấu trường Tri thức</h2>
+     <div>{info.cups.map(c=><a href={'/dau-truong/'+c.id} key={c.id} title={c.title}><CupArt type={c.trophy} season={c.season}/><small>{c.title}</small></a>)}</div>
+   </section>}
    <MedalShelf years={info.club_years??[]} medals={medals}/>
    <Activity days={info.activity}/>
    <History member={member}/>

@@ -56,6 +56,7 @@ class ProfileController extends Controller
             'questions' => $user->posts()->where('status', 'published')->where('post_type', 'qa')->count(),
             'answers' => $user->comments()->whereNull('parent_id')
                 ->whereHas('post', fn ($q) => $q->where('status', 'published')->where('post_type', 'qa'))->count(),
+            'cups' => \App\Services\CupArena::shelf($user->id),
             'club_years' => DB::table('club_rewards')->where(['user_id'=>$user->id,'place'=>1])->orderByDesc('season')->pluck('season'),
             'badges' => $this->profileBadges($user),
             'schools' => $request->boolean('edit') ? DB::table('schools')->orderBy('name')->get(['id', 'name']) : [],
@@ -89,6 +90,7 @@ class ProfileController extends Controller
             'questions' => $user->posts()->where('status', 'published')->where('post_type', 'qa')->where('is_anonymous', false)->count(),
             'answers' => $user->comments()->whereNull('parent_id')
                 ->whereHas('post', fn ($q) => $q->where('status', 'published')->where('post_type', 'qa'))->count(),
+            'cups' => \App\Services\CupArena::shelf($user->id),
             'club_years' => DB::table('club_rewards')->where(['user_id'=>$user->id,'place'=>1])->orderByDesc('season')->pluck('season'),
             'badges' => $this->profileBadges($user),
         ])->header('Cache-Control', 'private, no-store');

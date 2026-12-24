@@ -62,8 +62,10 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\ManagementController::
     Route::get('announcements/active', 'activeAnnouncements');
     Route::get('announcements/{id}','announcementDetail')->whereNumber('id');
     Route::get('competitions/{id}/board', [\App\Http\Controllers\QuizController::class,'board'])->whereNumber('id');
+    Route::get('cups/{id}', [\App\Http\Controllers\CupController::class,'show'])->whereNumber('id');
     Route::get('community', 'community');
     Route::middleware(\App\Http\Middleware\ActiveAccount::class)->group(function () {
+        Route::post('cups/{id}', [\App\Http\Controllers\CupController::class,'play'])->whereNumber('id')->middleware('throttle:120,1');
         Route::post('competitions/{id}/play', [\App\Http\Controllers\QuizController::class,'play'])->whereNumber('id')->middleware('throttle:120,1');
         Route::post('competitions/{id}/register','registerContest')->whereNumber('id')->middleware('throttle:20,1');
         Route::post('checkin', 'checkin');
@@ -80,6 +82,7 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\ManagementController::
         Route::get('admin/competitions/{id}', 'details')->whereNumber('id');
         Route::post('admin/competitions', 'competition');
         Route::post('admin/competitions/{id}', 'publish')->whereNumber('id');
+        Route::post('admin/effect', 'effect');
         Route::post('admin/missions', 'mission');
         Route::post('admin/missions/{id}', 'toggle')->whereNumber('id');
         Route::post('admin/competitions/{id}/medals','medals')->whereNumber('id');

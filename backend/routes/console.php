@@ -12,6 +12,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Artisan::command('competitions:award', function () {
+    \App\Services\CupArena::settle();
     $this->info('Medals awarded: '.\App\Services\CompetitionAwards::distribute());
 })->purpose('Award competition medals to the top three finishers')->everyMinute();
 
