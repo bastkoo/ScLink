@@ -34,7 +34,9 @@ class QuizController extends Controller
             $closed = $race->status === 'finished' || $now->gte($race->end_at);
             $entered = Carbon::parse($race->start_at, 'UTC');
             abort_if($now->lt($entered), 409);
-            $questions = DB::table('competition_questions')->where('competition_id', $id)->orderBy('sort_order')->orderBy('id')->get();
+            $questions = DB::table('competition_questions')->where('competition_id', $id)
+                ->when($race->live_question_ids, fn($q)=>$q->whereIn('id',json_decode($race->live_question_ids,true)), fn($q)=>$q->whereNull('archived_at'))
+                ->orderBy('sort_order')->orderBy('id')->get();
             abort_if($questions->isEmpty(), 409);
             if (! $attempt) {
                 abort_if($closed || $data['action'] !== 'start' || $registration->status !== 'registered', 409);

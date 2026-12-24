@@ -1,6 +1,6 @@
 import {roomSizes} from './roomSizes'
 import {useCallback,useEffect,useRef,useState} from 'react'
-import {Check,Clock3,LoaderCircle,Users,X} from 'lucide-react'
+import {Check,Clock3,UserRound,Radio,X} from 'lucide-react'
 import {api,message} from './feedApi'
 import {errorToast} from './feedback'
 import {CupArt,Rules,type CupInfo} from './CupArt'
@@ -9,10 +9,36 @@ import {celebrate} from './quizEffects'
 
 const stages=['Khởi động','Bứt phá','Chung kết']
 const labels={waiting:'Đang ghép',playing:'Đang thi',passed:'Đã vượt qua',lost:'Dừng bước',winner:'Vô địch',expired:'Hết giờ'}
+type Player={id:number;username:string;avatar:string|null}
+function PlayerChip({player,ready=false}:{player:Player;ready?:boolean}){
+ const [failed,fail]=useState(false)
+ return <div className={'arenaPlayer'+(ready?' ready':'')} title={player.username}>
+   <div className="arenaFace">
+     {player.avatar&&!failed?<img alt="" src={player.avatar} onError={()=>fail(true)}/>:player.username.slice(0,1).toUpperCase()}
+     {ready&&<i aria-label="Đã trả lời" role="img"><Check strokeWidth={3.5} size={14}/></i>}
+   </div>
+   <strong>{player.username}</strong>
+ </div>
+}
+function Lobby({players,size}:{players:Player[];size:number}){
+ return <div className="cupLobby">
+   <div className="arenaRadar" aria-hidden="true"><div/><Radio size={32}/></div>
+   <h2>Đang tìm đối thủ<span>…</span></h2>
+   <p>{players.length}/{size} người đã kết nối · Giữ trang này mở để tự động vào phòng.</p>
+   <div className="arenaMembers">
+     {players.map(m=><PlayerChip player={m} key={m.id}/>)}
+     {Array.from({length:Math.min(8,Math.max(0,size-players.length))},(_,i)=>
+       <div className="arenaPlayer empty" key={'slot'+i} aria-hidden="true">
+         <div className="arenaFace"><UserRound size={22}/></div>
+       </div>)}
+   </div>
+ </div>
+}
 type State={
+ lobby?:Player[]
  race:CupInfo;start:number;end:number;now:number;ended:boolean;signedIn:boolean;queued?:number
- stages:{stage:number;status:keyof typeof labels;score:number;spent_ms:number}[]
- room?:{id:number;number:number;total:number;opens:number;until:number;members:{id:number;username:string}[];answered:number[]}
+ stages:{top_one?:boolean;stage:number;status:keyof typeof labels;score:number;spent_ms:number}[]
+ room?:{id:number;number:number;total:number;opens:number;until:number;members:Player[];answered:number[]}
  question?:{id:number;text:string;points:number;options:{id:number;option_label:string;option_text:string}[]}
  winners?:{user_id:number;username:string;score:number;spent_ms:number}[]
 }
@@ -72,21 +98,24 @@ export default function Arena({id}:{id:number}){
    const list=steps.current
    if(list&&current?.stage)list.scrollLeft=(current.stage-1)*(list.scrollWidth-list.clientWidth)/2
  },[current?.stage])
- const previous=useRef(false)
+ const previous=useRef<number|undefined>(undefined)
+ const activeStage=data?.room?current?.stage:undefined
+ const first=data?.stages.findLast(s=>s.top_one)?.stage
  useEffect(()=>{
-   if(!won){previous.current=!!data?.room;return}
-   if(!previous.current)return
+   const justWon=first!==undefined&&previous.current===first&&first!==activeStage
+   previous.current=activeStage
+   if(!justWon)return
    const ctrl=new AbortController()
    void celebrate(ctrl.signal).catch(()=>{})
    return ()=>ctrl.abort()
- },[won,data?.room])
+ },[first,activeStage])
  if(!data)return error?<p role="alert">{error} <button onClick={()=>retry(n=>n+1)}>Thử lại</button></p>:<Loading/>
  const {race,room,question:q}=data
  const soon=now<data.start
  const closed=data.ended||now>=data.end
  const answering=room&&q&&now<room.until
  const submit=(value:string)=>{if(answering&&!busy&&value.trim())void load({action:'answer',question_id:q.id,value})}
- return <main className="arenaPage">
+ return <main className="arenaPage" data-round={current?.stage??1}>
    <header className="arenaBanner">
      <CupArt type={race.trophy} season={race.season}/>
      <div><div className="arenaLabel">Đấu trường Tri thức <Rules race={race}/></div>
@@ -102,7 +131,7 @@ export default function Arena({id}:{id:number}){
      const lost=entry?.status==='lost'||entry?.status==='expired'
      return <li key={name} className={done?'passed':lost?'lost':entry?'active':''}>
        {i===2?<CupArt type={race.trophy}/>:<span>{done?<Check/>:lost?<X/>:i+1}</span>}
-       <div><b>{name}</b><small>{entry?labels[entry.status]:roomSizes(race)[i]+' người/phòng'}</small></div>
+       <div><b>{name}</b><small>{entry?(entry.top_one?'TOP 1 · ':'')+labels[entry.status]:roomSizes(race)[i]+' người/phòng'}</small></div>
      </li>
    })}</ol>
    {error&&<p role="alert">{error} · Đang kết nối lại…</p>}
@@ -111,16 +140,15 @@ export default function Arena({id}:{id:number}){
        current?.status==='lost'?<><h2>Bạn đã hoàn thành vòng {current.stage}</h2><p>{current.score} điểm · {(current.spent_ms/1000).toFixed(3)} giây. Bạn dừng bước tại đây.</p></>:
        closed?<><h2>Mùa S{race.season} đã khép lại</h2>{current?.status==='expired'&&<p>Lượt chờ hoặc vòng thi đã hết thời gian.</p>}</>:
        soon?<><h2>Sẵn sàng cho ba vòng đấu</h2><p>{race.description||'Không cần đăng ký. Quay lại khi đồng hồ đếm ngược kết thúc để ghép nhóm.'}</p></>:
-       current?.status==='waiting'?<><LoaderCircle className="arenaSpin"/><h2>Đang ghép nhóm vòng {current.stage}</h2>
-         <p>{data.queued??1}/{roomSizes(race)[current.stage-1]} người · Giữ trang này mở để tự động vào phòng khi đủ người.</p></>:
-       room?<><div className="arenaMembers">{room.members.map(m=><span key={m.id} className={room.answered.includes(m.id)?'ready':''}>
-         {room.answered.includes(m.id)?<Check size={16}/>:<Users size={16}/>}{m.username}</span>)}</div>
+       current?.status==='waiting'?<Lobby players={data.lobby??[]} size={roomSizes(race)[current.stage-1]}/>:
+       room?<><div className="arenaMembers" key={room.id}>{room.members.map(m=>
+         <PlayerChip key={m.id} player={m} ready={room.answered.includes(m.id)}/>)}</div>
          <div className="arenaQuestion"><b>Vòng {current?.stage} · Câu {room.number}/{room.total}</b><time>{timer(room.until-now)}</time></div>
-         {answering?<form key={q.id} onSubmit={e=>{e.preventDefault();submit(String(new FormData(e.currentTarget).get('answer')??''))}}>
+         {answering?<form className="arenaPrompt" key={q.id} onSubmit={e=>{e.preventDefault();submit(String(new FormData(e.currentTarget).get('answer')??''))}}>
            <h2>{q.text}</h2><p>{q.points} điểm</p>
            {q.options.length?<div className="arenaOptions">{q.options.map(o=><button type="button" key={o.id} disabled={busy} onClick={()=>submit(String(o.id))}><b>{o.option_label}</b> {o.option_text}</button>)}</div>:
              <><input name="answer" required maxLength={4000} placeholder="Nhập câu trả lời ngắn" aria-label="Câu trả lời"/><button className="arenaGo" disabled={busy}>Gửi câu trả lời</button></>}
-         </form>:<h2>{room.opens>now?'Chuẩn bị · '+Math.ceil((room.opens-now)/1000):now>=room.until?'Đang chuyển câu…':'Đã gửi · Chờ các bạn còn lại'}</h2>}
+         </form>:<h2>{room.opens>now?(room.number===1?'Đã ghép đủ · ':'Chuẩn bị · ')+Math.ceil((room.opens-now)/1000):now>=room.until?'Đang chuyển câu…':'Đã gửi · Chờ các bạn còn lại'}</h2>}
        </>:<><h2>Ghép nhóm {roomSizes(race)[0]} người</h2><p>{race.description||'Cùng vượt qua ba vòng đấu và mang cúp về tủ thành tích.'}</p>
          <button className="arenaGo" disabled={busy} onClick={()=>data.signedIn?void load({action:'join'}):window.dispatchEvent(new Event('scholink-login'))}>{data.signedIn?'Ghép nối':'Đăng nhập để thi'}</button></>}
      {!!data.winners?.length&&<div className="arenaWinners"><h3>Nhà vô địch {closed?'mùa S'+race.season:'của phòng'}</h3>

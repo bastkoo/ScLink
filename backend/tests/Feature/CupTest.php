@@ -48,6 +48,8 @@ class CupTest extends TestCase
             }
         }
         $this->getJson($api)->assertJsonPath('winners.0.user_id',$users[0]->id);
+        $this->assertSame(3,DB::table('cup_entries')->where(['competition_id'=>$id,'user_id'=>$users[0]->id,'top_one'=>true])->count());
+        $this->assertSame(3,DB::table('cup_entries')->where(['competition_id'=>$id,'top_one'=>true])->count());
         // An independent second room wins a second cup in the same season.
         $others=User::factory()->count(4)->create()->each->refresh();
         foreach ($others as $user) {
@@ -99,6 +101,12 @@ class CupTest extends TestCase
         }
         $this->travel(4)->seconds();
         $first=$this->getJson($api)->assertJsonCount(4,'question.options')->assertDontSee('is_correct')->json('question');
+        // An admin changes the live bank; the active room retains its original two questions.
+        $this->actingAs($admin)->deleteJson("$url/$id/questions/".$first['id'])->assertOk();
+        $remaining=$this->getJson("$url/$id")->assertJsonCount(3,'questions')->json('questions.0.id');
+        $this->postJson("$url/$id/questions",['stage'=>1,'edit'=>$remaining,'questions'=>[['text'=>'Updated']+$q]])->assertOk();
+        $this->getJson("$url/$id")->assertJsonPath('questions.0.question_text','Updated');
+        $this->actingAs($users[0])->getJson($api)->assertJsonPath('question.id',$first['id'])->assertJsonPath('room.total',2);
         foreach ($users as $i=>$user) {
             $reply=['action'=>'answer','question_id'=>$first['id'],'value'=>(string)$first['options'][$i===0?1:0]['id']];
             $this->actingAs($user)->postJson($api,$reply)->assertJsonPath('room.number',$i===3?2:1)->assertJsonMissingPath('question');
@@ -175,6 +183,6 @@ class CupTest extends TestCase
         $this->travelTo($clock);
         $this->postJson("$url/$id",['status'=>'open'])->assertOk();
         $this->assertDatabaseHas('competitions',['id'=>$id,'status'=>'open','end_at'=>now()->addMinutes(109)]);
-        $this->postJson("/api/v1/cups/$id",['action'=>'join'])->assertJsonPath('queued',1);
+        $this->postJson("/api/v1/cups/$id",['action'=>'join'])->assertJsonPath('queued',1)->assertJsonPath('lobby.0.username',$admin->username)->assertJsonStructure(['lobby'=>[['avatar']]]);
     }
 }

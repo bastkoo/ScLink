@@ -31,7 +31,16 @@ class CupArena
 
         return DB::table('cup_entries as e')->join('competitions as c','c.id','=','e.competition_id')
             ->where(['e.user_id'=>$user,'e.status'=>'winner'])->latest('c.end_at')
-            ->get(['c.id','c.title','c.season','c.trophy']);
+            ->get(['c.id','c.title','c.season','c.trophy'])
+            ->concat(DB::table('cup_gifts')->where('user_id',$user)->latest('id')
+                ->select('id','title','season','trophy')->selectRaw('true as gift')->get());
+    }
+
+    private static function players($entries)
+    {
+        return $entries->join('users as u','u.id','=','cup_entries.user_id')
+            ->leftJoin('user_profiles as p','p.user_id','=','u.id')
+            ->get(['u.id','u.username','p.avatar']);
     }
 
     public static function state(int $id, ?int $uid, array $input = []): array
@@ -70,7 +79,7 @@ class CupArena
                         $entry = $mine();
                     }
                     if ($entry->status === 'waiting') {
-                        $pool = self::entries($id)->where(['stage'=>$entry->stage,'status'=>'waiting'])->where('seen_ms','>=',$now-12000);
+                        $pool = self::entries($id)->where(['stage'=>$entry->stage,'cup_entries.status'=>'waiting'])->where('seen_ms','>=',$now-12000);
                         $size = $race->{'room_size_'.$entry->stage};
                         $players = (clone $pool)->inRandomOrder()->limit($size)->pluck('user_id');
                         if ($players->count() === $size) {
@@ -78,11 +87,14 @@ class CupArena
                             $pool->whereIn('user_id',$players)->update(['room_id'=>$room,'status'=>'playing']);
                         }
                         $result['queued'] = $players->count();
+                        if ($players->count() < $size) {
+                            $result['lobby'] = self::players($pool->orderByRaw('cup_entries.user_id = ? DESC',[$uid])->orderBy('cup_entries.user_id'));
+                        }
                     }
                 }
             }
             $result['stages'] = $uid ? self::entries($id)->where('user_id',$uid)->orderBy('stage')
-                ->get(['stage','status','score','spent_ms']) : [];
+                ->get(['stage','status','score','spent_ms','top_one']) : [];
             $entry = $uid ? $mine() : null;
             if ($entry && $entry->status==='playing') {
                 $room = DB::table('cup_rooms')->find($entry->room_id);
@@ -92,8 +104,7 @@ class CupArena
                 $result['room'] = [
                     'id'=>$room->id,'number'=>$room->position+1,'total'=>$questions->count(),
                     'opens'=>$room->opened_ms,'until'=>min($end,$room->opened_ms+$q->time_seconds*1000),
-                    'members'=>DB::table('cup_entries as e')->join('users as u','u.id','=','e.user_id')
-                        ->where('room_id',$room->id)->orderBy('u.id')->get(['u.id','u.username']),
+                    'members'=>self::players(DB::table('cup_entries')->where('room_id',$room->id)->orderBy('cup_entries.user_id')),
                     'answered'=>$answered->pluck('user_id'),
                 ];
                 if ($now >= $room->opened_ms && ! $result['room']['answered']->contains($uid)) {
@@ -117,6 +128,7 @@ class CupArena
     private static function questions($room)
     {
         return DB::table('competition_questions')->where(['competition_id'=>$room->competition_id,'stage'=>$room->stage])
+            ->when($room->question_ids, fn($q)=>$q->whereIn('id',json_decode($room->question_ids,true)), fn($q)=>$q->whereNull('archived_at'))
             ->orderBy('sort_order')->orderBy('id')->get();
     }
 
@@ -160,8 +172,9 @@ class CupArena
                 DB::table('cup_rooms')->where('id',$room->id)->update(['closed'=>true]);
                 $top = $members->max('score');
                 $active = DB::table('cup_answers')->where('room_id',$room->id)->distinct()->pluck('user_id');
-                $winner = $room->stage===3 ? (clone $members)->whereIn('user_id',$active)->orderByDesc('score')
-                    ->orderBy('spent_ms')->orderBy('user_id')->value('user_id') : null;
+                $leader = (clone $members)->whereIn('user_id',$active)->orderByDesc('score')
+                    ->orderBy('spent_ms')->orderBy('user_id')->value('user_id');
+                $winner = $room->stage===3 ? $leader : null;
                 if ($winner) {
                     $race = DB::table('competitions')->find($room->competition_id);
                     RewardCredit::give($winner,$race->cup_beans,$race->cup_sch,'cup',$race->id,'Đấu trường Tri thức · S'.$race->season);
@@ -169,7 +182,7 @@ class CupArena
                 foreach ($members->get() as $player) {
                     $passed = $active->contains($player->user_id) && $player->score === $top;
                     $state = ! $passed ? 'lost' : ($room->stage===3 ? ($player->user_id===$winner ? 'winner' : 'lost') : 'passed');
-                    (clone $members)->where('user_id',$player->user_id)->update(['status'=>$state]);
+                    (clone $members)->where('user_id',$player->user_id)->update(['status'=>$state,'top_one'=>$player->user_id===$leader]);
                     if ($state==='passed') {
                         DB::table('cup_entries')->insert(['competition_id'=>$room->competition_id,'user_id'=>$player->user_id,
                             'stage'=>$room->stage+1,'status'=>'waiting','seen_ms'=>$player->seen_ms]);

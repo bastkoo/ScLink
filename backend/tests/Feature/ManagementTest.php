@@ -203,9 +203,9 @@ class ManagementTest extends TestCase
         $edit=['edit'=>$qid,'questions'=>[array_replace($question,['seconds'=>10])]];
         $this->postJson("$url/questions",$edit)->assertOk();
         $this->postJson($url,['status'=>'open'])->assertOk();
-        $this->getJson("$url?edit=$qid")->assertForbidden();
-        $this->postJson("$url/questions",$edit)->assertForbidden();
-        $this->actingAs($this->root())->postJson("$url/questions",$edit)->assertOk();
+        $this->getJson("$url?edit=$qid")->assertOk();
+        $this->postJson("$url/questions",$edit)->assertOk();
+        $this->getJson($url)->assertJsonCount(2,'questions');
         $user=User::factory()->create()->refresh();
         DB::table('competition_registrations')->insert(['competition_id'=>$id,'user_id'=>$user->id,'registered_at'=>now(),'status'=>'registered']);
         $play="/api/v1/competitions/$id/play";
@@ -272,5 +272,36 @@ class ManagementTest extends TestCase
         $this->postJson("/api/v1/admin/competitions/$id/questions", compact('questions'))->assertForbidden();
         $this->assertDatabaseHas('competition_text_answers', ['correct_answer' => 'Blue']);
         $this->assertDatabaseHas('competition_options', ['option_text' => 'Right', 'is_correct' => true]);
+    }
+
+    public function test_creator_changes_drafts_only_and_admin_can_edit_and_remove_after_open(): void
+    {
+        $creator=User::factory()->create()->refresh();
+        $admin=User::factory()->create()->refresh();
+        Role::firstOrCreate(['name'=>'admin'])->users()->attach($admin,['assigned_at'=>now()]);
+        $role=Role::firstOrCreate(['name'=>'quiz_test_author']);
+        $role->permissions()->sync([DB::table('permissions')->where('name','competition.create')->value('id')]);
+        $role->users()->attach($creator,['assigned_at'=>now()]);
+        $base='/api/v1/admin/competitions';
+        $id=$this->actingAs($creator)->postJson($base,[
+            'title'=>'Editable','start_at'=>now('Asia/Ho_Chi_Minh')->addHour()->format('Y-m-d\TH:i'),'max_participants'=>20
+        ])->assertOk()->json('id');
+        $url="$base/$id";
+        $q=['text'=>'One','answer'=>'One','points'=>1,'seconds'=>30,'type'=>'text'];
+        $this->postJson("$url/questions",['questions'=>[$q,$q,$q]])->assertOk();
+        [$a,$b,$c]=array_column($this->getJson($url)->json('questions'),'id');
+        $edit=['edit'=>$b,'questions'=>[['text'=>'Changed']+$q]];
+        $this->postJson("$url/questions",$edit)->assertOk();
+        $this->deleteJson("$url/questions/$a")->assertOk();
+        $this->getJson($url)->assertJsonCount(2,'questions')->assertJsonPath('questions.0.question_text','Changed');
+        $this->actingAs($admin)->postJson($url,['status'=>'open'])->assertOk();
+        $this->actingAs($creator)->postJson("$url/questions",$edit)->assertForbidden();
+        $this->deleteJson("$url/questions/$b")->assertForbidden();
+        $this->actingAs($admin)->deleteJson("$url/questions/$b")->assertOk();
+        $this->travel(2)->hours();
+        $this->postJson("$url/questions",['edit'=>$c,'questions'=>[$q]])->assertOk();
+        $last=$this->getJson($url)->assertJsonCount(1,'questions')->json('questions.0.id');
+        $this->deleteJson("$url/questions/$last")->assertOk();
+        $this->getJson($url)->assertJsonCount(0,'questions');
     }
 }

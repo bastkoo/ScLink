@@ -133,7 +133,7 @@ function Personal({info,member,signedIn}:{info:Profile;member?:string;signedIn:b
      {info.club.logo&&<img src={info.club.logo} alt=""/>}<div><small>Câu lạc bộ</small><strong>{info.club.name}</strong></div><span>Đến CLB →</span>
    </a>}
    {!!info.cups?.length&&<section className="cupShelf"><h2>Tủ cúp Đấu trường Tri thức</h2>
-     <div>{info.cups.map(c=><a href={'/dau-truong/'+c.id} key={c.id} title={c.title}><CupArt type={c.trophy} season={c.season}/><small>{c.title}</small></a>)}</div>
+     <div>{info.cups.map(c=><a href={c.gift?undefined:'/dau-truong/'+c.id} key={(c.gift?'gift':'cup')+c.id} title={c.title}><CupArt type={c.trophy} season={c.season}/><small>{c.title}</small></a>)}</div>
    </section>}
    <MedalShelf years={info.club_years??[]} medals={medals}/>
    <Activity days={info.activity}/>

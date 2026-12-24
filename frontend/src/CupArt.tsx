@@ -4,7 +4,7 @@ import {CircleAlert,X} from 'lucide-react'
 import './cup.css'
 
 export type CupInfo=RoomSizes&{id:number;title:string;trophy:number;season:string;cup_sch:number;cup_beans:number;cup_minutes:number;cup_rules?:string;description?:string}
-export type PrizeCup=Pick<CupInfo,'id'|'title'|'trophy'|'season'>
+export type PrizeCup={gift?:boolean}&Pick<CupInfo,'id'|'title'|'trophy'|'season'>
 const styles=[
  ['Bình minh','#fff39c','#ed9020'],['Đại dương','#90f9ff','#0973cd'],['Hồng ngọc','#ffb3b0','#cc1643'],
  ['Lục bảo','#a5ffe0','#029977'],['Tinh vân','#e3caff','#752cc7'],['Băng hà','#f7fcff','#7b9cce'],
@@ -23,6 +23,8 @@ export function CupArt({type=1,season}:{type?:number;season?:string}){
      <defs>
        <linearGradient id={id}><stop stopColor={dark}/><stop offset=".32" stopColor={light}/><stop offset=".55" stopColor={light}/><stop offset="1" stopColor={dark}/></linearGradient>
        <linearGradient id={id+'g'} x2="0" y2="1"><stop stopColor="#fff6bb"/><stop offset="1" stopColor="#e99622"/></linearGradient>
+       <clipPath id={id+'clip'}><path d={shapes[(type-1)%5]}/></clipPath>
+       <linearGradient id={id+'glint'}><stop stopColor="white" stopOpacity="0"/><stop offset=".44" stopColor="#fffadd" stopOpacity=".85"/><stop offset=".55" stopColor="#fff" stopOpacity=".2"/><stop offset=".72" stopColor="#fff" stopOpacity=".7"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></linearGradient>
      </defs>
      <path d={type>5?'M30 54Q11 50 5 19L30 30M70 54Q89 50 95 19L70 30':'M31 27H10Q10 54 38 55M69 27H90Q90 54 62 55'} stroke="#f4ae35" strokeWidth="6" strokeLinejoin="round" fill="none"/>
      <path d="M45 59H55Q52 77 67 79V85H33V79Q48 77 45 59" fill={'url(#'+id+'g)'}/>
@@ -31,7 +33,8 @@ export function CupArt({type=1,season}:{type?:number;season?:string}){
      <circle cx="50" cy="41" r="13" fill="#23335a" stroke="#ffdf77" strokeWidth="2"/>
      <path d={type===10?'M40 36L46 40 50 33 54 40 60 36 57 48H43Z':'M50 31L53 38 60 39 55 44 56 51 50 47 44 51 45 44 40 39 47 38Z'} fill="#ffe58e"/>
      <rect x="26" y="81" width="48" height="12" rx="4" fill="#223657"/><rect x="35" y="84" width="30" height="6" rx="2" fill="#ffc451"/>
-     <path d="M78 1L81 10 89 13 81 16 78 24 75 16 67 13 75 10Z" fill="#ffdc63"/>
+     <g clipPath={'url(#'+id+'clip)'}><g transform="skewX(-22)"><rect className="cupGlint" x="-32" y="0" width="31" height="80" fill={'url(#'+id+'glint)'}/></g></g>
+     <path className="cupTwinkle" d="M78 1L81 10 89 13 81 16 78 24 75 16 67 13 75 10Z" fill="#ffdc63"/>
    </svg>
    {season&&<b>S{season}</b>}
  </span>

@@ -25,7 +25,7 @@ type Named={id:number;name:string}
 type Member={id:number;username:string;email:string;profile?:{full_name:string|null;avatar:string|null}|null;status:keyof typeof userStatus;user_roles:{role_id:number}[]}
 type Data={
  effect:Effect
- self:number;root:boolean;rights:string[];roles:(Named&{permissions:Named[]})[];permissions:Named[]
+ self:number;root:boolean;contest_admin?:boolean;rights:string[];roles:(Named&{permissions:Named[]})[];permissions:Named[]
  totals:Record<string,number>
  accounts:{total:number;data:Member[];current_page:number;last_page:number}
  reviews:{id:number;content:string;images:string[]}[]
@@ -149,7 +149,7 @@ function QuestionFields({n,remove,q,cup}:{cup?:boolean;n:number;remove?:()=>void
      <div className="adminCols">{letters.map((letter,i)=><label key={letter}>{letter}<input name="option" defaultValue={q?.options[i]?.option_text} required={cup||i<2} placeholder={cup||i<2?'Đáp án':'Không bắt buộc'}/></label>)}</div>
      <label>Đáp án đúng<select name="correct" defaultValue={Math.max(0,q?.options.findIndex(o=>o.is_correct)??0)}>{letters.map((s,i)=><option key={s} value={i}>{s}</option>)}</select></label>
    </>:<label>Đáp án đúng<input required name="answer" defaultValue={q?.answers[0]?.correct_answer}/></label>}
-   {remove&&<button type="button" onClick={remove}>Bỏ câu hỏi</button>}
+   {remove&&<button type="button" className="discardQuestion" onClick={remove}>Bỏ câu đang soạn</button>}
  </fieldset>
 }
 const medalNames={gold:'Vàng',silver:'Bạc',bronze:'Đồng'}
@@ -196,15 +196,15 @@ function QuestionBatch({active,round,cup,count,total,busy,submit}:{active:boolea
  const [keys,setKeys]=useState([1])
  const full=total+keys.length>=100
  function append(amount:number){
-   const first=Math.max(...keys)+1
+   const first=Math.max(0,...keys)+1
    setKeys([...keys,...Array.from({length:Math.min(amount,100-total-keys.length)},(_,i)=>first+i)])
  }
  return <form id={active?'newQuestions':undefined} onSubmit={submit}>
-   {keys.map((k,i)=><QuestionFields cup={cup} key={k} n={count+i+1} remove={keys.length>1?()=>setKeys(keys.filter(id=>id!==k)):undefined}/>)}
+   {keys.map((k,i)=><QuestionFields cup={cup} key={k} n={count+i+1} remove={()=>setKeys(keys.filter(id=>id!==k))}/>)}
    <div className="adminRow">
      <button type="button" disabled={full} onClick={()=>append(1)}>+ Thêm câu hỏi</button>
      {cup&&<button type="button" disabled={full} onClick={()=>append(5)}>+ {Math.min(5,Math.max(0,100-total-keys.length))} câu</button>}
-     <button className="primary" disabled={total+keys.length>100}>{busy?'Đang lưu…':cup?'Lưu '+keys.length+' câu · Vòng '+round:'Lưu câu hỏi'}</button>
+     {keys.length>0&&<button className="primary" disabled={total+keys.length>100}>{busy?'Đang lưu…':cup?'Lưu '+keys.length+' câu · Vòng '+round:'Lưu câu hỏi'}</button>}
    </div>
  </form>
 }
@@ -227,6 +227,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
  const [version,reload]=useState(0)
  const [editing,setEditing]=useState<number>()
  const [stage,selectStage]=useState(1)
+ const [batches,setBatches]=useState<Record<number,number>>({})
  const path='competitions/'+id
  useEffect(()=>{
    const ctrl=new AbortController()
@@ -245,10 +246,21 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
    const edit=e.currentTarget.dataset.edit
    if(await save(path+'/questions',{questions,edit,stage:exam?.contest.format==='cup'?stage:undefined},edit?'Đã sửa câu hỏi.':'Đã thêm câu hỏi vào đề.')){
      setEditing(undefined)
+     if(!edit)setBatches(old=>({...old,[stage]:(old[stage]??0)+1}))
      reload(v=>v+1)
    }
  }
- if(published)return <section className="panel examEditor"><h2>Đã công khai cuộc thi</h2><p>Đề thi đã khóa. {exam?.contest.format==='cup'?'Người chơi có thể ghép nối khi đấu trường mở.':'Người chơi có thể xem lịch và đăng ký.'}</p><a className="examReturn" href={(exam?.contest.format==='cup'?'/dau-truong/':'/cuoc-thi/')+id}>Xem cuộc thi ↗</a></section>
+ async function removeQuestion(qid:number,number:number){
+   if(busy||!confirm('Xóa câu '+number+' khỏi đề đã lưu? Câu trả lời và điểm đã ghi nhận vẫn được giữ.'))return
+   setBusy(true)
+   try{
+     await api('admin/'+path+'/questions/'+qid,'DELETE')
+     successToast('Đã xóa câu hỏi.')
+     reload(v=>v+1)
+   }catch(e){errorToast(message(e))}
+   finally{setBusy(false)}
+ }
+ if(published)return <section className="panel examEditor"><h2>Đã công khai cuộc thi</h2><p>Đề đã được công khai. {exam?.contest.format==='cup'?'Người chơi có thể ghép nối khi đấu trường mở.':'Người chơi có thể xem lịch và đăng ký.'}</p><a className="examReturn" href={(exam?.contest.format==='cup'?'/dau-truong/':'/cuoc-thi/')+id}>Xem cuộc thi ↗</a></section>
  if(error)return <p role="alert">{error}<button onClick={()=>reload(v=>v+1)}>Thử lại</button></p>
  if(!exam)return <Loading/>
 
@@ -277,16 +289,16 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
    <h2>Cài đặt cuộc thi</h2>
    {contest.status==='draft'?<div className="publishContest">
      <div><strong>Bản nháp · Chưa hiển thị công khai</strong>
-       <p>{!exam.questions.length?'Lưu ít nhất một câu hỏi trước khi mở cuộc thi.':canPublish?'Sau khi công khai, đề thi sẽ được khóa và hiển thị theo lịch.':'Người có quyền quản lý cuộc thi cần mở cuộc thi này.'}</p>
+       <p>{!exam.questions.length?'Lưu ít nhất một câu hỏi trước khi mở cuộc thi.':canPublish?'Sau khi công khai, chỉ Admin và Super Admin có thể sửa đề.':'Người có quyền quản lý cuộc thi cần mở cuộc thi này.'}</p>
      </div>
      {canPublish&&<button className="primary" disabled={busy||!exam.questions.length} onClick={async()=>{
-       if(!confirm('Công khai '+exam.questions.length+' câu đã lưu? Nội dung chưa lưu sẽ bị bỏ qua và đề thi sẽ được khóa.'))return
+       if(!confirm('Công khai '+exam.questions.length+' câu đã lưu? Nội dung chưa lưu sẽ bị bỏ qua và chỉ quản trị viên được sửa đề.'))return
        if(await save(path,{status:'open'},'Đã công khai cuộc thi.'))setPublished(true)
      }}>Công khai cuộc thi</button>}
    </div>:contest.status!=='cancelled'&&<a className="examReturn" href="/cuoc-thi">Xem trong danh sách cuộc thi ↗</a>}
 
    <fieldset disabled={busy}>
-   {contest.status!=='draft'&&<p>Chỉ quản trị viên cấp cao nhất được sửa đề đã công khai. Thay đổi không chấm lại các câu đã trả lời.</p>}
+   {contest.status!=='draft'&&<p>Admin và Super Admin có thể sửa đề đã mở. Các phòng đang thi và kết quả đã ghi nhận được giữ nguyên.</p>}
    <details><summary>Thông tin và lịch thi{cup?' · Cúp, giải thưởng và thể lệ':''}</summary>
      <form key={'settings'+version} onSubmit={async e=>{
        e.preventDefault()
@@ -334,10 +346,11 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
          }catch(e){errorToast(message(e))}
          finally{setBusy(false)}
        }}>Sửa câu hỏi và đáp án</button></>}
+     <button type="button" className="discardQuestion" disabled={!!editing&&editing!==q.id} onClick={()=>void removeQuestion(q.id,i+1)}>Xóa câu hỏi</button>
    </li>)}</ol>
    {exam.questions.length<100&&(cup?[1,2,3]:[1]).map(round=>{
      const count=cup?exam.questions.filter(q=>q.stage===round).length:exam.questions.length
-     return <div key={round+'-'+count} hidden={round!==stage}>
+     return <div key={round+'-'+(batches[round]??0)} hidden={round!==stage}>
        <QuestionBatch active={stage===round} round={round} cup={cup} count={count} total={exam.questions.length} busy={busy} submit={add}/>
      </div>
    })}
@@ -371,7 +384,7 @@ function Competitions({data,save}:{data:Data;save:Save}){
  {!data.competitions.length&&<p>Chưa có cuộc thi nào.</p>}
  {data.competitions.map(c=><div className="adminItem" key={c.id}><b>{c.format==='cup'?'Đấu trường S'+c.season+' · ':''}{c.title} · {statuses[c.status]}</b>
    <p>{local(c.start_at)}{c.end_at?' – '+local(c.end_at):''} · {c.question_count} câu</p>
-   <div className="adminRow">{c.status==='draft'||data.root?<a className="configLink" href={'/quan-ly/cuoc-thi/'+c.id+'/cai-dat'}>Cài đặt cuộc thi</a>:<span>Đã khóa đề</span>}
+   <div className="adminRow">{c.status==='draft'||data.root||data.contest_admin?<a className="configLink" href={'/quan-ly/cuoc-thi/'+c.id+'/cai-dat'}>Cài đặt cuộc thi</a>:<span>Đã khóa đề</span>}
    {data.rights.includes('competition.manage')&&<>
     {c.status==='draft'&&<button disabled={!c.question_count} title={!c.question_count?'Cần thêm câu hỏi trước khi mở':undefined} onClick={()=>save('competitions/'+c.id,{status:'open'})}>Mở cuộc thi</button>}
     {(c.status==='draft'||(data.root&&['open','ongoing'].includes(c.status)))&&<button onClick={()=>{if(confirm('Hủy cuộc thi này?'))void save('competitions/'+c.id,{status:'cancelled'})}}>Hủy cuộc thi</button>}

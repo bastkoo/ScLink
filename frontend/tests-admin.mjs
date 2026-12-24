@@ -81,6 +81,11 @@ test('admin tabs, forms and staged publishing',async t=>{
  assert.equal(document.querySelectorAll('.quizFields').length,0)
  await act(()=>root.render(createElement(Admin,{contestId:1})))
  await wait();await wait()
+ const prior=sent.length
+ await click(one('#newQuestions .discardQuestion'))
+ assert.equal(document.querySelectorAll('#newQuestions .quizFields').length,0)
+ assert.equal(sent.length,prior)
+ await click(one('#newQuestions .adminRow button'))
  one('.quizFields textarea').value='Question'
  document.querySelectorAll('[name=option]').forEach((el,i)=>el.value='Answer '+i)
  await submit(one('.quizFields').closest('form'),'competitions/1/questions')

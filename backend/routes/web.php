@@ -87,6 +87,7 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\ManagementController::
         Route::post('admin/missions/{id}', 'toggle')->whereNumber('id');
         Route::post('admin/competitions/{id}/medals','medals')->whereNumber('id');
         Route::post('admin/competitions/{id}/settings','updateContest')->whereNumber('id');
+        Route::delete('admin/competitions/{id}/questions/{question}', 'deleteQuestion')->whereNumber(['id','question']);
         Route::post('admin/competitions/{id}/questions','questions')->whereNumber('id');
         Route::post('admin/reviews','review');
         Route::post('admin/reviews/{id}', 'review')->whereNumber('id');

@@ -6,9 +6,8 @@
 .manage .cupPicker label:has(:checked){border-color:#1265d6;background:#e9f2ff}
 .manage .cupPicker input[type=radio]{position:absolute;left:5px;top:5px;width:15px;height:15px;margin:0;accent-color:#1558c1}
 .cupPicker svg{width:68px}
-.cupCounts,.arenaMembers{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:15px auto}
-.cupCounts b,.arenaMembers span{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:8px 12px;border-radius:20px;background:#edf2fc;color:#395176;overflow-wrap:anywhere}
-.arenaMembers .ready{color:#086249;background:#d9f9e9}
+.cupCounts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:15px auto}
+.cupCounts b{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:8px 12px;border-radius:20px;background:#edf2fc;color:#395176;overflow-wrap:anywhere}
 .cupShelf{padding:18px 22px;background:white;border-radius:18px;border:1px solid #dfe8f6;margin:16px 0}
 .cupShelf h2{font-size:17px;margin:0 0 12px}
 .cupShelf>div{display:flex;gap:16px;overflow:auto}
@@ -34,13 +33,6 @@
 .cupDialog header{display:flex;position:sticky;top:0;justify-content:space-between;align-items:center;background:white;padding:16px 0}
 .cupDialog header h2{font-size:18px;color:#103964;margin:0}
 .cupDialog section p{white-space:pre-wrap;font-size:14px;line-height:1.6;font-weight:400;color:#415475;margin:0 0 14px}
-.arenaSteps{display:flex;list-style:none;padding:0 0 5px;gap:10px;overflow-x:auto;scroll-snap-type:x proximity}
-.arenaSteps li{display:flex;align-items:center;gap:12px;flex:1;min-width:174px;padding:14px;background:white;border:1px solid #d8e6fb;border-radius:16px;scroll-snap-align:center}
-.arenaSteps li>span{display:grid;place-items:center;width:43px;height:43px;border-radius:50%;background:#eef4ff;font-weight:750}
-.arenaSteps small{display:block;font-size:13px;margin-top:4px}
-.arenaSteps .passed{background:#e4fbf3;color:#077355}
-.arenaSteps .active{border-color:#3379e9;color:#1654ba}
-.arenaSteps .lost{background:#fff1f2;color:#ad2641}
 .arenaPanel{padding:clamp(16px,4vw,36px);text-align:center;background:white;border:1px solid #d9e7fa;border-radius:22px}
 .arenaPanel h2{white-space:pre-wrap;overflow-wrap:anywhere;font-size:22px;margin:12px auto}
 .arenaPanel p{color:#546983;margin:10px 0}
@@ -52,12 +44,10 @@
 .arenaOptions b{margin-right:8px;color:#1161be}
 .arenaWinners{border-top:1px solid #e0eaff;margin-top:20px;padding-top:18px}
 .arenaWinners a{display:block;color:#1b58ac;margin:12px 0}
-@media(prefers-reduced-motion:no-preference){.arenaSpin{animation:arenaSpin 1.3s infinite linear}@keyframes arenaSpin{to{transform:rotate(360deg)}}}
 @media(max-width:740px){
  .arenaBanner{grid-template-columns:78px 1fr;gap:12px;padding:16px}
  .arenaBanner>.raceClock,.arenaBanner>.quizWaiting,.arenaTime{grid-column:1/-1;width:100%}
  .arenaOptions{grid-template-columns:1fr}
- .arenaSteps li{min-width:145px;gap:6px;padding:10px;font-size:14px}
 }
 
 .arenaBanner .cupInfo,.arenaBanner .arenaGo{position:relative;z-index:2}
@@ -69,3 +59,89 @@
 .manage .stageTabs button[aria-pressed=true]{background:#e8f2ff;border-color:#3478e4;color:#104cac;box-shadow:inset 0 -3px #3478e4}
 .stageTabs small{font-size:12px}
 @media(max-width:700px){.stageTabs{grid-template-columns:1fr}.manage .stageTabs button{display:flex;justify-content:space-between;flex-wrap:wrap;padding:10px}.cupSizes{gap:6px}}
+.arenaPage{--ink:#1454bb;--mist:#d9f1ff;--flare:#71eaff;--night:#0c317b;--edge:#097794}
+.arenaPage[data-round="2"]{--ink:#066a60;--mist:#d4f9ed;--flare:#77ffce;--night:#073a4d;--edge:#008978}
+.arenaPage[data-round="3"]{--ink:#934415;--mist:#fff0cc;--flare:#ffcd62;--night:#361747;--edge:#a33d48}
+.arenaPage .arenaBanner{overflow:hidden;margin-bottom:0;border-radius:24px 24px 0 0;background:radial-gradient(ellipse at 5% 120%,var(--edge),transparent 54%),linear-gradient(122deg,var(--night),#101d41 60%,var(--edge))}
+.arenaPage .arenaBanner:after{content:"";position:absolute;z-index:-1;inset:0;opacity:.35;background:repeating-radial-gradient(ellipse at 10% 150%,transparent 0 26px,#a5edff55 27px 28px,transparent 29px 46px);mask-image:linear-gradient(0deg,black,transparent 80%)}
+.arenaPage[data-round="2"] .arenaBanner:after{background:linear-gradient(118deg,transparent 10%,#abffe755 22%,transparent 30%,#8dfede 40%,transparent 54%,#90fff666 80%,transparent);filter:blur(8px)}
+.arenaPage[data-round="3"] .arenaBanner:after{background:repeating-conic-gradient(from 20deg at 10% 80%,#ffc45655 0deg,transparent 5deg 14deg);mask-image:linear-gradient(90deg,black,transparent)}
+.arenaPage .arenaPanel{background:linear-gradient(155deg,color-mix(in srgb,var(--mist) 55%,white),white 48%,white 76%,var(--mist));margin-top:16px;overflow:hidden}
+.arenaPage .arenaGo{background:var(--ink);color:white}
+.arenaPage .arenaQuestion,.arenaPage .arenaOptions b{color:var(--ink)}
+.arenaPage .arenaOptions button{background:#ffffffdc;border:1px solid color-mix(in srgb,var(--ink) 22%,white)}
+.arenaPage .arenaOptions button:hover{background:var(--mist);border-color:var(--ink)}
+.arenaSteps{margin:0;padding:18px 0;display:flex;list-style:none;isolation:isolate;background:white;border-radius:0 0 24px 24px;box-shadow:0 6px 22px #102b6010}
+.arenaSteps li{position:relative;flex:1;display:grid;justify-items:center;text-align:center;gap:8px;color:#627490;font-size:15px}
+.arenaSteps li:not(:last-child):before,.arenaSteps li:not(:last-child):after{content:"";position:absolute;top:24px;left:50%;width:100%;height:5px;background:#e1eaf6;z-index:-1}
+.arenaSteps li.passed:before{background:linear-gradient(90deg,#06af84,var(--ink))}
+.arenaSteps li.active:after,.arenaSteps li.passed:after{background:linear-gradient(90deg,transparent 25%,var(--flare),transparent 75%) 0 0/55% 100% no-repeat}
+.arenaSteps li>span{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#eff4fb;box-shadow:0 0 0 6px white;border:2px solid #dfe9f6;font-size:19px;font-weight:800}
+.arenaSteps li>.cupArt svg{width:43px}
+.arenaSteps .active{color:var(--ink)}
+.arenaSteps .active>span{background:var(--mist);border-color:var(--ink)}
+.arenaSteps .passed>span{background:#078762;border-color:#078762;color:white}
+.arenaSteps .passed{color:#077355}
+.arenaSteps .lost>span{background:#ffe5eb;border-color:#df5b74}
+.arenaSteps .lost{color:#ad2641}
+.arenaSteps small{display:block;font-size:12px;margin-top:3px}
+.arenaMembers{display:flex;align-items:flex-start;justify-content:center;gap:14px;flex-wrap:wrap;margin:0 auto 18px;max-height:210px;overflow:auto;padding:8px}
+.arenaPlayer{width:98px;display:grid;justify-items:center;gap:8px}
+.arenaFace{position:relative;display:grid;place-items:center;width:54px;height:54px;border:3px solid white;border-radius:50%;background:var(--mist);color:var(--ink);font-size:21px;font-weight:750;box-shadow:0 0 0 2px #cedbeb,0 4px 10px #14365814}
+.arenaFace img{display:block;width:48px;height:48px;object-fit:cover;border-radius:50%}
+.arenaPlayer strong{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arenaPlayer.ready .arenaFace{box-shadow:0 0 0 2px #00ab77}
+.arenaFace i{position:absolute;bottom:-3px;right:-5px;width:22px;height:22px;display:grid;place-items:center;background:#039963;border:2px solid white;color:white;border-radius:50%}
+.arenaPlayer.empty .arenaFace{background:white;color:#94a9c4;box-shadow:none;border:2px dashed #adc3df}
+.cupLobby .arenaMembers{margin:22px auto 0}
+.arenaRadar{width:114px;height:114px;border-radius:50%;position:relative;margin:4px auto 18px;display:grid;place-items:center;background:repeating-radial-gradient(circle,var(--mist) 0 2px,transparent 3px 14px);border:1px solid var(--mist)}
+.arenaRadar>div{position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 66%,var(--mist) 95%,var(--ink))}
+.arenaRadar>div:after{content:"";position:absolute;top:6px;left:52px;width:10px;height:10px;border-radius:50%;background:var(--ink);box-shadow:0 0 10px var(--ink)}
+.arenaRadar>svg{position:relative;box-sizing:content-box;padding:11px;border-radius:50%;background:var(--ink);color:white}
+.cupGlint{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ .cupArt .cupGlint{animation:metalShine 4.6s ease-in-out infinite}
+ .cupTwinkle{transform-origin:78px 13px;animation:metalStar 4.6s infinite}
+ .arenaRadar>div{animation:arenaSpin 2.8s linear infinite}
+ .arenaSteps li:after{animation:arenaTrail 2.5s linear infinite}
+ .arenaPlayer,.arenaPrompt{animation:arenaArrive .45s cubic-bezier(.2,.9,.3,1.3) both}
+ .arenaFace i{animation:arenaArrive .3s ease-out}
+ .arenaSteps .active>span,.arenaPlayer.empty .arenaFace{animation:arenaHalo 2s ease-in-out infinite}
+ @keyframes metalShine{0%,55%{opacity:0;transform:translateX(0)}60%,85%{opacity:.92}90%,100%{opacity:0;transform:translateX(145px)}}
+ @keyframes metalStar{0%,55%,100%{transform:scale(.8)}80%{transform:scale(1.3) rotate(90deg)}}
+ @keyframes arenaTrail{from{background-position:-120% 0}to{background-position:220% 0}}
+ @keyframes arenaHalo{50%{box-shadow:0 0 0 6px white,0 0 0 11px var(--mist)}}
+ @keyframes arenaArrive{from{opacity:0;transform:translateY(9px) scale(.87)}to{opacity:1;transform:none}}
+ @keyframes arenaSpin{to{transform:rotate(360deg)}}
+}
+@media(max-width:650px){
+ .arenaSteps li{font-size:12px;min-width:0}
+ .arenaSteps small{font-size:11px}
+ .arenaMembers{gap:10px;padding-inline:0}
+ .arenaPlayer{width:calc(25% - 8px);min-width:48px}
+ .arenaPlayer strong{font-size:11px}
+ .arenaFace{width:44px;height:44px}
+ .arenaFace img{width:38px;height:38px}
+}
+
+@media(max-width:650px){
+ .arenaPage{margin-top:14px}
+ .arenaPage .arenaBanner{padding:12px;gap:6px 10px;grid-template-columns:64px minmax(0,1fr)}
+ .arenaPage .arenaBanner h1{font-size:18px;margin:2px 0}
+ .arenaPage .arenaBanner p{font-size:12px;margin:4px 0}
+ .arenaPage .arenaTime{border-top:1px solid #ffffff38;padding-top:8px;font-size:12px}
+ .arenaPage .arenaTime b{flex-basis:auto;font-size:18px}
+ .arenaSteps{padding:12px 0}
+ .arenaSteps li{gap:5px}
+ .arenaSteps li>span{height:40px;width:40px;font-size:16px}
+ .arenaSteps li:not(:last-child):before,.arenaSteps li:not(:last-child):after{top:18px}
+ .arenaSteps li>.cupArt svg{width:34px}
+ .arenaRadar{width:82px;height:82px;margin:0 auto 10px}
+ .arenaRadar>div:after{left:calc(50% - 5px)}
+ .arenaRadar>svg{width:24px;height:24px;padding:8px}
+ .arenaPage .arenaPanel{margin-top:10px}
+ .arenaPanel h2{font-size:18px;margin:6px 0}
+ .cupLobby h2{text-align:center}
+ .cupLobby p{font-size:13px}
+ .cupLobby .arenaMembers{margin-top:10px}
+}
