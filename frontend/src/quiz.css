@@ -104,3 +104,42 @@ a.playerAvatar:is(:hover,:focus-visible) .playerPhoto{outline:2px solid #2168cd;
 .quizPause p{margin:12px 0 24px;color:#45617e}
 .quizPause b{font-variant-numeric:tabular-nums}
 .quizPause progress{display:block;width:80%;margin:16px auto}
+
+.quizLobby{margin-top:16px;text-align:center}
+.quizLobby>strong{color:#08715d}
+.quizLobby .joinQuiz{padding:12px 26px;border-radius:12px;background:#155bd7;color:white;font-weight:700}
+.quizLobby .joinQuiz:hover{background:#1147a9}
+.quizLobby>section{margin-top:24px;padding:20px 0 4px;border-top:1px solid #dae6f5}
+.quizLobby h2{justify-content:space-between;flex-wrap:wrap;font-size:16px}
+.quizLobby h2 span,.quizLobby .morePlayers{color:#184fb2;background:#e7f1ff;border-radius:20px;padding:6px 12px;font-size:14px}
+.quizRoster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),116px));justify-content:center;gap:12px 4px;margin:16px 0}
+.quizRoster .playerAvatar{display:flex;align-items:center;flex-direction:column;gap:8px;min-width:0;text-decoration:none;color:#173760;padding:8px 3px;border-radius:14px}
+.quizRoster .playerAvatar:hover,.quizRoster .playerAvatar:focus-visible{background:#e9f3ff}
+.quizRoster .playerPhoto{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;overflow:hidden;background:#dcecff;color:#164fac;font-weight:700;font-size:21px;box-shadow:0 0 0 2px white,0 0 0 3px #c7dcfa}
+.quizRoster .playerPhoto img{width:54px;height:54px;object-fit:cover}
+@media(max-width:520px){.quizRoster{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.quizResults.upcomingQuiz{width:min(1180px,94%);margin:clamp(16px,3vw,36px) auto}
+.upcomingQuiz .quizBoard{padding:0;background:white;border-radius:22px;overflow:hidden}
+.upcomingQuiz .quizLobby{margin:0}
+.quizWelcome{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,42%);align-items:center;gap:20px 36px;padding:clamp(24px,4vw,48px);text-align:left;background:radial-gradient(ellipse at right top,#cde6ff,transparent 62%),linear-gradient(120deg,#f6fbff,#eaf4ff)}
+.quizKind,.startCaption{display:flex;align-items:center;gap:8px;color:#1556b3;font-size:14px;font-weight:700}
+.quizIntro h1{margin:12px 0 0;font-size:clamp(28px,3.4vw,42px);letter-spacing:-.025em;line-height:1.18;color:#102e56}
+.quizIntro p{white-space:pre-wrap;line-height:1.6;color:#426082;margin:10px 0 0}
+.quizJoin{grid-column:1;color:#08685e;font-weight:700}
+.quizStart{grid-area:1/2/3/3;text-align:center;font-variant-numeric:tabular-nums}
+.startCaption{justify-content:center;margin-bottom:14px;font-size:16px}
+.startUnits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1vw,12px)}
+.startUnits>div{display:grid;gap:5px;background:#fff;border:1px solid #d2e5fd;border-radius:16px;padding:16px 0;box-shadow:0 5px 14px #2964ad0a}
+.startUnits b{font-size:clamp(24px,3vw,36px);line-height:1.15;color:#144fae}
+.startUnits span{font-size:13px;color:#46607b;font-weight:550}
+.upcomingQuiz .quizLobby>section{margin:0;padding:clamp(18px,3vw,36px)}
+.upcomingQuiz .quizLobby h2{margin:0;justify-content:space-between}
+.upcomingQuiz .quizRoster{margin:20px 0 0;justify-content:start}
+@media(max-width:760px){
+ .quizWelcome{grid-template-columns:100%;text-align:center;padding:24px 16px;gap:20px}
+ .quizKind,.upcomingQuiz .quizRoster{justify-content:center}
+ .quizStart{grid-area:auto;width:min(100%,380px);margin:auto}
+ .startUnits>div{padding:12px 0;border-radius:12px}
+ .quizJoin .joinQuiz{width:min(100%,380px)}
+}

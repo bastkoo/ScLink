@@ -120,7 +120,23 @@ class QuizController extends Controller
             CompetitionAwards::distribute(contest: $id);
         }
         $user = $request->user();
-        $rows = CompetitionAwards::standings($race)->map(function ($row) use ($user) {
+        $upcoming = ! $ended && now('UTC')->lt($race->start_at);
+        $lobby = [];
+        if ($upcoming) {
+            $entries = DB::table('competition_registrations as r')
+                ->where('r.competition_id', $id)->where('r.status', 'registered');
+            $count = $entries->count();
+            $players = $entries->join('users as u', 'u.id', '=', 'r.user_id')
+                ->leftJoin('user_profiles as p', 'p.user_id', '=', 'u.id')
+                ->when($user, fn ($query) => $query->orderByRaw('CASE WHEN r.user_id = ? THEN 0 ELSE 1 END', [$user->id]))
+                ->orderBy('r.registered_at')->orderBy('r.user_id')
+                ->limit(min($race->max_participants, max(24, $request->integer('limit', 24))))
+                ->get(['r.user_id', 'u.username as name', 'p.avatar'])
+                ->map(fn ($player) => (array) $player + ['mine' => $player->user_id === $user?->id]);
+            $lobby = ['players' => $players, 'occupied' => $count, 'capacity' => $race->max_participants,
+                'signedIn' => $user !== null, 'open' => $race->status === 'open'];
+        }
+        $rows = $upcoming ? [] : CompetitionAwards::standings($race)->map(function ($row) use ($user) {
             $row['mine'] = $row['user_id'] === $user?->id;
 
             return $row;
@@ -131,7 +147,8 @@ class QuizController extends Controller
 
         return [
             'title' => $race->title, 'ended' => $ended,
-            'upcoming' => ! $ended && now('UTC')->lt($race->start_at),
+            'upcoming' => $upcoming,
+            ...$lobby,
             'serverTime' => now()->getTimestampMs(),
             'end' => Carbon::parse($race->end_at, 'UTC')->toIso8601String(),
             'start' => Carbon::parse($race->start_at, 'UTC')->toIso8601String(),

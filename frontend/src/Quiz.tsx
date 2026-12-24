@@ -1,7 +1,7 @@
 import { useExamProtection } from './useExamProtection'
 import {errorToast} from './feedback'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {Trophy,Crown,Music2,Volume2,VolumeX} from 'lucide-react'
+import {Trophy,Crown,Clock3,Music2,Volume2,VolumeX} from 'lucide-react'
 import {api,message} from './feedApi'
 import {celebrate,useQuizSound} from './quizEffects'
 import './quiz.css'
@@ -15,11 +15,19 @@ const clock=(s:number)=>{
 }
 
 const boardInterval=60_000
-type Board={end:string;serverTime:number;upcoming:boolean;registered:boolean;start:string;description:string|null;rows:Row[];title:string;ended:boolean}
+type Player=Pick<Row,"user_id"|"name"|"avatar"|"mine">
+type Board={players?:Player[];occupied:number;capacity:number;signedIn:boolean;open:boolean;end:string;serverTime:number;upcoming:boolean;registered:boolean;start:string;description:string|null;rows:Row[];title:string;ended:boolean}
 function useBoard(id:number,refresh=false,once=false){
  const [data,setData]=useState<Board>()
  const [error,setError]=useState('')
  const [retry,setRetry]=useState(0)
+ const [limit,setLimit]=useState(24)
+ const refreshBoard=useCallback(()=>setRetry(n=>n+1),[])
+ useEffect(()=>{
+   if(once)return
+   window.addEventListener('account-change',refreshBoard)
+   return ()=>window.removeEventListener('account-change',refreshBoard)
+ },[once,refreshBoard])
  useEffect(()=>{
    const ctrl=new AbortController()
    let timer:number
@@ -29,7 +37,7 @@ function useBoard(id:number,refresh=false,once=false){
      window.clearTimeout(timer)
      loading=true
      try{
-       const next=await api<Board>('competitions/'+id+'/board','GET',undefined,ctrl.signal)
+       const next=await api<Board>('competitions/'+id+'/board?limit='+limit,'GET',undefined,ctrl.signal)
        if(ctrl.signal.aborted)return
        setData(next);setError('')
        if(once||next.ended)return
@@ -47,15 +55,15 @@ function useBoard(id:number,refresh=false,once=false){
    }
    void update()
    return ()=>{ctrl.abort();window.clearTimeout(timer)}
- },[id,refresh,once,retry])
- return {data,warning:error&&<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Thử lại</button></p>}
+ },[id,refresh,once,retry,limit])
+ return {data,refreshBoard,more:()=>setLimit(n=>n+24),warning:error&&<p role="alert">{error} <button onClick={()=>setRetry(n=>n+1)}>Thử lại</button></p>}
 }
 
-function PlayerAvatar({row}:{row:Row}){
+function PlayerAvatar({row}:{row:Player}){
  const [failed,setFailed]=useState(false)
  const label=row.name+(row.mine?' (bạn)':'')
  return <a className="playerAvatar" href={'/trang-ca-nhan/'+row.user_id} aria-label={label} title={label}>
-   <span className="playerPhoto" aria-hidden="true">{row.avatar&&!failed?<img src={row.avatar} alt="" onError={()=>setFailed(true)}/>:row.name.slice(0,1).toUpperCase()}</span>
+   <span className="playerPhoto" aria-hidden="true">{row.avatar&&!failed?<img loading="lazy" src={row.avatar} alt="" onError={()=>setFailed(true)}/>:row.name.slice(0,1).toUpperCase()}</span>
    <strong className="playerName">{label}</strong>
  </a>
 }
@@ -116,16 +124,62 @@ export function StartRing({seconds}:{seconds:number}){
 }
 
 function Waiting({data}:{data:Board}){
- const [seconds,setSeconds]=useState<number>()
+ const remaining=Date.parse(data.start)-data.serverTime
+ const [seconds,setSeconds]=useState(()=>Math.ceil(remaining/1000))
  useEffect(()=>{
-   const deadline=Date.now()+Date.parse(data.start)-(data.serverTime||Date.now())
-   function tick(){setSeconds(Math.ceil((deadline-Date.now())/1000))}
+   const deadline=performance.now()+remaining
+   let timer:number
+   function tick(){
+     const ms=deadline-performance.now()
+     const left=Math.max(0,Math.ceil(ms/1000))
+     setSeconds(left)
+     if(left)timer=window.setTimeout(tick,ms-(left-1)*1000+5)
+   }
    tick()
-   const timer=setInterval(tick,250)
-   return ()=>clearInterval(timer)
- },[data])
- if(seconds===undefined||seconds>60)return <p>Bắt đầu lúc {new Date(data.start).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</p>
- return seconds>0?<div className="quizWaiting">Cuộc thi bắt đầu sau<StartRing seconds={seconds}/></div>:<p>Đang mở cuộc thi…</p>
+   return ()=>window.clearTimeout(timer)
+ },[remaining])
+ const units=[Math.floor(seconds/86400),Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60]
+ return <div className="quizStart">
+   {seconds>0?<><div className="startCaption"><Clock3 size={18}/> Bắt đầu sau</div>
+     {seconds<=60?<StartRing seconds={seconds}/>:<div className="startUnits" role="timer">
+       {units.map((value,i)=><div key={i}><b>{String(value).padStart(2,'0')}</b><span>{['Ngày','Giờ','Phút','Giây'][i]}</span></div>)}
+     </div>}
+   </>:<strong>Đang mở cuộc thi…</strong>}
+ </div>
+}
+
+function Registration({id,data,refresh,more}:{id:number;data:Board;refresh:()=>void;more:()=>void}){
+ const [saving,setSaving]=useState(false)
+ const players=data.players??[]
+ async function register(){
+   if(!data.signedIn){window.dispatchEvent(new Event('scholink-login'));return}
+   if(saving)return
+   setSaving(true)
+   try{
+     await api('competitions/'+id+'/register','POST')
+     window.dispatchEvent(new Event('daily-refresh'))
+   }catch(e){errorToast(message(e))}
+   finally{refresh();setSaving(false)}
+ }
+ return <div className="quizLobby">
+   <header className="quizWelcome">
+     <div className="quizIntro">
+       <div className="quizKind"><Trophy size={17}/> Cuộc thi vui</div>
+       <h1>{data.title}</h1>
+       {data.description&&<p>{data.description}</p>}
+     </div>
+     <Waiting data={data}/>
+     <div className="quizJoin">
+   {data.registered?<strong role="status">Bạn đã đăng ký</strong>:!data.open?'Đã đóng đăng ký':data.occupied>=data.capacity?'Đã đủ người tham gia':
+     <button className="joinQuiz" disabled={saving} onClick={register}>{saving?'Đang đăng ký…':'Đăng ký ngay'}</button>}
+     </div>
+   </header>
+   <section aria-label="Người đã đăng ký">
+     <h2>Đã đăng ký <span>{data.occupied} / {data.capacity}</span></h2>
+     {players.length?<div className="quizRoster">{players.map(row=><PlayerAvatar key={row.user_id} row={row}/>)}</div>:<p>Chưa có người đăng ký.</p>}
+     {players.length<data.occupied&&<button className="morePlayers" onClick={more}>Xem thêm</button>}
+   </section>
+ </div>
 }
 
 export default function Quiz({id,board}:{id:number;board:boolean}){
@@ -137,7 +191,7 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
  const [error,setError]=useState('')
  const [busy,setBusy]=useState(false)
  const [reload,setReload]=useState(0)
- const {data,warning}=useBoard(id,score!==undefined)
+ const {data,warning,refreshBoard,more}=useBoard(id,score!==undefined)
  const warned=useRef('')
  const finished=useRef(false)
  const duration=paper?.duration??paper?.seconds??0
@@ -208,16 +262,12 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
    catch(e){errorToast(message(e))}
    finally{setBusy(false)}
  }
- if(data?.ended||(!playing&&score===undefined))return <main className="quizResults">
+ if(data?.ended||(!playing&&score===undefined))return <main className={data?.upcoming?"quizResults upcomingQuiz":"quizResults"}>
    <article className="quizBoard">
-     <h1>{data?.title||'Chi tiết cuộc thi'}</h1>
+     {!data?.upcoming&&<h1>{data?.title||'Chi tiết cuộc thi'}</h1>}
      {score!==undefined&&<p className="quizScore">Chúc mừng bạn đã hoàn thành cuộc thi! · {score} điểm</p>}
      {warning}
-     {!data?!warning&&<p>Đang tải…</p>:data.upcoming?<section>
-       <p>{data.description}</p>
-       <Waiting data={data}/>
-       {data.registered?<strong>Đã đăng ký</strong>:<a href="/cuoc-thi">Xem danh sách để đăng ký</a>}
-     </section>:<>
+     {!data?!warning&&<p>Đang tải…</p>:data.upcoming?<Registration id={id} data={data} refresh={refreshBoard} more={more}/>:<>
        {data.ended&&<Podium rows={data.rows}/>}
        {(!data.ended||data.rows.length>0)&&<h2><Trophy size={21}/> {data.ended?'Bảng xếp hạng TOP 15':'Bảng xếp hạng'}</h2>}
        {data.rows.length?<Ranking rows={data.ended?data.rows.slice(0,15):data.rows}/>:!data.ended&&<p>Chưa có người vào thi.</p>}
