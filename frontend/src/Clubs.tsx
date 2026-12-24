@@ -1,3 +1,5 @@
+import {cachedRead,client} from './queries'
+import {thumbnail} from './thumbnail'
 import {successToast,errorToast,redirectWithSuccess} from './feedback'
 import ClubRewards from './ClubRewards'
 import ClubMeeting from './ClubMeeting'
@@ -31,7 +33,7 @@ export function ClubLogo({club}:{club:Club}){
 }
 
 function Portrait({m}:{m:Member}){
- return m.avatar?<img className="clubPhoto" alt="" src={m.avatar}/>:<span className="clubPhoto">{username(m)[0].toUpperCase()}</span>
+ return m.avatar?<img className="clubPhoto" alt="" src={thumbnail(m.avatar)}/>:<span className="clubPhoto">{username(m)[0].toUpperCase()}</span>
 }
 
 function LogoPicker(){
@@ -68,7 +70,9 @@ function ClubForm({submit}:{submit:(e:FormEvent<HTMLFormElement>)=>void}){
 }
 
 export default function Clubs({id}:{id?:number}){
- const [data,setData]=useState<Data>()
+ const path=id?'clubs/'+id:'clubs'
+ // Show the directory immediately, but always recheck points and membership.
+ const [data,setData]=useState<Data|undefined>(()=>id?undefined:client.getQueryData<Data>(['clubs','clubs?page=1&q=']))
  const [page,setPage]=useState(1)
  const [query,setQuery]=useState('')
  const [create,setCreate]=useState(false)
@@ -81,7 +85,6 @@ export default function Clubs({id}:{id?:number}){
  const [showRewards,setShowRewards]=useState(false)
  const rules=useRef<HTMLDialogElement>(null)
 
- const path=id?'clubs/'+id:'clubs'
  useEffect(()=>{
    function changed(){setData(undefined);setCreate(false);setPanel('posts');setWriting(false);setEditorReady(false);refresh(n=>n+1)}
    window.addEventListener('account-change',changed)
@@ -89,7 +92,8 @@ export default function Clubs({id}:{id?:number}){
  },[])
  useEffect(()=>{
    const ctrl=new AbortController()
-   api<Data>(path+'?page='+page+'&q='+encodeURIComponent(query),'GET',undefined,ctrl.signal)
+   const url=path+'?page='+page+'&q='+encodeURIComponent(query)
+   cachedRead('clubs',url,0,signal=>api<Data>(url,'GET',undefined,signal))
      .then(d=>{
        if(ctrl.signal.aborted)return
        setData(d);setError('')

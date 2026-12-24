@@ -1,3 +1,4 @@
+import {thumbnail} from './thumbnail'
 import {successToast,errorToast} from './feedback'
 import RoleLabel from './RoleLabel'
 import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from 'react'
@@ -8,7 +9,7 @@ import RandomRoom from './RandomRoom'
 import Loading from './Loading'
 import './chat.css'
 
-type Peer={club_id?:number;me?:number;chat_read?:number;role_label?:string|null;blocked?:boolean;restricted?:boolean;id:number;username:string;full_name:string|null;avatar:string|null;unread?:number;content?:string;created_at?:string;sender_id?:number}
+type Peer={online?:boolean;club_id?:number;me?:number;chat_read?:number;role_label?:string|null;blocked?:boolean;restricted?:boolean;id:number;username:string;full_name:string|null;avatar:string|null;unread?:number;content?:string;created_at?:string;sender_id?:number}
 type Line={author?:string;seen:boolean;id:number;sender_id:number;content:string|null;created_at:string}
 type History={members?:Peer[];peer:Peer;items:Line[];more:boolean}
 const stickers=[
@@ -32,7 +33,7 @@ function Badge({i}:{i:number}){
 }
 const name=(p:Peer)=>p.full_name||p.username
 function Avatar({peer}:{peer:Peer}){
- return <span className="chatFace">{peer.avatar?<img src={peer.avatar} alt=""/>:name(peer).slice(0,1).toUpperCase()}</span>
+ return <span className="chatFace" data-online={peer.online||undefined}>{peer.avatar?<img src={thumbnail(peer.avatar)} alt=""/>:name(peer).slice(0,1).toUpperCase()}</span>
 }
 function localDate(date:string){
  return new Date(date.includes('T')?date:date.replace(' ','T')+'Z')
@@ -166,7 +167,7 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
    void refresh()
    window.addEventListener('chat-update',refresh)
    document.addEventListener('visibilitychange',refresh)
-   const timer=setInterval(refresh,live?45000:4000)
+   const timer=setInterval(refresh,live?60000:4000)
    return ()=>{ctrl.abort();clearInterval(timer);window.removeEventListener('chat-bottom',bottom);window.removeEventListener('social-update',refresh);window.removeEventListener('chat-seen',seen);window.removeEventListener('chat-update',refresh);document.removeEventListener('visibilitychange',refresh)}
  },[path,id,live,group])
  async function older(){
@@ -185,7 +186,7 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
  const stamps=timeGroups(lines)
  return <section className="chatRoom">
    <header><button aria-label="Danh sách trò chuyện" onClick={back}><ArrowLeft/></button>
-     {peer&&<a href={group?'/clb/'+peer.club_id:'/trang-ca-nhan/'+id}><Avatar peer={peer}/><div><b>{name(peer)}<RoleLabel role={peer.role_label}/></b><small>{group?'Nhóm CLB · '+members.length+' thành viên':'@'+peer.username}</small></div></a>}
+     {peer&&<a href={group?'/clb/'+peer.club_id:'/trang-ca-nhan/'+id}><Avatar peer={peer}/><div><b>{name(peer)}<RoleLabel role={peer.role_label}/></b><small>{group?'Nhóm CLB · '+members.length+' thành viên':peer.online?'Đang hoạt động · @'+peer.username:'@'+peer.username}</small></div></a>}
      {peer&&!group&&<details className="peerMenu" onBlur={e=>{
        if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
      }} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
@@ -276,7 +277,7 @@ export default function Chat(){
    }
    function pop(){setId(selected())}
    const first=setTimeout(load,query?220:0)
-   const timer=setInterval(load,live?45000:4000)
+   const timer=setInterval(load,live?60000:4000)
    const events=['social-update','chat-update','chat-list','chat-offline']
    events.forEach(evt=>window.addEventListener(evt,load))
    window.addEventListener('popstate',pop)

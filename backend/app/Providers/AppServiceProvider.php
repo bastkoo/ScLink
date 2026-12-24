@@ -9,6 +9,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        \Illuminate\Support\Facades\DB::listen(\App\Services\ReadCache::written(...));
+
         // Limit OPcache to artisan serve on Windows. Respect existing PHP configuration.
         if (PHP_OS_FAMILY === 'Windows' && $this->app->environment('local')
             && $this->app->runningConsoleCommand('serve')

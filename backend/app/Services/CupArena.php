@@ -31,11 +31,11 @@ class CupArena
     {
         self::settle($user);
 
-        return DB::table('cup_entries as e')->join('competitions as c','c.id','=','e.competition_id')
+        return ReadCache::get('shelf', 'cups:'.$user, 1800, fn () => DB::table('cup_entries as e')->join('competitions as c','c.id','=','e.competition_id')
             ->where(['e.user_id'=>$user,'e.status'=>'winner'])->latest('c.end_at')
             ->get(['c.id','c.title','c.season','c.trophy'])
             ->concat(DB::table('cup_gifts')->where('user_id',$user)->latest('id')
-                ->select('id','title','season','trophy')->selectRaw('true as gift')->get());
+                ->select('id','title','season','trophy')->selectRaw('true as gift')->get()));
     }
 
     private static function players($entries)
@@ -84,6 +84,7 @@ class CupArena
                 $stage = (int) ($input['stage'] ?? 1);
                 if ($action === 'cancel' && $entry?->status === 'waiting' && $entry->stage === $stage) {
                     self::entries($id)->where(['user_id'=>$uid,'stage'=>$stage,'status'=>'waiting'])->delete();
+                    LiveUpdates::arena($id, self::entries($id)->where(['stage'=>$stage,'status'=>'waiting'])->where('seen_ms','>=',$now-12000)->pluck('user_id')->all());
                     $entry = $mine();
                 }
                 $eligible = ! $entry ? 1 : ($entry->status === 'passed' ? $entry->stage+1 : null);
@@ -95,7 +96,9 @@ class CupArena
                     $entry = $mine();
                 }
                 if ($entry && in_array($entry->status,['waiting','playing'])) {
-                    self::entries($id)->where(['user_id'=>$uid,'stage'=>$entry->stage])->update(['seen_ms'=>$now]);
+                    if ($entry->status === 'waiting' && $entry->seen_ms < $now-2000) {
+                        self::entries($id)->where(['user_id'=>$uid,'stage'=>$entry->stage])->update(['seen_ms'=>$now]);
+                    }
                     if ($entry->status === 'playing') {
                         $room = DB::table('cup_rooms')->find($entry->room_id);
                         self::advance($room,$now,$uid,$input);
@@ -108,10 +111,16 @@ class CupArena
                         if ($players->count() === $size) {
                             $room = DB::table('cup_rooms')->insertGetId(['competition_id'=>$id,'stage'=>$entry->stage,'opened_ms'=>$now+self::COUNTDOWN_MS]);
                             $pool->whereIn('user_id',$players)->update(['room_id'=>$room,'status'=>'playing']);
+                            LiveUpdates::arena($id, $players->all());
                         }
                         $result['queued'] = $players->count();
                         if ($players->count() < $size) {
-                            $result['lobby'] = self::players($pool->orderByRaw('cup_entries.user_id = ? DESC',[$uid])->orderBy('cup_entries.user_id'));
+                            $result['lobby'] = LiveUpdates::lobby($id, $entry->stage, $players->all(),
+                                fn () => self::players($pool->orderBy('cup_entries.user_id')))
+                                ->sortByDesc(fn ($player) => $player->id === $uid)->values();
+                            if ($action === 'join') {
+                                LiveUpdates::arena($id, $players->all());
+                            }
                         }
                     }
                 }
@@ -183,6 +192,7 @@ class CupArena
                     'value'=>$value,'spent_ms'=>$elapsed,'points'=>$points]);
                 (clone $members)->where('user_id',$uid)->incrementEach(['score'=>$points,'spent_ms'=>$elapsed]);
                 $answered->push($uid);
+                LiveUpdates::arena($room->competition_id, (clone $members)->where('user_id', '<>', $uid)->pluck('user_id')->all());
             }
             $complete = $answered->count() === $members->count();
             if (! $complete && $elapsed < $limit) {

@@ -1,3 +1,4 @@
+import {written} from './queries'
 export const types = ['', 'qa', 'chat', 'confession']
 export interface Entry {
   club?:{id:number;name:string;logo:string|null}|null
@@ -53,7 +54,8 @@ export async function api<T>(path: string, method = 'GET', body?: FormData|Recor
   }
   const json=body&&!(body instanceof FormData)
   if(json)headers['Content-Type']='application/json'
-  const response = await fetch('/api/v1/' + path, {method, body:json?JSON.stringify(body):body as FormData|undefined, signal, headers, cache: 'no-store'})
+  const response = await fetch('/api/v1/' + path, {method, body:json?JSON.stringify(body):body as FormData|undefined, signal, headers, cache: method==='GET'&&path==='curriculum'?'default':'no-store'})
+  if(response.ok&&method!=='GET')written(path)
   if (response.ok&&((method==='POST'&&/^posts(\/\d+\/comments)?$/.test(path))||(method==='PUT'&&path.endsWith('/like'))))window.dispatchEvent(new Event('daily-refresh'))
   if(response.status===401&&(path==='posts'||path==='confessions')&&method==='POST')window.dispatchEvent(new Event('scholink-login'))
   if (response.status === 401) throw new Error('Hãy đăng nhập để xem nội dung này.')

@@ -10,16 +10,16 @@ export type User = {birthdayToday?:boolean;rights?:string[];username:string; ava
   title?:string|null; sch?:number; hearts?:number}
 export type AccountProps = {onUser?:(user:User|null)=>void}
 type Mode = 'login'|'register'
-async function request(action:string, body?:FormData) {
+async function request(action:string, body?:FormData,signal?:AbortSignal) {
   const response = await fetch('/api/v1/auth/'+action, {
-    method: body ? 'POST' : 'GET', body, headers:{Accept:'application/json'},cache:'no-store',
+    method: body ? 'POST' : 'GET', body, signal, headers:{Accept:'application/json'},cache:'no-store',
   })
   const data = await response.json()
   if(response.status===419)rememberToken('')
   if(!response.ok) throw new Error(response.status===429 ? 'Thử quá nhiều lần. Hãy đợi một phút.' :
     response.status===419 || response.status===409 ? 'Phiên đã thay đổi. Hãy tải lại trang.' :
     data.errors ? String(Object.values(data.errors)[0]) : 'Không thể kết nối máy chủ.')
-  rememberToken(data.csrf)
+  if(!signal?.aborted)rememberToken(data.csrf)
   return data
 }
 async function celebrate(){
@@ -39,7 +39,7 @@ export default function Account({onUser}:AccountProps){
  useEffect(()=>{
    const controller=new AbortController()
    const timer=setTimeout(()=>{
-   request('session').then(data=>{if(!controller.signal.aborted){setUser(data.user);onUser?.(data.user)}})
+   request('session',undefined,controller.signal).then(data=>{if(!controller.signal.aborted){setUser(data.user);onUser?.(data.user)}})
     .catch(()=>{if(!controller.signal.aborted){onUser?.(null);errorToast('Chưa kết nối được máy chủ. Hãy tải lại trang.')}})
    },0)
    return ()=>{clearTimeout(timer);controller.abort()}

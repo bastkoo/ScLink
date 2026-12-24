@@ -45,7 +45,7 @@ class PetCare
         $sch = self::sch($id);
 
         return ['pet' => $pet, 'beans' => self::balance($id), 'unlock' => self::UNLOCK, 'sch' => $sch,
-            'owned' => $owned, 'choices' => DB::table('pets')->whereNotIn('id', $owned->pluck('id'))->orderBy('id')->get(['id', 'name', 'species', 'level_two', 'level_three'])];
+            'owned' => $owned, 'choices' => ReadCache::get('pets', 'pet-catalog', 86400, fn () => DB::table('pets')->orderBy('id')->get(['id', 'name', 'species', 'level_two', 'level_three']))->whereNotIn('id', $owned->pluck('id'))->values()];
     }
 
     public static function grant(int $id, int $amount, string $reference): bool

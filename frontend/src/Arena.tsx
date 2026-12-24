@@ -1,3 +1,5 @@
+import {arenaLive,connectChat} from './live'
+import {thumbnail} from './thumbnail'
 import { useExamProtection } from './useExamProtection'
 import {useArenaAudio} from './useArenaAudio'
 import {roomSizes} from './roomSizes'
@@ -16,7 +18,7 @@ function PlayerChip({player,ready=false}:{player:Player;ready?:boolean}){
  const [failed,fail]=useState(false)
  return <div className={'arenaPlayer'+(ready?' ready':'')} title={player.username}>
    <div className="arenaFace">
-     {player.avatar&&!failed?<img alt="" src={player.avatar} onError={()=>fail(true)}/>:player.username.slice(0,1).toUpperCase()}
+     {player.avatar&&!failed?<img alt="" src={thumbnail(player.avatar)} onError={()=>fail(true)}/>:player.username.slice(0,1).toUpperCase()}
      {ready&&<i aria-label="Đã trả lời" role="img"><Check strokeWidth={3.5} size={14}/></i>}
    </div>
    <strong>{player.username}</strong>
@@ -121,7 +123,7 @@ export default function Arena({id}:{id:number}){
      const status=d.stages.at(-1)?.status
      if(!d.ended){
        const delay=d.now<d.start?Math.min(30000,d.start-d.now+50):
-         status==='waiting'?700:status==='playing'?(d.question?1300:650):30000
+         status==='waiting'?(arenaLive()?3500:700):status==='playing'?(arenaLive()?4000:d.question?1300:650):30000
        const boundary=d.room?(d.room.opens>d.now?d.room.opens:d.room.until):d.end
        next.current=window.setTimeout(()=>void sync(),Math.max(100,Math.min(delay,boundary-d.now+40)))
      }
@@ -130,15 +132,27 @@ export default function Arena({id}:{id:number}){
      if(body)errorToast(message(e))
      else fail(message(e))
      next.current=window.setTimeout(()=>void sync(),3000)
-   }finally{if(!ctrl.signal.aborted)setBusy(false)}
+   }finally{if(!ctrl.signal.aborted){active.current=null;setBusy(false)}}
  },[id])
  useEffect(()=>{
+   let hint=0
+   function wake(event?:Event){
+     if(event instanceof CustomEvent&&event.detail!==id)return
+     clearTimeout(hint)
+     hint=window.setTimeout(()=>{
+       if(active.current){wake();return}
+       void load()
+     },100)
+   }
+   window.addEventListener('arena-update',wake)
+   window.addEventListener('arena-connection',wake)
    const init=window.setTimeout(()=>void load(),0)
    const timer=window.setInterval(()=>setNow(Date.now()+offset.current),100)
    const refresh=()=>{if(!document.hidden)retry(n=>n+1)}
    window.addEventListener('account-change',refresh)
-   return ()=>{window.removeEventListener('account-change',refresh);clearTimeout(init);clearTimeout(next.current);clearInterval(timer);active.current?.abort()}
- },[load,version])
+   return ()=>{window.removeEventListener('arena-update',wake);window.removeEventListener('arena-connection',wake);clearTimeout(hint);window.removeEventListener('account-change',refresh);clearTimeout(init);clearTimeout(next.current);clearInterval(timer);active.current?.abort()}
+ },[load,version,id])
+ useEffect(()=>data?.signedIn?connectChat():undefined,[data?.signedIn])
  const sound=useArenaAudio(data,now)
  const current=data?.stages.at(-1)
  const won=current?.status==='winner'

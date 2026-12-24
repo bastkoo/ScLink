@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ReadCache;
+
 use App\Models\Post;
 use App\Services\Hashtags;
 use App\Services\Daily;
@@ -162,19 +164,27 @@ class FeedController extends Controller
             throw $error;
         }
 
+        \App\Jobs\WarmCommunity::schedule($current->post_type === 'qa' ? $post : null);
         return response()->json($this->present($this->posts()->findOrFail($post)));
     }
 
     public function curriculum()
     {
-        $subjects = DB::table('grade_subjects as gs')
-            ->join('subjects as s', 's.code', '=', 'gs.subject_code')
-            ->orderBy('s.name')->get(['gs.grade', 's.code', 's.name'])->groupBy('grade');
+        $grades = ReadCache::get('school', 'curriculum', 86400, function () {
+            $subjects = DB::table('grade_subjects as gs')
+                ->join('subjects as s', 's.code', '=', 'gs.subject_code')
+                ->orderBy('s.name')->get(['gs.grade', 's.code', 's.name'])->groupBy('grade');
 
-        return DB::table('grades')->orderBy('grade')->get()->map(fn ($grade) => [
-            'grade' => $grade->grade, 'name' => $grade->name,
-            'subjects' => $subjects->get($grade->grade, collect())->map(fn ($s) => ['code' => $s->code, 'name' => $s->name]),
-        ]);
+            return DB::table('grades')->orderBy('grade')->get()->map(fn ($grade) => [
+                'grade' => $grade->grade, 'name' => $grade->name,
+                'subjects' => $subjects->get($grade->grade, collect())->map(fn ($s) => ['code' => $s->code, 'name' => $s->name]),
+            ]);
+        });
+        $response = response()->json($grades)->setPrivate()->setMaxAge(86400);
+        $response->setEtag(hash('sha256', $response->getContent()));
+        $response->isNotModified(request());
+
+        return $response;
     }
 
     private function classification(Request $request, string $type): array
@@ -214,40 +224,61 @@ class FeedController extends Controller
         $tag = mb_strtolower($request->input('tag') ?? '');
         $base = Hashtags::yearPosts()->whereIn('p.post_type',['qa','chat','confession']);
         $rankings = $request->boolean('hot') ? \App\Services\HomeRankings::get() : null;
-        $rank = $rankings['tags'] ?? (clone $base)->selectRaw('h.tag, count(*) as total')->groupBy('h.tag')
-            ->orderByDesc('total')->orderBy('h.tag')->limit(10)->get();
+        $rank = $rankings['tags'] ?? ReadCache::get('feed', 'tags:'.Daily::today()->year, 300, fn () =>
+            (clone $base)->selectRaw('h.tag, count(*) as total')->groupBy('h.tag')
+                ->orderByDesc('total')->orderBy('h.tag')->limit(10)->get());
         $related = $channels = [];
         if ($tag !== '') {
-            $channels = (clone $base)->where('h.tag',$tag)->selectRaw("CASE WHEN p.post_type = 'confession' THEN 'chat' ELSE p.post_type END AS channel, count(*) as total")
-                ->groupBy('channel')->pluck('total','channel');
-            $prefix = addcslashes(mb_substr(Str::ascii($tag, 'vi'),0,3),'\\%_').'%';
-            $related = $base->leftJoin('post_hashtags as selected', fn ($join) =>
-                $join->on('selected.post_id','=','h.post_id')->where('selected.tag',$tag))
-                ->where('h.tag','<>',$tag)
-                ->where(fn ($q) => $q->whereNotNull('selected.post_id')->orWhere('h.normalized','like',$prefix))
-                ->selectRaw('h.tag, count(*) as total, count(selected.post_id) as shared')
-                ->groupBy('h.tag')->orderByDesc('shared')->orderByDesc('total')->orderBy('h.tag')->limit(8)->get();
+            $key = 'similar-tags:'.Daily::today()->year.':'.hash('sha256', $tag);
+            [$channels, $related] = ReadCache::get('feed', $key, 600, function () use ($base, $tag) {
+                $channels = (clone $base)->where('h.tag',$tag)->selectRaw("CASE WHEN p.post_type = 'confession' THEN 'chat' ELSE p.post_type END AS channel, count(*) as total")
+                    ->groupBy('channel')->pluck('total','channel');
+                $prefix = addcslashes(mb_substr(Str::ascii($tag, 'vi'),0,3),'\\%_').'%';
+                $related = $base->leftJoin('post_hashtags as selected', fn ($join) =>
+                    $join->on('selected.post_id','=','h.post_id')->where('selected.tag',$tag))
+                    ->where('h.tag','<>',$tag)
+                    ->where(fn ($q) => $q->whereNotNull('selected.post_id')->orWhere('h.normalized','like',$prefix))
+                    ->selectRaw('h.tag, count(*) as total, count(selected.post_id) as shared')
+                    ->groupBy('h.tag')->orderByDesc('shared')->orderByDesc('total')->orderBy('h.tag')->limit(8)->get();
+                return [$channels, $related];
+            });
         }
 
         return response()->json(['year'=>now('Asia/Ho_Chi_Minh')->year]+compact('rank','related','channels') + ($rankings ? ['rankings'=>array_diff_key($rankings, ['tags'=>true])] : []));
     }
 
+    private function viewerKey(): string
+    {
+        $actor = $this->actor();
+        return hash('sha256', json_encode([$actor, session('feed_guest'), Daily::today()->toDateString()]));
+    }
+
+    // The feed cursor and read ordering stay live. Cache only the rendered batch
+    // for this actor, then restore the order chosen by BoardStream.
+    private function batch($query, array $ids)
+    {
+        $sorted = $ids;
+        sort($sorted);
+        $key = 'batch:'.$this->viewerKey().':'.hash('sha256', implode(',', $sorted));
+        $items = ReadCache::get('feed people school', $key, 30, fn () =>
+            $query->whereKey($ids)->get()->mapWithKeys(fn ($post) =>
+                [$post->id => $this->present($post) + ['track_read' => true]])->all());
+        return collect($ids)->map(fn ($id) => $items[$id] ?? null)->filter()->values();
+    }
+
     public function homeBoard(Request $request)
     {
-        $uid = $request->user()?->id;
         $query = $this->posts()->whereIn('post_type', ['chat', 'confession']);
-        if ($uid) {
-            [$ids] = \App\Services\BoardStream::page($uid, null, true);
-            $rows = $query->whereKey($ids)->get()->keyBy('id');
-            $posts = collect($ids)->map(fn ($id) => $rows->get($id))->filter()->values();
+        if ($request->user()) {
+            [$ids] = \App\Services\BoardStream::page($request->user()->id, null, true);
+            $items = $this->batch($query, $ids);
         } else {
-            $posts = $query->latest('id')->limit(10)->get();
+            $items = ReadCache::get('feed people school', 'home:'.$this->viewerKey(), 30, fn () =>
+                $query->latest('id')->limit(10)->get()->map(fn ($post) => $this->present($post) + ['track_read' => false]));
         }
 
-        return response()->json([
-            'items' => $posts->map(fn ($post) => $this->present($post) + ['track_read' => (bool) $uid]),
-            'rankings' => \App\Services\HomeRankings::get(),
-        ])->header('Cache-Control', 'private, no-store');
+        return response()->json(['items' => $items, 'rankings' => \App\Services\HomeRankings::get()])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function markBoardRead(Request $request)
@@ -285,28 +316,39 @@ class FeedController extends Controller
             $query->where(fn ($q) => $q->where('title', 'ilike', $term)->orWhere('content', 'ilike', $term));
         }
         if ($type === 'qa') {
-            $page = $query->latest('id')->paginate(10);
+            $load = function () use ($query) {
+                $page = $query->latest('id')->paginate(10);
 
-            return response()->json([
-                'items' => $page->getCollection()->map(fn ($post) => $this->present($post)),
-                'more' => $page->hasMorePages(),
-                'last_page' => $page->lastPage(),
-            ])->header('Cache-Control', 'private, no-store');
+                return [
+                    'items' => $page->getCollection()->map(fn ($post) => $this->present($post)),
+                    'more' => $page->hasMorePages(),
+                    'last_page' => $page->lastPage(),
+                ];
+            };
+            if (! $request->anyFilled(['post', 'q', 'before']) && $request->integer('page', 1) <= 100) {
+                $key = 'qa:'.$this->viewerKey().':'.$request->integer('page', 1);
+
+                return response()->json(ReadCache::get('feed people school', $key, 60, $load));
+            }
+
+            return response()->json($load());
         }
 
         if ($type === 'chat' && $request->boolean('board') && $request->user()
             && !$request->anyFilled(['post','q','before'])) {
             $request->validate(['cursor'=>'nullable|string|max:2048']);
             [$ids, $cursor] = \App\Services\BoardStream::page($request->user()->id, $request->input('cursor'));
-            $rows = $query->whereKey($ids)->get()->keyBy('id');
             return response()->json([
-                'items' => collect($ids)->map(fn ($id) => $rows->get($id))->filter()->values()
-                    ->map(fn ($post) => $this->present($post) + ['track_read'=>true]),
+                'items' => $this->batch($query, $ids),
                 'more' => $cursor !== null,
                 'cursor' => $cursor,
             ])->header('Cache-Control','private, no-store');
         }
 
+        if ($type === 'chat' && !$request->user() && !$request->anyFilled(['post','q'])) {
+            $key = 'public-board:'.$this->viewerKey().':'.(int) $request->boolean('board').':'.$request->integer('before');
+            return response()->json(ReadCache::get('feed people school', $key, 30, fn () => $this->streamPosts($query)->getData(true)));
+        }
         return $this->streamPosts($query);
     }
 
@@ -370,6 +412,7 @@ class FeedController extends Controller
         }
 
         if ($pending) return response()->json(['pending'=>true],202);
+        \App\Jobs\WarmCommunity::schedule($post->post_type === 'qa' ? $post->id : null);
         return response()->json($this->present($this->posts()->findOrFail($post->id)), 201)
             ->header('X-Activity', \App\Services\SocialActivity::recipients($post));
     }
@@ -447,9 +490,17 @@ class FeedController extends Controller
         abort_unless(Post::where('status', 'published')
             ->whereHas('images', fn ($q) => $q->where('image_url', '/api/v1/media/'.$file))->exists(), 404);
 
-        return Storage::disk('local')->response('feed/'.$file, null, [
+        $disk = Storage::disk('local');
+        $path = 'feed/'.$file;
+        abort_unless($disk->exists($path), 404);
+        $response = $disk->response($path, null, [
             'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-cache, must-revalidate',
         ]);
+        $response->setEtag($file.'-'.$disk->lastModified($path).'-'.$disk->size($path));
+        $response->isNotModified(request());
+
+        return $response;
     }
 
     public function names(Request $request)

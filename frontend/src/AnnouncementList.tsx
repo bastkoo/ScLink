@@ -1,3 +1,4 @@
+import {cachedRead} from './queries'
 import {successToast,errorToast} from './feedback'
 import {useEffect,useRef,useState} from 'react'
 import {ChevronRight,Pencil,Trash2} from 'lucide-react'
@@ -29,7 +30,9 @@ export default function AnnouncementList({admin=false,version=0}:{admin?:boolean
  const base=admin?'admin/announcements':'announcements'
  useEffect(()=>{
    const ctrl=new AbortController()
-   api<Page>(base+'?page='+page,'GET',undefined,ctrl.signal).then(d=>{
+   const url=base+'?page='+page
+   const task=admin?api<Page>(url,'GET',undefined,ctrl.signal):cachedRead('news',url,300_000,signal=>api<Page>(url,'GET',undefined,signal))
+   task.then(d=>{
      if(ctrl.signal.aborted)return
      if(page>d.last_page){change(d.last_page);return}
      setResult(d)

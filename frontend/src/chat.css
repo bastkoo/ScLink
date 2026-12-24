@@ -119,3 +119,7 @@
 .clubReaders [role=tooltip]{display:none;position:absolute;z-index:5;bottom:100%;left:0;width:max-content;max-width:min(260px,70vw);padding:8px 12px;background:#172e52;color:white;border-radius:10px;font-size:12px;overflow-wrap:anywhere}
 .mine .clubReaders [role=tooltip]{left:auto;right:0}
 .clubReaders:is(:hover,:focus) [role=tooltip]{display:block}
+
+.chatFace[data-online="true"]{position:relative;overflow:visible}
+.chatFace[data-online="true"] img{border-radius:50%}
+.chatFace[data-online="true"]::after{content:"";position:absolute;bottom:0;right:0;width:11px;height:11px;background:#16a36a;border:2px solid white;border-radius:50%}

@@ -1,3 +1,6 @@
+import {useInfiniteQuery} from '@tanstack/react-query'
+import {client} from './queries'
+import {thumbnail} from './thumbnail'
 import {useBoardRead} from './useBoardRead'
 import {successToast,errorToast} from './feedback'
 import ReportButton from './ReportButton'
@@ -36,38 +39,34 @@ function Like({item,comment=false}:{item:Entry;comment?:boolean}){
 
 function By({item}:{item:Entry}){
  const Icon=item.author==='SchoLink CONFESSTIONS'||item.author==='Ẩn danh'?MailHeart:UserRound
- return <div className="by"><span className="portrait">{item.avatar?<img src={item.avatar.startsWith('/api/v1/media/cloud/')?item.avatar+'?thumb=1':item.avatar} loading="lazy" decoding="async" alt=""/>:<Icon size={20}/>}{item.birthdayToday&&<PartyHat/>}</span>
+ return <div className="by"><span className="portrait">{item.avatar?<img src={thumbnail(item.avatar)} loading="lazy" decoding="async" alt=""/>:<Icon size={20}/>}{item.birthdayToday&&<PartyHat/>}</span>
  <div><b className={item.author==='SchoLink CONFESSTIONS'?'confessionName':undefined}>{item.profile_id?<a href={'/trang-ca-nhan/'+item.profile_id}>{item.author}</a>:item.author}{item.club?.logo&&<a className="clubPin" href={'/clb/'+item.club.id} title={item.club.name}><img src={item.club.logo} alt={item.club.name}/></a>}<RoleLabel role={item.role_label}/></b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
 </div>
 }
 
 export function List<T extends Entry>({url,render,empty,numbered=false}:{url:string;numbered?:boolean;render:(item:T)=>ReactNode;empty:string}){
- const [page,setPage]=useState(1)
- const [max,setMax]=useState(1)
+ const [page,setPage]=useState<number>(()=>numbered&&window.history.state?.list===url?window.history.state.page:1)
  const start=useRef<HTMLDivElement>(null)
  const sentinel=useRef<HTMLButtonElement>(null)
- const [rows,setRows]=useState<T[]>([])
- const [more,setMore]=useState(false)
- const [error,setError]=useState('')
- const [pending,setPending]=useState(true)
- const [cursor,setCursor]=useState('')
- const nextCursor=useRef('')
- const [retry,setRetry]=useState(0)
+ const [ready,enable]=useState(()=>!url.includes('q='))
  useEffect(()=>{
-   const control=new AbortController()
-   const timer=setTimeout(()=>{
-     const suffix=numbered&&page>1?'&page='+page:cursor?(url.includes('?')?'&':'?')+cursor:''
-     api<Page<T>&{last_page?:number;cursor?:string}>(url+suffix,'GET',undefined,control.signal).then(data=>{
-       if(control.signal.aborted)return
-       nextCursor.current=data.cursor?'cursor='+encodeURIComponent(data.cursor):''
-       setRows(prev=>cursor?[...prev,...data.items]:data.items)
-       setMax(data.last_page??1)
-       setMore(data.more)
-     }).catch(e=>{if(!control.signal.aborted)setError(message(e))})
-       .finally(()=>{if(!control.signal.aborted)setPending(false)})
-   },url.includes('q=')?250:0)
-   return ()=>{clearTimeout(timer);control.abort()}
- },[url,cursor,retry,page,numbered])
+   if(ready)return
+   const timer=setTimeout(()=>enable(true),250)
+   return ()=>clearTimeout(timer)
+ },[ready])
+ type Batch=Page<T>&{last_page?:number;cursor?:string}
+ const {data,isPending,isFetchingNextPage,fetchNextPage,hasNextPage,error,refetch,isFetchNextPageError}=useInfiniteQuery({
+   queryKey:['feed',url,page],enabled:ready,
+   initialPageParam:numbered&&page>1?'page='+page:'',
+   queryFn:({pageParam,signal})=>api<Batch>(url+(pageParam?(url.includes('?')?'&':'?')+pageParam:''),'GET',undefined,signal),
+   getNextPageParam:(last:Batch)=>{
+     const item=last.items.at(-1)
+     if(numbered||!last.more||!item)return undefined
+     return last.cursor?'cursor='+encodeURIComponent(last.cursor):'before='+item.id
+   }
+ },client)
+ const pending=isPending||isFetchingNextPage
+ const rows=data?.pages.flatMap(batch=>batch.items)??[]
  useEffect(()=>{
    const button=sentinel.current
    if(!button||!window.IntersectionObserver)return
@@ -76,20 +75,21 @@ export function List<T extends Entry>({url,render,empty,numbered=false}:{url:str
    })
    observer.observe(button)
    return ()=>observer.disconnect()
- },[more,pending,error,rows])
+ },[hasNextPage,pending,error,data])
  function change(n:number){
    if(page===n)return
    start.current?.scrollIntoView({block:'start'})
-   setPending(true);setPage(n);setRows([])
+   window.history.replaceState({...window.history.state,list:url,page:n},'')
+   setPage(n)
  }
  return <>
    {numbered&&<div className="pageStart" ref={start}/>}
    {rows.map(render)}
-   {error?<div role="alert">{error}<button onClick={()=>{setPending(true);setError('');setRetry(retry+1)}}>Thử lại</button></div>
+   {error?<div role="alert">{message(error)}<button onClick={()=>isFetchNextPageError?void fetchNextPage():void refetch()}>Thử lại</button></div>
     :pending?<div className="listState"><Loading/></div>
     :!rows.length?<p className="listState">{empty}</p>
-    :numbered?<PageNav page={page} max={max} change={change}/>
-    :more&&<button ref={sentinel} className="more" onClick={()=>{setPending(true);setCursor(nextCursor.current||'before='+rows[rows.length-1].id)}}>Xem thêm</button>}
+    :numbered?<PageNav page={page} max={data?.pages[0]?.last_page??1} change={change}/>
+    :hasNextPage&&<button ref={sentinel} className="more" onClick={()=>void fetchNextPage({cancelRefetch:false})}>Xem thêm</button>}
  </>
 }
 

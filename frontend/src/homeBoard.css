@@ -2,7 +2,9 @@
 .homeColumns h2{font-size:18px;margin:0;display:flex;align-items:center;gap:7px;color:#193c70}
 .homeStream{min-width:0}
 .homeStream>.thread{content-visibility:auto;contain-intrinsic-block-size:auto 330px}
-.homeStream>h2{font-size:21px;margin:8px 0 14px}
+.homeColumns>h2{grid-column:2;grid-row:1;font-size:21px;margin:8px 0 0}
+.homeColumns>.homeRanking,.homeStream{grid-row:2}
+.homeStream>.thread:first-child{margin-top:0}
 .goBoard{display:flex;align-items:center;justify-content:center;gap:9px;background:#175dca;color:white;font-weight:650;text-decoration:none;margin:18px auto 0;padding:13px 16px;border-radius:12px;width:fit-content}
 .goBoard:hover{background:#1046a5}
 .homeRanking{position:sticky;top:var(--home-sticky,128px);max-height:calc(100dvh - var(--home-sticky,128px) - 16px);overflow:auto;scrollbar-width:thin;border:1px solid #dae6f8;background:white;padding:16px 12px 10px;border-radius:18px;min-width:0}
@@ -22,7 +24,9 @@
 .rankPeriods button[aria-pressed=true]{background:white;color:#1552b4;box-shadow:0 1px 5px #19458a1c}
 @media(max-width:960px){
  .homeColumns{grid-template-columns:repeat(2,minmax(0,1fr))}
- .homeStream{grid-column:1/-1;grid-row:2}
+ .homeColumns>.homeRanking{grid-row:1}
+ .homeColumns>h2{grid-column:1/-1;grid-row:2}
+ .homeStream{grid-column:1/-1;grid-row:3}
  .homeRanking{position:static;max-height:245px}
 }
 @media(max-width:550px){

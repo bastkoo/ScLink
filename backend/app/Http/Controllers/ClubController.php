@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ReadCache;
+
 use App\Services\Access;
 use App\Services\FeedImages;
 use App\Services\PetCare;
@@ -38,7 +40,7 @@ class ClubController extends Controller
         $uid = $request->user()?->id;
         $mine = $uid ? DB::table('club_members')->where('user_id', $uid)->first() : null;
         $rights = Access::rights($request->user());
-        $config = DB::table('club_settings')->first();
+        $config = ReadCache::get('clubs', 'club-settings', 3600, fn () => DB::table('club_settings')->first());
         $out = [
             'year' => \App\Services\ClubAwards::year(), 'beans' => json_decode($config->beans), 'rewards_sch' => json_decode($config->rewards_sch),
             'me' => $uid, 'mine' => $mine?->club_id, 'threshold' => $config->threshold,
@@ -47,7 +49,7 @@ class ClubController extends Controller
         ];
         if (! $id) {
             $request->validate(['q' => 'nullable|string|max:60', 'page' => 'integer|min:1|max:100000']);
-            $out['top'] = $this->summary()->orderByDesc('score')->orderBy('c.id')->limit(20)->get();
+            $out['top'] = ReadCache::get('clubs', 'club-top:'.$out['year'], 60, fn () => $this->summary()->orderByDesc('score')->orderBy('c.id')->limit(20)->get());
             $out['directory'] = $this->summary()->when($request->filled('q'), fn ($q) => $q->where('c.name', 'ilike', '%'.$request->input('q').'%'))
                 ->orderByDesc('c.id')->paginate(12);
         } else {

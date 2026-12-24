@@ -1,4 +1,6 @@
-import {useEffect,useState} from 'react'
+import {useQuery} from '@tanstack/react-query'
+import {client} from './queries'
+
 import {ArrowLeft,ChevronRight} from 'lucide-react'
 import {PageHeader} from './Shared'
 import {Thread} from './Feed'
@@ -11,37 +13,22 @@ import './feed.css'
 type Detail={question:Post;related:{id:number;excerpt:string}[]}
 
 export default function Question({id,channel}:{id:string;channel:number}){
-  const [data,setData]=useState<Detail>()
-  const [error,setError]=useState('')
-  const [version,setVersion]=useState(0)
-  useEffect(()=>{
-    const request=new AbortController()
-    const refresh=()=>setVersion(n=>n+1)
-    window.addEventListener('account-change',refresh)
-    const timer=setTimeout(()=>{
-      const load=channel===1?api<Detail>('questions/'+id,'GET',undefined,request.signal):
-        api<{items:Post[]}>('posts?type='+types[channel]+'&post='+id,'GET',undefined,request.signal)
-          .then(({items})=>{
-            if(!items.length)throw new Error('Bài viết không còn hiển thị.')
-            return {question:items[0],related:[]}
-          })
-      load
-        .then(result=>{if(!request.signal.aborted){setData(result);setError('')}})
-        .catch(e=>{if(!request.signal.aborted)setError(message(e))})
-    },0)
-    return ()=>{
-      window.removeEventListener('account-change',refresh)
-      clearTimeout(timer)
-      request.abort()
+  const {data,error,refetch}=useQuery({
+    queryKey:['detail',channel,id],
+    queryFn:async({signal}):Promise<Detail>=>{
+      if(channel===1)return api<Detail>('questions/'+id,'GET',undefined,signal)
+      const {items}=await api<{items:Post[]}>('posts?type='+types[channel]+'&post='+id,'GET',undefined,signal)
+      if(!items.length)throw new Error('Bài viết không còn hiển thị.')
+      return {question:items[0],related:[]}
     }
-  },[id,version,channel])
+  },client)
   return <>
     <PageHeader/>
     <main className="questionPage">
       <a className="returnLink" href={paths[channel===3?2:channel]}><ArrowLeft size={17}/>{sections[channel===3?2:channel]}</a>
       <h1>Chi tiết {channel===1?'câu hỏi':'bài viết'}</h1>
-      {error?<p role="alert" className="panel">{error}<button onClick={()=>setVersion(n=>n+1)}>Thử lại</button></p>:!data?<Loading/>:<>
-        <Thread key={version} post={data.question} detail/>
+      {error?<p role="alert" className="panel">{message(error)}<button onClick={()=>void refetch()}>Thử lại</button></p>:!data?<Loading/>:<>
+        <Thread key={id} post={data.question} detail/>
         {channel===1&&<section className="suggestions">
           <h2>Câu hỏi liên quan</h2>
           {!data.related.length?<p className="listState">Chưa có câu hỏi nào đủ tương đồng.</p>:

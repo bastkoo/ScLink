@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Services\Access;
 use App\Services\Confessions;
 use App\Services\Daily;
+use App\Services\ReadCache;
+use App\Services\ContestList;
 use App\Services\FeedImages;
 use App\Services\SocialActivity;
 use Illuminate\Http\Request;
@@ -22,41 +24,35 @@ class ManagementController extends Controller
     public function community(Request $request)
     {
         $user = $request->user();
-        $latest = Post::where('post_type', 'confession')->where('status', 'published')
-            ->latest('created_at')->latest('id')->withCount('comments')->with('images')->first();
         $day = Daily::today()->toDateString();
+        $history = $request->boolean('history');
+        [$latest, $news, $definitions, $schedule] = ReadCache::get('portal', 'portal:'.$day.':'.(int) $history, 60, function () use ($history) {
+            $post = Post::where('post_type', 'confession')->where('status', 'published')
+                ->latest('created_at')->latest('id')->withCount('comments')->with('images')->first();
+            $latest = $post ? ['id' => $post->id, 'comments' => $post->comments_count, 'content' => $post->content,
+                'images' => $post->images->sortBy('sort_order')->pluck('image_url')->values()] : [];
+            $news = [
+                'announcements' => $this->visibleAnnouncements()->latest('id')->limit(5)->get(['id', 'title', 'content'])->map(fn ($a) => [
+                    'id' => $a->id, 'title' => $a->title, 'content' => Str::limit(Str::squish($a->content), 150, '…'),
+                ]),
+                'effect' => DB::table('seasonal_effect')->value('effect'),
+            ];
+            $definitions = DB::table('missions')
+                ->where('mission_type', 'daily')->where('is_active', true)->whereIn('action_type', Daily::TYPES)
+                ->orderBy('id')->get(['id','title','target_count','action_type','start_at','end_at']);
+            return [$latest, $news, $definitions, ContestList::schedule($history)];
+        });
         $progress = $user ? DB::table('user_missions')->where('user_id', $user->id)
             ->where('period_start', $day)->get()->keyBy('mission_id') : collect();
-        $tasks = Daily::active()->orderBy('id')->get()->map(function ($task) use ($progress) {
-            $entry = $progress->get($task->id);
+        $time = now()->toDateTimeString();
+        $tasks = $definitions->filter(fn ($task) => (!$task->start_at || $task->start_at <= $time)
+            && (!$task->end_at || $task->end_at > $time))->values()->map(function ($task) use ($progress) {
+                $entry = $progress->get($task->id);
+                return ['title' => $task->title, 'action' => $task->action_type, 'target' => $entry?->target ?? $task->target_count, 'progress' => $entry?->progress ?? 0];
+            });
 
-            return ['title' => $task->title, 'action' => $task->action_type, 'target' => $entry?->target ?? $task->target_count, 'progress' => $entry?->progress ?? 0];
-        });
-
-        $history = $request->boolean('history');
-        $contests = DB::table('competitions')
-            ->whereIn('status', $history ? ['open', 'ongoing', 'finished'] : ['open', 'ongoing'])
-            ->when(! $history, fn ($q) => $q->where('end_at', '>', now()));
-        $contests = $contests
-            ->orderBy('start_at')->select('id', 'title', 'format', 'season', 'trophy', 'room_size_1', 'room_size_2', 'room_size_3', 'cup_minutes', 'cup_sch', 'cup_beans', 'cup_rules', 'status', 'description', 'start_at', 'end_at', 'max_participants', 'prizes')
-            ->selectRaw("(SELECT COUNT(*) FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.status <> 'cancelled') AS occupied")
-            ->selectRaw("EXISTS(SELECT 1 FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.user_id=? AND r.status <> 'cancelled') AS registered", [$user?->id])
-            ->selectRaw('(SELECT s.status FROM competition_submissions s WHERE s.competition_id=competitions.id AND s.user_id=? ORDER BY s.id DESC LIMIT 1) AS attempt', [$user?->id])
-            ->selectRaw('(SELECT COUNT(*) FROM competition_questions q WHERE q.competition_id=competitions.id AND q.archived_at IS NULL) AS questions')->get();
-        $medals = $contests->isEmpty() ? collect() : DB::table('competition_medals as m')->join('badges as b', 'm.badge_id', '=', 'b.id')
-            ->whereIn('m.competition_id', $contests->pluck('id'))
-            ->get(['m.competition_id', 'm.medal', 'b.image_url'])->groupBy('competition_id');
-
-        return response()->json([
-            'announcements' => $this->visibleAnnouncements()->latest('id')->limit(5)->get(['id', 'title', 'content'])->map(fn ($a) => [
-                'id' => $a->id, 'title' => $a->title, 'content' => Str::limit(Str::squish($a->content), 150, '…'),
-            ]),
-            'latest' => $latest ? ['id' => $latest->id, 'comments' => $latest->comments_count, 'content' => $latest->content, 'images' => $latest->images->sortBy('sort_order')->pluck('image_url')->values()] : null,
-            'contests' => $contests->each(function ($contest) use ($medals) {
-                    $contest->prizes = json_decode($contest->prizes);
-                    $contest->medals = $medals->get($contest->id, collect())->pluck('image_url', 'medal');
-                }),
-            'effect' => DB::table('seasonal_effect')->value('effect'),
+        return response()->json($news + ContestList::page($request, $schedule) + [
+            'latest' => $latest ?: null,
             'serverTime' => now()->getTimestampMs(),
             'day' => $day, 'tasks' => $tasks, 'streak' => Daily::streak($user?->streak()->first()), 'signedIn' => (bool) $user,
         ])->header('Cache-Control', 'private, no-store');
@@ -79,8 +75,8 @@ class ManagementController extends Controller
 
     public function activeAnnouncements()
     {
-        return response()->json($this->visibleAnnouncements()->whereNotNull('display_until')
-            ->latest('id')->get(['id', 'title', 'display_until']))->header('Cache-Control', 'no-store');
+        return response()->json(ReadCache::get('news', 'strip:'.Daily::today()->toDateString(), 300, fn () => $this->visibleAnnouncements()->whereNotNull('display_until')
+            ->latest('id')->get(['id', 'title', 'display_until'])))->header('Cache-Control', 'no-store');
     }
 
     public function announcementDetail(int $id)

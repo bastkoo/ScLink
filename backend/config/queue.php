@@ -28,6 +28,8 @@ return [
     |
     */
 
+    'warm_community' => env('WARM_COMMUNITY', false),
+
     'connections' => [
 
         'sync' => [
@@ -69,7 +71,7 @@ return [
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
             'block_for' => null,
-            'after_commit' => false,
+            'after_commit' => true,
         ],
 
     ],
@@ -105,6 +107,7 @@ return [
 
     'failed' => [
         'driver' => env('QUEUE_FAILED_DRIVER', 'database-uuids'),
+        'path' => storage_path('logs/failed-jobs.json'),
         'database' => env('DB_CONNECTION', 'sqlite'),
         'table' => 'failed_jobs',
     ],

@@ -1,10 +1,13 @@
 import type {Effect} from './Season'
-import {useEffect,useState} from 'react'
+import {useEffect} from 'react'
+import {useQuery,keepPreviousData} from '@tanstack/react-query'
+import {client,invalidate} from './queries'
 import {api,message} from './feedApi'
 import Loading from './Loading'
 import './portal.css'
 import './landing.css'
 export type Data={
+ counts:Record<string,number>;page:number;phase:string
  effect?:Effect
  announcements:{id:number;title:string;content:string}[]
  latest:null|{id:number;comments:number;content:string;images:string[]}
@@ -15,26 +18,21 @@ export type Data={
 }
 export const local=(date:string)=>new Date(date.replace(' ','T')+'Z').toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'medium'})
 
-export function usePortal(history=false){
- const [data,setData]=useState<Data>()
- const [error,setError]=useState('')
- const [version,setVersion]=useState(0)
+export function usePortal(history=false,page=1,phase="all"){
+ const path=history?'community?history=1&page='+page+'&phase='+phase:'community'
+ const {data,error,refetch}=useQuery({
+   queryKey:['portal',path],placeholderData:keepPreviousData,refetchInterval:60_000,refetchOnWindowFocus:true,
+   queryFn:async({signal})=>{
+     const d=await api<Data>(path,'GET',undefined,signal)
+     return {...d,clockOffset:d.serverTime-Date.now()}
+   }
+ },client)
  useEffect(()=>{
-   const ctrl=new AbortController()
-   const reload=()=>setVersion(v=>v+1)
-   const refresh=()=>{if(!document.hidden)reload()}
-   window.addEventListener('account-change',reload)
-   window.addEventListener('daily-refresh',reload)
-   document.addEventListener('visibilitychange',refresh)
+   const daily=()=>invalidate(['portal'],true)
+   window.addEventListener('daily-refresh',daily)
    const now=Date.now()+7*3600000
-   const poll=window.setInterval(refresh,60000)
-   const timer=setTimeout(reload,86400000-now%86400000+1000)
-   const initial=window.setTimeout(()=>{
-   void api<Data>(history?'community?history=1':'community','GET',undefined,ctrl.signal).then(d=>{
-     if(!ctrl.signal.aborted){setData({...d,clockOffset:d.serverTime-Date.now()});setError('')}
-   }).catch(e=>{if(!ctrl.signal.aborted)setError(message(e))})
-   },0)
-   return ()=>{window.clearTimeout(initial);ctrl.abort();clearInterval(poll);clearTimeout(timer);window.removeEventListener('account-change',reload);window.removeEventListener('daily-refresh',reload);document.removeEventListener('visibilitychange',refresh)}
- },[version,history])
- return {data,state:error?<p role="alert">{error}<button onClick={()=>setVersion(v=>v+1)}>Thử lại</button></p>:<Loading/>}
+   const timer=setTimeout(()=>void refetch(),86400000-now%86400000+1000)
+   return ()=>{clearTimeout(timer);window.removeEventListener('daily-refresh',daily)}
+ },[refetch,data?.day])
+ return {data:history&&error?undefined:data,state:error?<p role="alert">{message(error)}<button onClick={()=>void refetch()}>Thử lại</button></p>:<Loading/>}
 }

@@ -109,9 +109,9 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
    </div>
  </article>
 }
-export function Contest({data,home=false,history=false}:{data:Data;home?:boolean;history?:boolean}){
- const [filter,setFilter]=useState('all')
- const [requested,setRequested]=useState(1)
+export function Contest({data,home=false,navigate}:{data:Data;home?:boolean;navigate?:(page:number,phase:string)=>void}){
+ const history=!!navigate
+ const filter=history?data.phase:'all'
  const section=useRef<HTMLElement>(null)
  const [clock,setClock]=useState(()=>Date.now())
  useEffect(()=>{
@@ -147,10 +147,9 @@ export function Contest({data,home=false,history=false}:{data:Data;home?:boolean
  ]
  const visible=groups.filter(g=>g.items.length&&(filter==='all'||filter===g.key))
  const ordered=visible.flatMap(g=>g.items)
- const max=Math.max(1,Math.ceil(ordered.length/5))
- const page=Math.min(requested,max)
- const subset=new Set(ordered.slice((page-1)*5,page*5))
- const shown=history?visible.map(g=>({...g,items:g.items.filter(c=>subset.has(c))})).filter(g=>g.items.length):visible
+ const max=Math.max(1,Math.ceil((data.counts?.[filter]??ordered.length)/5))
+ const page=data.page
+ const shown=visible
  if(!history&&!home)return ordered.length?<section className="briefRaces">{ordered.map(c=>{
    const live=phase(c)==='live'
    const until=Date.parse((live?c.end_at:c.start_at).replace(' ','T')+'Z')
@@ -164,19 +163,20 @@ export function Contest({data,home=false,history=false}:{data:Data;home?:boolean
    <h2><Trophy size={22}/> Cuộc thi vui</h2>
    {history&&<div className="raceFilters" role="group" aria-label="Trạng thái cuộc thi">
      {[{key:'all',label:'Tất cả',items:data.contests},...groups].map(g=>
-       <button key={g.key} aria-pressed={filter===g.key} onClick={()=>{setRequested(1);setFilter(g.key)}}>{g.label} · {g.items.length}</button>)}
+       <button key={g.key} aria-pressed={filter===g.key} onClick={()=>{navigate?.(1,g.key)}}>{g.label} · {data.counts?.[g.key]??g.items.length}</button>)}
    </div>}
    {!visible.length&&<p>{history?'Chưa có cuộc thi phù hợp.':'Chưa có cuộc thi đang mở.'}</p>}
    {shown.map(g=><div key={g.key}>
      {history&&filter==='all'&&<h3 className="raceGroup">{g.label}</h3>}
      {g.items.map(c=><RaceCard key={c.id} race={c} now={now} signedIn={data.signedIn}/>)}
    </div>)}
-   {history&&<PageNav page={page} max={max} change={n=>{setRequested(n);section.current?.scrollIntoView({block:'start'})}}/>}
+   {history&&<PageNav page={page} max={max} change={n=>{navigate?.(n,filter);section.current?.scrollIntoView({block:'start'})}}/>}
  </section>
 }
 export function Feature({page}:{page:number}){
- const {data,state}=usePortal(page===5)
- return data?page===5?<Contest data={data} history/>:<Daily data={data}/>:state
+ const [query,change]=useState({page:1,phase:'all'})
+ const {data,state}=usePortal(page===5,query.page,query.phase)
+ return data?page===5?<Contest data={data} navigate={(page,phase)=>change({page,phase})}/>:<Daily data={data}/>:state
 }
 function ConfessionDialog({close,sent}:{close:()=>void;sent:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null)

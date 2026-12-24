@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\CompetitionAwards;
 use App\Services\Daily;
 use Illuminate\Http\Request;
+use App\Services\ReadCache;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -121,30 +122,37 @@ class QuizController extends Controller
         }
         $user = $request->user();
         $upcoming = ! $ended && now('UTC')->lt($race->start_at);
+        $registered = $user && DB::table('competition_registrations')
+            ->where(['competition_id' => $id, 'user_id' => $user->id])
+            ->where('status', 'registered')->exists();
         $lobby = [];
         if ($upcoming) {
-            $entries = DB::table('competition_registrations as r')
-                ->where('r.competition_id', $id)->where('r.status', 'registered');
-            $count = $entries->count();
-            $players = $entries->join('users as u', 'u.id', '=', 'r.user_id')
-                ->leftJoin('user_profiles as p', 'p.user_id', '=', 'u.id')
-                ->when($user, fn ($query) => $query->orderByRaw('CASE WHEN r.user_id = ? THEN 0 ELSE 1 END', [$user->id]))
-                ->orderBy('r.registered_at')->orderBy('r.user_id')
-                ->limit(min($race->max_participants, max(24, $request->integer('limit', 24))))
-                ->get(['r.user_id', 'u.username as name', 'p.avatar'])
-                ->map(fn ($player) => (array) $player + ['mine' => $player->user_id === $user?->id]);
+            $limit = min($race->max_participants, max(24, $request->integer('limit', 24)));
+            [$count, $players] = ReadCache::get('roster', "players:$id:$limit", 15, function () use ($id, $limit) {
+                $entries = DB::table('competition_registrations as r')
+                    ->where('r.competition_id', $id)->where('r.status', 'registered');
+                $count = $entries->count();
+                $players = $entries->join('users as u', 'u.id', '=', 'r.user_id')
+                    ->leftJoin('user_profiles as p', 'p.user_id', '=', 'u.id')
+                    ->orderBy('r.registered_at')->orderBy('r.user_id')->limit($limit)
+                    ->get(['r.user_id', 'u.username as name', 'p.avatar']);
+                return [$count, $players];
+            });
+            if ($registered && $players->count() < $count && !$players->contains('user_id', $user->id)) {
+                $players = $players->take($limit - 1)->prepend((object) ['user_id' => $user->id,
+                        'name' => $user->username, 'avatar' => $user->profile?->avatar]);
+            }
+            $players = $players->map(fn ($player) => (array) $player + ['mine' => $player->user_id === $user?->id])
+                ->sortByDesc('mine')->values();
             $lobby = ['players' => $players, 'occupied' => $count, 'capacity' => $race->max_participants,
                 'signedIn' => $user !== null, 'open' => $race->status === 'open'];
         }
-        $rows = $upcoming ? [] : CompetitionAwards::standings($race)->map(function ($row) use ($user) {
+        $standings = $ended ? ReadCache::get('races people results', 'final:'.$id, 3600, fn () => CompetitionAwards::standings($race)->take(15)) : ($upcoming ? collect() : CompetitionAwards::standings($race));
+        $rows = $standings->map(function ($row) use ($user) {
             $row['mine'] = $row['user_id'] === $user?->id;
 
             return $row;
         });
-        $registered = $user && DB::table('competition_registrations')
-            ->where(['competition_id' => $id, 'user_id' => $user->id])
-            ->where('status', 'registered')->exists();
-
         return [
             'title' => $race->title, 'ended' => $ended,
             'upcoming' => $upcoming,

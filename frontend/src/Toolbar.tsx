@@ -1,10 +1,11 @@
+import {thumbnail} from './thumbnail'
 import {errorToast} from './feedback'
 import {useEffect,useRef,useState} from 'react'
 import {PawPrint,LayoutDashboard,Bell,ChevronDown,LogOut,MessageCircle,Settings,UserRound} from 'lucide-react'
 import type {User} from './Account'
 import {api,message,types} from './feedApi'
 import {paths,sections} from './navigation'
-import {connectChat} from './live'
+import {connectChat,connected} from './live'
 import {PartyHat} from './Birthday'
 import Loading from './Loading'
 
@@ -96,7 +97,10 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
    window.addEventListener('social-update',social)
    const initial=setTimeout(()=>update(new Event('initial')),0)
    window.addEventListener('show-notifications',update)
-   const timer=setInterval(update,30000)
+   let last=Date.now()
+   const timer=setInterval(()=>{
+     if(Date.now()-last>=(connected()?90000:30000)){last=Date.now();void update()}
+   },30000)
    window.addEventListener('inbox-update',update)
    document.addEventListener('visibilitychange',update)
    return ()=>{
@@ -133,7 +137,7 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
      button.current=e.currentTarget;setMenu(menu==='profile'?null:'profile')
    }}>
      {user.birthdayToday&&<PartyHat/>}
-     {user.avatar?<img src={user.avatar.startsWith('/api/v1/media/cloud/')?user.avatar+'?thumb=1':user.avatar} alt=""/>:<span>{user.username.slice(0,2).toUpperCase()}</span>}
+     {user.avatar?<img src={thumbnail(user.avatar)} alt=""/>:<span>{user.username.slice(0,2).toUpperCase()}</span>}
      <ChevronDown size={15}/>
    </button>
    {menu==='profile'&&<div className="popover userMenu">

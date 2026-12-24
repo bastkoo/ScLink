@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ReadCache;
+use App\Services\LiveUpdates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -18,10 +20,8 @@ class InboxController extends Controller
     public function overview(Request $request)
     {
         $id = $request->user()->id;
-        $unread = $this->incoming($id)
-            ->whereRaw('(CASE WHEN cm.read_message_id IS NULL THEN cm.last_read_at IS NULL OR m.created_at > cm.last_read_at ELSE m.id > cm.read_message_id END)')->count();
-
-        $unread += ClubChatController::unread($id);
+        $unread = ReadCache::get('unread', 'unread:'.$id, 15, fn () => $this->incoming($id)
+            ->whereRaw('(CASE WHEN cm.read_message_id IS NULL THEN cm.last_read_at IS NULL OR m.created_at > cm.last_read_at ELSE m.id > cm.read_message_id END)')->count() + ClubChatController::unread($id));
         if ($request->boolean('count_only')) {
             return response()->json(['unread' => $unread])->header('Cache-Control', 'private, no-store');
         }
@@ -34,12 +34,13 @@ class InboxController extends Controller
             array_push($params, $request->before, $request->kind, $request->integer('event'));
         }
         $source = $this->notificationSource();
-        $notifications = DB::select(<<<SQL
+        $load = fn () => DB::select(<<<SQL
             $source, counted AS (
                 SELECT e.*, count(*) FILTER (WHERE NOT e.is_read) OVER () AS total_unread FROM visible e
             )
             SELECT * FROM counted e $cursor ORDER BY e.happened DESC,e.kind DESC,e.event DESC LIMIT 16
         SQL, $params);
+        $notifications = $cursor === '' ? ReadCache::get('bell', 'bell:'.$id, 30, $load) : $load();
         $more = count($notifications) > 15;
         $notificationUnread = $notifications[0]->total_unread ?? 0;
         $notifications = array_slice($notifications, 0, 15);
@@ -164,7 +165,14 @@ class InboxController extends Controller
         $peers = $people->get();
         $roles = DB::table('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')
             ->whereIn('ur.user_id', $peers->pluck('id'))->get(['ur.user_id', 'r.name'])->groupBy('user_id');
+        $online = [];
+        if (!$request->filled('q') && $peers->isNotEmpty()) {
+            $blocked = DB::table('message_blocks')->where('user_id', $user)->orWhere('peer_id', $user)
+                ->selectRaw('CASE WHEN user_id = ? THEN peer_id ELSE user_id END AS other_id', [$user])->pluck('other_id');
+            $online = LiveUpdates::online($peers->pluck('id')->diff($blocked)->values()->all());
+        }
         foreach ($peers as $peer) {
+            $peer->online = $online[$peer->id] ?? false;
             $peer->role_label = \App\Services\Access::displayRole($roles->get($peer->id, collect())->pluck('name'));
         }
 
@@ -183,6 +191,8 @@ class InboxController extends Controller
         $peer->role_label = \App\Services\Access::displayRole(\App\Services\Access::roles($id));
         $peer->blocked = DB::table('message_blocks')->where(['user_id'=>$user,'peer_id'=>$id])->exists();
         $peer->restricted = $peer->blocked || DB::table('message_blocks')->where(['user_id'=>$id,'peer_id'=>$user])->exists();
+        $peer->online = !$peer->restricted && $this->rooms($user)->where('peer.user_id', $id)->exists()
+            && (LiveUpdates::online([$id])[$id] ?? false);
         $rows = $this->rooms($user)->where('peer.user_id', $id)
             ->join('messages as m', 'm.conversation_id', '=', 'c.id')
             ->whereColumn('m.created_at', '>=', 'me.joined_at')
@@ -243,7 +253,7 @@ class InboxController extends Controller
             ]);
         });
 
-        return response()->json(['sent' => true], 201);
+        return response()->json(['sent' => true], 201)->header('X-Activity', \App\Services\SocialActivity::signal([$id, $sender]));
     }
 
     public function markRead(Request $request)

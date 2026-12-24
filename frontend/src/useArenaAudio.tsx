@@ -1,3 +1,4 @@
+import {arenaAudio} from './arenaAudio'
 import {useContestMusic,examTheme,lobbyTheme} from './useContestMusic'
 import {useEffect,useRef,useState} from 'react'
 import {Volume2,VolumeX} from 'lucide-react'
@@ -19,7 +20,7 @@ function mixer(ctx:AudioContext){
  function load(key:Clip){
    let task=buffers.get(key)
    if(!task){
-     task=fetch('/audio/arena/'+files[key],{signal:ctrl.signal}).then(r=>{
+     task=fetch(arenaAudio(files[key]),{signal:ctrl.signal}).then(r=>{
        if(!r.ok)throw new Error('Audio '+r.status)
        return r.arrayBuffer()
      }).then(bytes=>ctx.decodeAudioData(bytes))

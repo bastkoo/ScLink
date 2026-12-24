@@ -1,12 +1,13 @@
+import {browserCache} from './browserCache.ts'
 import {attachChat,refreshActivity} from './chatServer.ts'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  plugins: [react(),{
+  plugins: [browserCache(),react(),{
     name:'scholink-chat',
-    configureServer({httpServer}){if(httpServer)attachChat(httpServer)},
-    configurePreviewServer({httpServer}){if(httpServer)attachChat(httpServer)}
+    configureServer({httpServer}){if(httpServer)attachChat(httpServer,undefined,true)},
+    configurePreviewServer({httpServer}){if(httpServer)attachChat(httpServer,undefined,true)}
   }],
   server: { proxy: { '/api': {
     target:'http://127.0.0.1:8000',

@@ -1,3 +1,4 @@
+import {thumbnail} from './thumbnail'
 import {useState} from 'react'
 import {Flame,Heart} from 'lucide-react'
 import './homeBoard.css'
@@ -18,7 +19,7 @@ export default function Hot({rankings}:{rankings:Omit<Ranks,'tags'>}){
    {!people.length&&<p>Chưa có lượt thích.</p>}
    {people.map((p,i)=><a key={p.id} href={'/trang-ca-nhan/'+p.id} title={p.username+' · '+format(p.total)+' lượt thích'}>
      <i>{i+1}</i>
-     {p.avatar?<img width="26" height="26" loading="lazy" decoding="async" alt="" src={p.avatar.startsWith('/api/v1/media/cloud/')?p.avatar+'?thumb=1':p.avatar}/>:<span>{p.username[0].toUpperCase()}</span>}
+     {p.avatar?<img width="26" height="26" loading="lazy" decoding="async" alt="" src={thumbnail(p.avatar)}/>:<span>{p.username[0].toUpperCase()}</span>}
      <strong>{p.username}</strong><small><Heart size={12}/>{format(p.total)}</small>
    </a>)}
  </aside>

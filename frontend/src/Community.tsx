@@ -1,3 +1,5 @@
+import {useQuery} from '@tanstack/react-query'
+import {client,invalidate} from './queries'
 import {Season} from './Season'
 import TagBoard from './TagBoard'
 import Hot,{type Ranks} from './HotBoard'
@@ -26,21 +28,24 @@ export default function Community({page}:{page:number}){
  const [user,setUser]=useState<User|null>(null)
  const [query,setQuery]=useState(()=>new URLSearchParams(location.search).get('tag')?'#'+new URLSearchParams(location.search).get('tag'):new URLSearchParams(location.search).get('q')??'')
  const tag=query.trim().match(/^#([\p{L}\p{M}\p{N}_]{1,64})$/u)?.[1]?.toLowerCase()??''
- const [board,setBoard]=useState<Board>()
- const [failed,setFailed]=useState(false)
  const layout=useRef<HTMLDivElement>(null)
  useStickyOffset(layout)
  const [menu,setMenu]=useState(false)
  const [version,setVersion]=useState(0)
+ const [term,searchRank]=useState(tag)
  useEffect(()=>{
-   const ctrl=new AbortController()
-   const timer=setTimeout(()=>{
-     api<Board>('hashtags?hot=1&tag='+encodeURIComponent(tag),'GET',undefined,ctrl.signal)
-       .then(data=>{if(!ctrl.signal.aborted){setBoard(data);setFailed(false)}})
-       .catch(()=>{if(!ctrl.signal.aborted)setFailed(true)})
-   },tag?180:0)
-   return ()=>{clearTimeout(timer);ctrl.abort()}
- },[version,tag])
+   const timer=setTimeout(()=>searchRank(tag),tag?180:0)
+   return ()=>clearTimeout(timer)
+ },[tag])
+ const {data:board,isError:failed,refetch}=useQuery({
+   queryKey:['ranks',term],staleTime:60_000,
+   queryFn:({signal})=>api<Board>('hashtags?hot=1&tag='+encodeURIComponent(term),'GET',undefined,signal)
+ },client)
+ function refresh(){
+   invalidate(['feed'])
+   void refetch()
+   setVersion(v=>v+1)
+ }
  const {data,state}=usePortal()
  const tab=page
  const channel=channels[page-1]
@@ -64,7 +69,7 @@ export default function Community({page}:{page:number}){
  async function publish(body:FormData){
    await api('posts','POST',body)
    search('')
-   setVersion(v=>v+1)
+   refresh()
  }
  const hot=board?.rankings&&<Hot rankings={board.rankings}/>
  return <>
@@ -77,7 +82,7 @@ export default function Community({page}:{page:number}){
  <aside className={menu?'left open':'left'}><nav>{sections.map((label,i)=>{
  if(i===0||i===3)return null
  const Icon=icons[i];return <a href={paths[i]} key={label} aria-current={tab===i?'page':undefined}><Icon/>{label}</a>})}</nav>
- <TagBoard year={board?.year} tags={board?.rank} active={tag} select={selectTag} retry={failed?()=>setVersion(v=>v+1):undefined}/>
+ <TagBoard year={board?.year} tags={board?.rank} active={tag} select={selectTag} retry={failed?()=>void refetch():undefined}/>
  <div className="compactHot">{hot}</div>
  </aside>
  <main>
@@ -92,7 +97,7 @@ export default function Community({page}:{page:number}){
    {board?.related.length?<div>{board.related.map(t=><button key={t.tag} onClick={()=>selectTag(t.tag)}>#{t.tag}</button>)}</div>:<p>Chưa có hashtag tương tự trong năm nay.</p>}
  </section>}
  <div className="heading"><h2>{query?'Kết quả trong '+channel.name:page===1?'Câu hỏi mới nhất':'Bài đăng mới nhất'}</h2>
- <button onClick={()=>setVersion(v=>v+1)}>Làm mới</button></div>
+ <button onClick={refresh}>Làm mới</button></div>
  {location.search.includes('post=')&&<a className="returnLink" href={paths[page]}>Xem tất cả bài trong {channel.name}</a>}
  <Feed key={version} query={query} tab={tab}/>
  <div className="mobileExtras">{data?<><Daily data={data}/><Contest data={data}/></>:state}</div>

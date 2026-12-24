@@ -1,3 +1,4 @@
+import {liveRedis} from './liveRedis.ts'
 import {randomRelay} from './randomServer.ts'
 import {createHmac} from 'node:crypto'
 import {WebSocket,WebSocketServer} from 'ws'
@@ -13,10 +14,11 @@ const listeners=new Set<(tags:string,read:boolean)=>void>()
 export function refreshActivity(tags:string,read=false){
  for(const listener of listeners)listener(tags,read)
 }
-export function attachChat(server:ChatHost,api='http://127.0.0.1:8000/api/v1/'){
+export function attachChat(server:ChatHost,api='http://127.0.0.1:8000/api/v1/',useRedis=false){
  const relay=randomRelay(api)
  const sockets=new WebSocketServer({noServer:true,maxPayload:24576})
  const users=new Map<WebSocket,number>()
+ const bridge=useRedis?liveRedis(users):undefined
  const keys=new WeakMap<WebSocket,string>()
  const waiting=new WeakSet<WebSocket>()
  const notify=(id:number,peer:number)=>{
@@ -38,6 +40,7 @@ export function attachChat(server:ChatHost,api='http://127.0.0.1:8000/api/v1/'){
      if(!user?.id||socket.destroyed){socket.destroy();return}
      sockets.handleUpgrade(req,socket,head,ws=>{
        users.set(ws,user.id)
+       bridge?.join(ws,user.id)
        keys.set(ws,res.headers.get('x-activity-key')??'')
        ws.on('pong',()=>waiting.delete(ws))
        ws.on('close',()=>users.delete(ws))
@@ -78,10 +81,11 @@ export function attachChat(server:ChatHost,api='http://127.0.0.1:8000/api/v1/'){
  }
  listeners.add(refresh)
  const heartbeat=setInterval(()=>{
+   bridge?.heartbeat()
    for(const ws of users.keys()){
      if(waiting.has(ws))ws.terminate()
      else if(ws.readyState===WebSocket.OPEN){waiting.add(ws);ws.ping()}
    }
  },25000)
- server.once('close',()=>{relay.close();listeners.delete(refresh);clearInterval(heartbeat);for(const ws of users.keys())ws.terminate();sockets.close()})
+ server.once('close',()=>{bridge?.close();relay.close();listeners.delete(refresh);clearInterval(heartbeat);for(const ws of users.keys())ws.terminate();sockets.close()})
 }

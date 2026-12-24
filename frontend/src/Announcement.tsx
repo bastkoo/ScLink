@@ -1,5 +1,7 @@
+import {useQuery} from '@tanstack/react-query'
+import {client} from './queries'
 import AnnouncementList from './AnnouncementList'
-import {useEffect,useState} from 'react'
+import {useEffect} from 'react'
 import {Megaphone,ChevronRight} from 'lucide-react'
 import {PageHeader} from './Shared'
 import Loading from './Loading'
@@ -13,19 +15,13 @@ export default function Announcement({id}:{id?:string}){
  return <><PageHeader/><main className="allNotices"><AnnouncementList/></main></>
 }
 function DetailView({id}:{id:string}){
- const [data,setData]=useState<Detail>()
- const [error,setError]=useState('')
- const [retry,setRetry]=useState(0)
- useEffect(()=>{
-   const ctrl=new AbortController()
-   api<Detail>('announcements/'+id,'GET',undefined,ctrl.signal).then(d=>{
-     if(ctrl.signal.aborted)return
-     setData(d);setError('');document.title=d.item.title+' · SchoLink'
-   }).catch(e=>{if(!ctrl.signal.aborted)setError(message(e))})
-   return ()=>ctrl.abort()
- },[id,retry])
+ const {data,error,refetch}=useQuery({
+   queryKey:['news','item',id],staleTime:300_000,
+   queryFn:({signal})=>api<Detail>('announcements/'+id,'GET',undefined,signal)
+ },client)
+ useEffect(()=>{if(data)document.title=data.item.title+' · SchoLink'},[data])
  return <><PageHeader/><main className="noticeDetail">
-   {error?<p role="alert">{error}<button onClick={()=>setRetry(n=>n+1)}>Thử lại</button></p>:!data?<Loading/>:<>
+   {error?<p role="alert">{message(error)}<button onClick={()=>void refetch()}>Thử lại</button></p>:!data?<Loading/>:<>
      <article><small><Megaphone size={17}/> Thông báo · {local(data.item.created_at)}</small>
        <h1>{data.item.title}</h1><p>{data.item.content}</p>
      </article>

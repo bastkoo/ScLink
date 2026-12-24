@@ -90,6 +90,11 @@ class RelatedQuestions
 
     public function forPost(Post $post): array
     {
+        return ReadCache::get('feed', 'related:'.$post->id, 1800, fn () => $this->rank($post));
+    }
+
+    private function rank(Post $post): array
+    {
         [$source, $words] = $this->features($this->plain($post));
         if (! $source) {
             return [];

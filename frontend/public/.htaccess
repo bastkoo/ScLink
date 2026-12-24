@@ -1,0 +1,15 @@
+# Apache 2.4, frontend dist only. Keep API headers under Laravel's control.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(html|svg|mp3|wav|ogg)$|^voice-processor\.js$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+    <FilesMatch "\.svg$">
+        Header set Cache-Control "public, max-age=3600"
+    </FilesMatch>
+    <FilesMatch "-[A-Za-z0-9_-]{8,}\.(js|css|woff2?|ttf|svg|webp|png|avif)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    <FilesMatch "\.(mp3|wav|ogg)$">
+        Header set Cache-Control "public, max-age=2592000, immutable" "expr=%{QUERY_STRING} =~ m#^v=[a-f0-9]{16}$#"
+    </FilesMatch>
+</IfModule>

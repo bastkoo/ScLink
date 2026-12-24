@@ -1,3 +1,4 @@
+import {cachedRead,client} from './queries'
 import {successToast,errorToast} from './feedback'
 import SchIcon from './SchIcon'
 import {useEffect,useRef,useState} from 'react'
@@ -8,22 +9,24 @@ import {stages,type PetState} from './petTypes'
 
 function usePet(){
  const [data,setData]=useState<PetState>()
- const [failure,setFailure]=useState('')
- const [version,reload]=useState(0)
+ const [error,fail]=useState<unknown>()
+ const [version,retry]=useState(0)
+ function refetch(){fail(undefined);retry(n=>n+1)}
  useEffect(()=>{
-   const ctrl=new AbortController()
-   function refresh(e:Event){
-     ctrl.abort()
-     setData((e as CustomEvent<PetState>).detail)
-     setFailure('')
+   let active=true
+   function refresh(event:Event){
+     active=false
+     const next=(event as CustomEvent<PetState>).detail
+     client.setQueryData(['pets','me/pet'],next)
+     setData(next)
+     fail(undefined)
    }
    window.addEventListener('pet-change',refresh)
-   api<PetState>('me/pet','GET',undefined,ctrl.signal).then(result=>{
-     if(!ctrl.signal.aborted){setData(result);setFailure('')}
-   }).catch(err=>{if(!ctrl.signal.aborted)setFailure(message(err))})
-   return ()=>{ctrl.abort();window.removeEventListener('pet-change',refresh)}
+   cachedRead('pets','me/pet',0,signal=>api<PetState>('me/pet','GET',undefined,signal))
+     .then(next=>{if(active)setData(next)}).catch(e=>{if(active)fail(e)})
+   return ()=>{active=false;window.removeEventListener('pet-change',refresh)}
  },[version])
- const state=failure?<p role="alert">{failure} <button onClick={()=>reload(n=>n+1)}>Thử lại</button></p>:!data?'Đang tải…':null
+ const state=error?<p role="alert">{message(error)} <button onClick={()=>void refetch()}>Thử lại</button></p>:!data?'Đang tải…':null
  return {data,state}
 }
 

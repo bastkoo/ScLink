@@ -1,3 +1,5 @@
+import {useQuery} from '@tanstack/react-query'
+import {client} from './queries'
 import {useEffect,useState} from 'react'
 import {Megaphone} from 'lucide-react'
 import {api} from './feedApi'
@@ -5,29 +7,24 @@ import './noticeStrip.css'
 
 type Notice={id:number;title:string;display_until:string}
 export default function NoticeStrip(){
- const [items,setItems]=useState<Notice[]>([])
+
  const [index,select]=useState(0)
  const [paused,pause]=useState(false)
+ const {data,refetch}=useQuery({
+   queryKey:['news','active'],staleTime:60_000,refetchInterval:60_000,refetchOnWindowFocus:true,
+   queryFn:({signal})=>api<Notice[]>('announcements/active','GET',undefined,signal)
+ },client)
+ const [today,day]=useState(()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}))
  useEffect(()=>{
-   let request:AbortController|undefined
-   async function refresh(){
-     if(document.hidden)return
-     request?.abort()
-     const ctrl=new AbortController()
-     request=ctrl
-     const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'})
-     setItems(old=>old.filter(n=>n.display_until>=today))
-     try{
-       const result=await api<Notice[]>('announcements/active','GET',undefined,ctrl.signal)
-       if(!ctrl.signal.aborted&&Array.isArray(result))setItems(result)
-     }catch{/* Keep unexpired titles while offline. */}
-   }
-   void refresh()
-   const poll=setInterval(refresh,60000)
-   document.addEventListener('visibilitychange',refresh)
-   window.addEventListener('announcements-change',refresh)
-   return ()=>{request?.abort();clearInterval(poll);document.removeEventListener('visibilitychange',refresh);window.removeEventListener('announcements-change',refresh)}
+   const timer=setInterval(()=>day(new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'})),60000)
+   return ()=>clearInterval(timer)
  },[])
+ const items=Array.isArray(data)?data.filter(n=>n.display_until>=today):[]
+ useEffect(()=>{
+   const refresh=()=>void refetch()
+   window.addEventListener('announcements-change',refresh)
+   return ()=>window.removeEventListener('announcements-change',refresh)
+ },[refetch])
  useEffect(()=>{
    if(paused||items.length<2)return
    const timer=setInterval(()=>select(i=>(i+1)%items.length),5000)

@@ -1,3 +1,4 @@
+import {thumbnail} from './thumbnail'
 import {roomSizes} from './roomSizes'
 import {CupFields,RoomFields,type CupInfo} from './CupArt'
 import {SeasonSettings,type Effect} from './Season'
@@ -90,7 +91,7 @@ function Accounts({data,save,search}:{data:Data;save:Save;search:(params:string)
      return <section className="accountEntry" key={m.id}>
       <div className="memberGrid">
         <div className="memberInfo">
-          <span className="memberFace">{m.profile?.avatar?<img alt="" loading="lazy" src={m.profile.avatar}/>:name.slice(0,1).toUpperCase()}</span>
+          <span className="memberFace">{m.profile?.avatar?<img alt="" loading="lazy" src={thumbnail(m.profile.avatar)}/>:name.slice(0,1).toUpperCase()}</span>
           <div><strong>{name}</strong>{m.id===data.self&&<em>Bạn</em>}
           <span>@{m.username} · ID {m.id}</span><span>{m.email}</span></div>
         </div>

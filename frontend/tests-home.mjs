@@ -10,6 +10,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  const {window}=new JSDOM('<div id="root"></div>',{url:'http://localhost/',pretendToBeVisual:true})
  const {document}=window
  class Socket {close(){}}
+ globalThis.Audio=class {pause(){} load(){} removeAttribute(){} play(){return Promise.resolve()}}
  Object.assign(globalThis,{window,document,IS_REACT_ACT_ENVIRONMENT:true,WebSocket:Socket})
  for(const key of ['FormData','location','localStorage','HTMLElement','Node','Event','CustomEvent','DOMParser','MutationObserver','getComputedStyle','requestAnimationFrame','cancelAnimationFrame'])globalThis[key]=window[key]
  const {createRoot}=await import('react-dom/client')
@@ -82,7 +83,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  await act(async()=>one('.raceCard button').click())
  assert.ok(registered)
  assert.ok(one('.raceJoined'))
- const {Contest}=await vite.ssrLoadModule('/src/Portal.tsx')
+ const {Contest,Feature}=await vite.ssrLoadModule('/src/Portal.tsx')
  const races={...data,clockOffset:0,contests:[data.contests[0],
    {...data.contests[0],id:8,registered:true,start_at:date(-10000),end_at:date(90000)},
    {...data.contests[0],id:9,start_at:date(-100000),end_at:date(-9000)}]}
@@ -90,7 +91,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  let auto=false,answered=false
  const previous=globalThis.fetch
  globalThis.fetch=async(url,init)=>{
-   if(url.endsWith('/board'))return Response.json({registered:auto,ended:url.includes('/9/'),title:'Quiz',rows:[{user_id:1,avatar:'/lan.png',name:'Lan',mine:true,score:5,seconds:25},{user_id:2,name:'An',score:4,seconds:30},{user_id:3,name:'Vy',score:3,seconds:20}]})
+   if(url.split('?')[0].endsWith('/board'))return Response.json({registered:auto,ended:url.includes('/9/'),title:'Quiz',rows:[{user_id:1,avatar:'/lan.png',name:'Lan',mine:true,score:5,seconds:25},{user_id:2,name:'An',score:4,seconds:30},{user_id:3,name:'Vy',score:3,seconds:20}]})
    if(url.endsWith('/play')){
      const {action,value}=JSON.parse(init.body)
      if(auto&&action==='answer'){
@@ -149,13 +150,29 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  auto=false
  window.HTMLElement.prototype.scrollIntoView=()=>{}
  const many={...races,contests:Array.from({length:7},(_,i)=>({...races.contests[0],id:100+i}))}
- await act(()=>root.render(createElement(Contest,{key:'many',data:many,history:true})))
+ const mockQuiz=globalThis.fetch
+ let historyRows=many.contests
+ globalThis.fetch=async(url,init)=>{
+   if(!url.includes('community?history=1'))return mockQuiz(url,init)
+   const params=new URL(url,location.href).searchParams
+   const page=Number(params.get('page')),phase=params.get('phase')
+   const past=historyRows.filter(row=>Date.parse(row.end_at+'Z')<Date.now())
+   const rows=phase==='past'?past:historyRows
+   return Response.json({...races,serverTime:Date.now(),phase,page,counts:{all:historyRows.length,past:past.length},contests:rows.slice((page-1)*5,page*5)})
+ }
+ await act(()=>root.render(createElement(Feature,{page:5})))
+ await wait()
  assert.equal(document.querySelectorAll('.raceDetailLink').length,5)
  await act(()=>one('.pageNav [aria-label="Trang 2"]').click())
+ await wait()
  assert.equal(document.querySelectorAll('.raceDetailLink').length,2)
- await act(()=>root.render(createElement(Contest,{data:races,history:true})))
+ historyRows=races.contests
+ await act(async()=>window.dispatchEvent(new Event('daily-refresh')))
+ await act(()=>one('.pageNav [aria-label="Trang 1"]').click())
+ await wait()
  assert.ok(one('.pastRace'))
  await act(()=>one('.raceFilters button:last-child').click())
+ await wait()
  assert.equal(one('.raceCard'),null)
  assert.ok(one('.pastRace'))
  assert.equal(one('.raceClock'),null)

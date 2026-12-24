@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ReadCache;
+
 use App\Models\User;
 use App\Services\CompetitionAwards;
 use App\Services\FeedImages;
@@ -25,6 +27,20 @@ class ProfileController extends Controller
                 'earned' => $badge->pivot->earned_at, 'medal' => $badge->medal,
                 'competition_id' => $badge->competition_id, 'competition_title' => $badge->competition_title,
             ]);
+    }
+
+    private function statistics(User $user, bool $public): array
+    {
+        $key = 'stats:'.$user->id.':'.(int) $public;
+        return ReadCache::get('statistics', $key, 300, fn () => [
+            'activity' => \App\Services\SocialActivity::days($user->id),
+            'questions' => $user->posts()->where('status', 'published')->where('post_type', 'qa')
+                ->when($public, fn ($q) => $q->where('is_anonymous', false))->count(),
+            'answers' => $user->comments()->whereNull('parent_id')
+                ->whereHas('post', fn ($q) => $q->where('status', 'published')->where('post_type', 'qa'))->count(),
+            'club_years' => DB::table('club_rewards')->where(['user_id' => $user->id, 'place' => 1])->orderByDesc('season')->pluck('season'),
+            'badges' => $this->profileBadges($user),
+        ]);
     }
 
     public function show(Request $request)
@@ -51,16 +67,11 @@ class ProfileController extends Controller
             'longest' => $user->streak?->longest_streak ?? 0,
             'sch' => $user->points?->sch_points ?? 0,
             'hearts' => \App\Services\SocialActivity::hearts($user->id),
-            'activity' => \App\Services\SocialActivity::days($user->id),
+            ...$this->statistics($user, false),
             'stars' => $user->points?->star_points ?? 0,
-            'questions' => $user->posts()->where('status', 'published')->where('post_type', 'qa')->count(),
-            'answers' => $user->comments()->whereNull('parent_id')
-                ->whereHas('post', fn ($q) => $q->where('status', 'published')->where('post_type', 'qa'))->count(),
             'cups' => \App\Services\CupArena::shelf($user->id),
-            'club_years' => DB::table('club_rewards')->where(['user_id'=>$user->id,'place'=>1])->orderByDesc('season')->pluck('season'),
-            'badges' => $this->profileBadges($user),
-            'schools' => $request->boolean('edit') ? DB::table('schools')->orderBy('name')->get(['id', 'name']) : [],
-            'classes' => $request->boolean('edit') ? DB::table('classes')->orderBy('name')->get(['id', 'school_id', 'name']) : [],
+            'schools' => $request->boolean('edit') ? ReadCache::get('school', 'schools', 86400, fn () => DB::table('schools')->orderBy('name')->get(['id', 'name'])) : [],
+            'classes' => $request->boolean('edit') ? ReadCache::get('school', 'classes', 86400, fn () => DB::table('classes')->orderBy('name')->get(['id', 'school_id', 'name'])) : [],
         ])->header('Cache-Control', 'private, no-store');
     }
 
@@ -79,7 +90,7 @@ class ProfileController extends Controller
             'role_label' => \App\Services\Access::displayRole($user->roles->pluck('name')),
             'sch' => $user->points?->sch_points ?? 0,
             'hearts' => \App\Services\SocialActivity::hearts($user->id),
-            'activity' => \App\Services\SocialActivity::days($user->id),
+            ...$this->statistics($user, true),
             'stars' => $user->points?->star_points ?? 0,
             'self' => $request->user()?->id === $id,
             'profile' => $user->profile?->only(['full_name', 'avatar', 'cover_image', 'bio']),
@@ -87,12 +98,7 @@ class ProfileController extends Controller
                 ->orderByPivot('is_displayed', 'desc')->orderByPivot('earned_at', 'desc')->value('badges.name'),
             'streak' => \App\Services\Daily::streak($user->streak),
             'longest' => $user->streak?->longest_streak ?? 0,
-            'questions' => $user->posts()->where('status', 'published')->where('post_type', 'qa')->where('is_anonymous', false)->count(),
-            'answers' => $user->comments()->whereNull('parent_id')
-                ->whereHas('post', fn ($q) => $q->where('status', 'published')->where('post_type', 'qa'))->count(),
             'cups' => \App\Services\CupArena::shelf($user->id),
-            'club_years' => DB::table('club_rewards')->where(['user_id'=>$user->id,'place'=>1])->orderByDesc('season')->pluck('season'),
-            'badges' => $this->profileBadges($user),
         ])->header('Cache-Control', 'private, no-store');
     }
 

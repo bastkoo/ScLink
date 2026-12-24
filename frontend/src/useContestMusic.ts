@@ -1,7 +1,8 @@
+import {arenaAudio} from './arenaAudio'
 import {useEffect,useRef} from 'react'
 
-export const examTheme='/audio/arena/arena-theme.mp3'
-export const lobbyTheme='/audio/arena/looptape-lobby.mp3'
+export const examTheme=arenaAudio('arena-theme.mp3')
+export const lobbyTheme=arenaAudio('looptape-lobby.mp3')
 
 export function useContestMusic(track:string,enabled:boolean,low=false){
  const audio=useRef<HTMLAudioElement|null>(null)

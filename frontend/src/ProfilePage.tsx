@@ -1,3 +1,5 @@
+import {useQuery} from '@tanstack/react-query'
+import {client} from './queries'
 import {CupArt,type PrizeCup} from './CupArt'
 import {errorToast,redirectWithSuccess} from './feedback'
 import ClubChampion from './ClubChampion'
@@ -32,18 +34,12 @@ type Profile={club?:{id:number;name:string;logo:string|null;description:string}|
  schools:School[];classes:(School&{school_id:number})[]
 }
 function useData<T>(path:string){
- const [result,setResult]=useState<{path:string;data?:T;error?:string}>()
- const [attempt,setAttempt]=useState(0)
- useEffect(()=>{
-   const ctrl=new AbortController()
-   api<T>(path,'GET',undefined,ctrl.signal).then(data=>{
-     if(!ctrl.signal.aborted)setResult({path,data})
-   }).catch(e=>{if(!ctrl.signal.aborted)setResult({path,error:message(e)})})
-   return ()=>ctrl.abort()
- },[path,attempt])
- const retry=()=>setAttempt(n=>n+1)
- return {data:result?.path===path?result.data:undefined,retry,
-   state:result?.path===path&&result.error?<p role="alert">{result.error}<button onClick={retry}>Thử lại</button></p>:<Loading/>}
+ const {data,error,refetch}=useQuery({
+   queryKey:['profile',path],staleTime:path.startsWith('profiles/')?120_000:0,
+   gcTime:path.startsWith('profiles/')?300_000:0,
+   queryFn:({signal})=>api<T>(path,'GET',undefined,signal)
+ },client)
+ return {data:error?undefined:data,retry:refetch,state:error?<p role="alert">{message(error)}<button onClick={()=>void refetch()}>Thử lại</button></p>:<Loading/>}
 }
 
 function History({member}:{member?:string}){

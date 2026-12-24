@@ -160,6 +160,15 @@ return [
             'database' => env('REDIS_DB', '0'),
         ],
 
+        'jobs' => [
+            'host' => env('REDIS_JOBS_HOST', '127.0.0.1'),
+            'port' => env('REDIS_JOBS_PORT', '6382'),
+            'password' => env('REDIS_JOBS_PASSWORD'),
+            'database' => 0,
+            'timeout' => 0.5,
+            'read_write_timeout' => 3,
+        ],
+
         'cache' => [
             'url' => env('REDIS_URL'),
             'host' => env('REDIS_HOST', '127.0.0.1'),
@@ -167,6 +176,8 @@ return [
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
             'database' => env('REDIS_CACHE_DB', '1'),
+            'timeout' => (float) env('REDIS_CACHE_TIMEOUT', 0.5),
+            'read_write_timeout' => (float) env('REDIS_CACHE_READ_TIMEOUT', 1),
         ],
 
     ],

@@ -31,7 +31,14 @@ return [
     |
     */
 
+    'limiter' => env('CACHE_LIMITER'),
+
     'stores' => [
+
+        'failover' => [
+            'driver' => 'failover',
+            'stores' => ['redis', 'file'],
+        ],
 
         'array' => [
             'driver' => 'array',

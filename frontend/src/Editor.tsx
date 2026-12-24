@@ -1,3 +1,4 @@
+import {cachedRead,client} from './queries'
 import {errorToast} from './feedback'
 import MailHeart from './MailHeart'
 import {lazy,Suspense,useEffect,useRef,useState,type FormEvent} from 'react'
@@ -35,7 +36,7 @@ const marks=[
 ] as const
 
 type Grade={grade:number;name:string;subjects:{code:string;name:string}[]}
-let curriculum:Grade[]|undefined
+
 
 type EditorProps={
   initial?:{content:string;images:string[];grade?:number|null;subject_code?:string|null}
@@ -76,21 +77,23 @@ function MentionList({editor}:{editor:TipEditor}){
 function Composer({club=false,loginRequired=false,page=0,comment=false,initial,onSend}:EditorProps){
  const kind=page||1
  const question=!comment&&kind===1
- const [grades,setGrades]=useState(curriculum)
+
  const [grade,setGrade]=useState(String(initial?.grade??''))
  const [subject,setSubject]=useState(initial?.subject_code??'')
+ const [grades,setGrades]=useState(()=>client.getQueryData<Grade[]>(['curriculum','curriculum']))
  const [loadError,setLoadError]=useState(false)
- const [retry,setRetry]=useState(0)
+ const [revision,retry]=useState(0)
+ function retryGrades(){setLoadError(false);retry(v=>v+1)}
  useEffect(()=>{
-   if(!question||grades)return
-   const ctrl=new AbortController()
-   api<Grade[]>('curriculum','GET',undefined,ctrl.signal).then(rows=>{
-     if(ctrl.signal.aborted)return
+   if(!question)return
+   let active=true
+   cachedRead('curriculum','curriculum',86400000,async signal=>{
+     const rows=await api<Grade[]>('curriculum','GET',undefined,signal)
      if(!rows.length)throw new Error()
-     curriculum=rows;setGrades(rows)
-   }).catch(()=>{if(!ctrl.signal.aborted)setLoadError(true)})
-   return ()=>ctrl.abort()
- },[question,grades,retry])
+     return rows
+   }).then(rows=>{if(active)setGrades(rows)}).catch(()=>{if(active)setLoadError(true)})
+   return ()=>{active=false}
+ },[question,revision])
  const subjects=grades?.find(row=>row.grade===Number(grade))?.subjects??[]
  const missing=question&&!subjects.some(item=>item.code===subject)
  const [pending,setPending]=useState(false)
@@ -197,7 +200,7 @@ function Composer({club=false,loginRequired=false,page=0,comment=false,initial,o
            <option value="">{grade?'Chọn môn học':'Chọn lớp trước'}</option>
            {subjects.map(item=><option key={item.code} value={item.code}>{item.name}</option>)}
          </select></label>
-         {loadError&&<div role="alert">Chưa tải được danh sách lớp và môn. <button type="button" onClick={()=>{setLoadError(false);setRetry(n=>n+1)}}>Thử lại</button></div>}
+         {loadError&&<div role="alert">Chưa tải được danh sách lớp và môn. <button type="button" onClick={()=>void retryGrades()}>Thử lại</button></div>}
        </div>}
        {kind===3&&<div className="privacy"><MailHeart size={18}/>Sau khi duyệt, bài sẽ hiển thị dưới tên SchoLink CONFESSTIONS. Hãy giữ kín thông tin cá nhân.</div>}
      </>}

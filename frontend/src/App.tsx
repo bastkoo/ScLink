@@ -1,12 +1,15 @@
+import {useNavigation} from './useNavigation'
 import './clubLinks.css'
 import Home from './Home'
 import Footer from './Footer'
 import Loading from './Loading'
-import {lazy, Suspense} from 'react'
+import {lazy, Suspense,useEffect} from 'react'
 import {sections, paths} from './navigation'
 import {PageHeader} from './Shared'
 import './home.css'
 
+const Arena=lazy(()=>import('./Arena'))
+const Quiz=lazy(()=>import('./Quiz'))
 const ClubAdmin=lazy(()=>import('./ClubAdmin'))
 const Clubs=lazy(()=>import('./Clubs'))
 const Pomodoro=lazy(()=>import('./Pomodoro'))
@@ -16,10 +19,14 @@ const Feature=lazy(()=>import('./Portal').then(m=>({default:m.Feature})))
 const Question=lazy(()=>import('./Question'))
 const ProfilePage=lazy(()=>import('./ProfilePage'))
 const Community = lazy(() => import('./Community'))
+export default function App(){
+ const route=useNavigation()
+ return <><Page key={route}/><Footer/></>
+}
+
+function Page(){
 const path=window.location.pathname.replace(/^\/tam-chuyen(?=\/|$)/,'/bang-tin').replace(/\/+$/,'') || '/'
-const Arena=lazy(()=>import('./Arena'))
 const arena=path.match(/^\/dau-truong\/([1-9]\d{0,15})$/)?.[1]
-const Quiz=lazy(()=>import('./Quiz'))
 const exam=path.match(/^\/cuoc-thi\/([1-9]\d{0,15})(?:\/(thi|bxh))?$/)
 const contestSettings=path.match(/^\/quan-ly\/cuoc-thi\/([1-9]\d{0,15})\/cai-dat$/)?.[1]
 const announcement=path.match(/^\/thong-bao\/([1-9]\d{0,17})$/)?.[1]
@@ -30,13 +37,10 @@ const questionId=channel>=1&&channel<=3?(path.slice(paths[channel].length).match
 const page=(path==='/cong-dong') ? 2 : paths.indexOf(path)
 const club=path.match(/^\/clb(?:\/([1-9]\d*))?$/)
 const personal=arena?'Đấu trường Tri thức':path==='/quan-ly/clb'?'Quản lý CLB':club?'Câu lạc bộ':path==='/pomodoro'?'Pomodoro':path==='/thu-cung'?'Thú cưng':exam?(exam[2]==='thi'?'Phòng thi':'Chi tiết cuộc thi'):contestSettings?'Cài đặt cuộc thi':path==='/thong-bao'?'Tất cả thông báo':announcement?'Thông báo':path==='/quan-ly'?'Quản lý':path==='/tai-khoan'?'Thông tin tài khoản':path==='/trang-ca-nhan'||member?'Trang cá nhân':null
-document.title=(questionId?(channel===1?'Chi tiết câu hỏi':'Chi tiết bài viết'):personal ?? sections[page] ?? (path==='/'?'Trang chủ':'Không tìm thấy trang'))+' · SchoLink'
+const title=(questionId?(channel===1?'Chi tiết câu hỏi':'Chi tiết bài viết'):personal ?? sections[page] ?? (path==='/'?'Trang chủ':'Không tìm thấy trang'))+' · SchoLink'
+useEffect(()=>{document.title=title},[title])
 
-export default function App(){
- return <><Page/><Footer/></>
-}
 
-function Page(){
 
  if(path==='/quan-ly/clb')return <><PageHeader/><Suspense fallback={<Loading/>}><ClubAdmin/></Suspense></>
  if(club)return <><PageHeader/><Suspense fallback={<Loading/>}><Clubs id={Number(club[1])||undefined}/></Suspense></>

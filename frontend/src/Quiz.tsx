@@ -1,3 +1,4 @@
+import {thumbnail} from './thumbnail'
 import { useExamProtection } from './useExamProtection'
 import {errorToast} from './feedback'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
@@ -63,7 +64,7 @@ function PlayerAvatar({row}:{row:Player}){
  const [failed,setFailed]=useState(false)
  const label=row.name+(row.mine?' (bạn)':'')
  return <a className="playerAvatar" href={'/trang-ca-nhan/'+row.user_id} aria-label={label} title={label}>
-   <span className="playerPhoto" aria-hidden="true">{row.avatar&&!failed?<img loading="lazy" src={row.avatar} alt="" onError={()=>setFailed(true)}/>:row.name.slice(0,1).toUpperCase()}</span>
+   <span className="playerPhoto" aria-hidden="true">{row.avatar&&!failed?<img loading="lazy" src={thumbnail(row.avatar)} alt="" onError={()=>setFailed(true)}/>:row.name.slice(0,1).toUpperCase()}</span>
    <strong className="playerName">{label}</strong>
  </a>
 }

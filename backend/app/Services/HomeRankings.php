@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 final class HomeRankings
@@ -21,7 +20,7 @@ final class HomeRankings
             return $load();
         }
 
-        return Cache::remember('home-ranks-'.$month->format('Y-m'), 60, $load);
+        return ReadCache::get('people feed', 'home-ranks-'.$month->format('Y-m'), 60, $load);
     }
 
     private static function top(?string $start = null, ?string $end = null)
