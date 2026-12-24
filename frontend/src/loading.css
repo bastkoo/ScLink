@@ -1,6 +1,18 @@
-.loading{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:14px;font-weight:500}
-.loading svg{animation:turn .8s linear infinite;stroke-width:2.6}
+.loading{display:inline-flex;align-items:center;justify-content:center;gap:9px;font-size:14px;font-weight:600;vertical-align:middle;line-height:1.5}
+.loadingBook{flex:none;width:1.65em;aspect-ratio:1;background:url('/brand/scholink-blue-orange.png') 7.9% 56%/478% auto no-repeat;transform-origin:50% 85%;animation:bookBounce 2s ease-in-out infinite}
+.loadingText{display:inline-flex;align-items:baseline;flex-wrap:wrap;justify-content:center;column-gap:.25em}
+.loadingWord{display:inline-flex}
+.loadingWord>span{display:inline-block;animation:letterWave 2s ease-in-out infinite}
+.loadingDots{display:inline-flex;gap:.18em;align-self:baseline}
+.loadingDots i{width:.27em;height:.27em;border-radius:50%;background:currentColor;animation:dotHop 1.2s ease-in-out infinite}
+.loadingDots i:nth-child(2){background:#ff7800;animation-delay:.15s}
+.loadingDots i:last-child{animation-delay:.3s}
 #root>.loading,.listState .loading{color:var(--accent);padding:14px}
-#root>.loading{display:flex;min-height:70vh}
+#root>.loading{display:flex;min-height:70vh;flex-direction:column;gap:18px;font-size:17px}
+#root>.loading .loadingBook{width:72px}
+button .loadingBook{display:none}
+@keyframes bookBounce{0%,45%,100%{transform:none}12%{transform:translateY(-10%) rotate(-7deg)}25%{transform:translateY(-3%) rotate(5deg)}35%{transform:translateY(-5%) rotate(-2deg)}}
+@keyframes letterWave{0%,26%,100%{transform:none}13%{transform:translateY(-.22em)}}
+@keyframes dotHop{0%,55%,100%{transform:none;opacity:.5}28%{transform:translateY(-.32em);opacity:1}}
 @keyframes turn{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.loading svg{animation:none}}
+@media(prefers-reduced-motion:reduce){.loadingBook,.loadingWord>span,.loadingDots i{animation:none}}

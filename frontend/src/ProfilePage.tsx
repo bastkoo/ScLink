@@ -1,3 +1,4 @@
+import {Presence} from './Presence'
 import {useQuery} from '@tanstack/react-query'
 import {client} from './queries'
 import {CupArt,type PrizeCup} from './CupArt'
@@ -86,9 +87,9 @@ function MedalShelf({years,medals}:{years:number[];medals:Profile['badges']}){
    })
  ]
  return <section ref={shelf} className="showcase" aria-label="Tủ huy hiệu">
+   <h2 className="medalCaption">Tủ huy hiệu</h2>
    {current>0&&<button className="medalPrev" aria-label="Huy hiệu trước" onClick={()=>setPage(current-1)}><ChevronLeft/></button>}
    {entries.slice(current*count,(current+1)*count)}
-   <h2 className="medalCaption">Tủ huy hiệu</h2>
    {(current+1)*count<total&&<button className="medalNext" aria-label="Huy hiệu tiếp theo" onClick={()=>setPage(current+1)}><ChevronRight/></button>}
  </section>
 }
@@ -108,7 +109,7 @@ function Personal({info,member,signedIn}:{info:Profile;member?:string;signedIn:b
    <section className="personalCard">
      <div className="cover">{profile?.cover_image&&<img src={profile.cover_image} alt=""/>}</div>
      <div className="profileIntro">
-       <div className="face">{info.birthdayToday&&<PartyHat/>}{profile?.avatar?<img alt="" src={profile.avatar}/>:<UserRound size={44}/>}</div>
+       <div className="face"><Presence id={Number(member||0)}/>{info.birthdayToday&&<PartyHat/>}{profile?.avatar?<img alt="" src={profile.avatar}/>:<UserRound size={44}/>}</div>
        <div className="profileName">
          <h1>{profile?.full_name||info.username}<RoleLabel role={info.role_label}/></h1>
          <p>@{info.username}</p>

@@ -1,0 +1,6 @@
+/* Keep the transparent margins outside the visible wordmark. */
+.schoolMark{display:block;width:158px;aspect-ratio:4.25;position:relative;overflow:hidden}
+.schoolMark img{position:absolute;display:block;width:114%;max-width:none;height:auto;left:-7%;top:-37%}
+.footerBrand .schoolMark{width:136px}
+@media(max-width:1000px){.brand .schoolMark{width:128px}}
+@media(max-width:760px){.brand .schoolMark{width:clamp(90px,29vw,120px)}}

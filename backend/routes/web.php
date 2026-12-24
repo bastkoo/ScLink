@@ -49,6 +49,7 @@ Route::prefix('api/v1/me')->middleware(\App\Http\Middleware\ActiveAccount::class
     Route::match(['put','delete'],'chats/{id}/block',[\App\Http\Controllers\ConnectionController::class,'block'])->whereNumber('id')->middleware('throttle:30,1,block-');
     Route::get('club-chat/{id}',[\App\Http\Controllers\ClubChatController::class,'history'])->whereNumber('id');
     Route::post('club-chat/{id}/{read?}',[\App\Http\Controllers\ClubChatController::class,'write'])->whereNumber('id')->where('read','read')->middleware('throttle:120,1,club-chat-');
+    Route::get('presence', [\App\Http\Controllers\InboxController::class, 'presence'])->middleware('throttle:60,1');
     Route::get('chats', [\App\Http\Controllers\InboxController::class, 'chats']);
     Route::get('chats/{id}', [\App\Http\Controllers\InboxController::class, 'history'])->whereNumber('id');
     Route::post('chats/{id}/read', [\App\Http\Controllers\InboxController::class, 'readChat'])->whereNumber('id');

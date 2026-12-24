@@ -1,0 +1,115 @@
+name: scholink-stack
+x-php: &php
+  image: ${IMAGE_PREFIX:-scholink}-api:${IMAGE_TAG:-ci}
+  build: ./backend
+  environment:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_KEY: ${STACK_APP_KEY:?Set STACK_APP_KEY}
+    APP_URL: ${STACK_URL:-http://localhost:8180}
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_DATABASE: scholink
+    DB_USERNAME: scholink
+    DB_PASSWORD: ${STACK_DB_PASSWORD:?Set STACK_DB_PASSWORD}
+    CLOUDINARY_URL: ${STACK_CLOUDINARY_URL:-}
+    SESSION_DRIVER: file
+    SESSION_COOKIE: scholink_stack_session
+    CACHE_STORE: failover
+    CACHE_LIMITER: file
+    CACHE_PREFIX: "cache:"
+    REDIS_CLIENT: predis
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+    REDIS_PREFIX: "scholink:stack:"
+    REDIS_CACHE_DB: 1
+    REDIS_JOBS_HOST: jobs
+    REDIS_JOBS_PORT: 6379
+    QUEUE_CONNECTION: redis
+    REDIS_QUEUE_CONNECTION: jobs
+    REDIS_QUEUE: scholink-warm
+    QUEUE_FAILED_DRIVER: file
+    WARM_COMMUNITY: "true"
+    LOG_CHANNEL: stderr
+  volumes:
+    - storage:/var/www/html/storage
+  restart: unless-stopped
+x-redis: &redis
+  image: redis:7-alpine
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 3s
+    timeout: 2s
+    retries: 15
+services:
+  db:
+    image: postgres:17-alpine
+    command: ["postgres","-c","timezone=Asia/Ho_Chi_Minh"]
+    environment:
+      POSTGRES_DB: scholink
+      POSTGRES_USER: scholink
+      POSTGRES_PASSWORD: ${STACK_DB_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "scholink"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  redis:
+    <<: *redis
+    command: ["redis-server","--maxmemory","128mb","--maxmemory-policy","allkeys-lru","--save",""]
+  jobs:
+    <<: *redis
+    command: ["redis-server","--appendonly","yes","--maxmemory-policy","noeviction"]
+    volumes:
+      - jobs:/data
+  migrate:
+    <<: *php
+    user: www-data
+    restart: "no"
+    command: ["php","artisan","migrate","--force","--isolated"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      jobs: {condition: service_healthy}
+  api:
+    <<: *php
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  worker:
+    <<: *php
+    user: www-data
+    command: ["php","artisan","queue:work","redis","--queue=scholink-warm","-v","--tries=3","--timeout=60","--sleep=2"]
+    stop_signal: SIGTERM
+    stop_grace_period: 70s
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  scheduler:
+    <<: *php
+    user: www-data
+    stop_signal: SIGTERM
+    command: ["php","artisan","schedule:work"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  live:
+    image: ${IMAGE_PREFIX:-scholink}-live:${IMAGE_TAG:-ci}
+    build: {context: ./frontend, target: live}
+    environment:
+      SCHOLINK_REDIS_HOST: redis
+      SCHOLINK_REDIS_PORT: 6379
+      SCHOLINK_REDIS_PREFIX: "scholink:stack:"
+    restart: unless-stopped
+    depends_on: [api]
+  web:
+    image: ${IMAGE_PREFIX:-scholink}-web:${IMAGE_TAG:-ci}
+    build: {context: ./frontend, target: web}
+    ports: ["127.0.0.1:${STACK_PORT:-8180}:80"]
+    restart: unless-stopped
+    depends_on: [live]
+volumes:
+  database:
+  storage:
+  jobs:

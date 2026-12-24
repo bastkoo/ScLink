@@ -1,3 +1,4 @@
+import {Presence} from './Presence'
 import {thumbnail} from './thumbnail'
 import {successToast,errorToast} from './feedback'
 import RoleLabel from './RoleLabel'
@@ -33,7 +34,7 @@ function Badge({i}:{i:number}){
 }
 const name=(p:Peer)=>p.full_name||p.username
 function Avatar({peer}:{peer:Peer}){
- return <span className="chatFace" data-online={peer.online||undefined}>{peer.avatar?<img src={thumbnail(peer.avatar)} alt=""/>:name(peer).slice(0,1).toUpperCase()}</span>
+ return <span className="chatFace">{!peer.club_id&&!peer.restricted&&peer.id>0&&<Presence id={peer.id}/>}{peer.avatar?<img src={thumbnail(peer.avatar)} alt=""/>:name(peer).slice(0,1).toUpperCase()}</span>
 }
 function localDate(date:string){
  return new Date(date.includes('T')?date:date.replace(' ','T')+'Z')
@@ -186,7 +187,7 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
  const stamps=timeGroups(lines)
  return <section className="chatRoom">
    <header><button aria-label="Danh sách trò chuyện" onClick={back}><ArrowLeft/></button>
-     {peer&&<a href={group?'/clb/'+peer.club_id:'/trang-ca-nhan/'+id}><Avatar peer={peer}/><div><b>{name(peer)}<RoleLabel role={peer.role_label}/></b><small>{group?'Nhóm CLB · '+members.length+' thành viên':peer.online?'Đang hoạt động · @'+peer.username:'@'+peer.username}</small></div></a>}
+     {peer&&<a href={group?'/clb/'+peer.club_id:'/trang-ca-nhan/'+id}><Avatar peer={peer}/><div><b>{name(peer)}<RoleLabel role={peer.role_label}/></b><small>{group?'Nhóm CLB · '+members.length+' thành viên':<>{!peer.restricted&&<Presence id={peer.id} label/>}@{peer.username}</>}</small></div></a>}
      {peer&&!group&&<details className="peerMenu" onBlur={e=>{
        if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
      }} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
@@ -197,6 +198,7 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
        setBusy(true)
        try{
          await api(path+'/block',peer.blocked?'DELETE':'PUT')
+         window.dispatchEvent(new Event('presence-refresh'))
          successToast(peer.blocked?'Đã bỏ chặn tin nhắn.':'Đã chặn tin nhắn.')
          window.dispatchEvent(new Event('chat-update'))
        }catch(e){errorToast(message(e))}
@@ -300,7 +302,7 @@ export default function Chat(){
          peers.map(p=>{
            const sticker=indexOfSticker(p.content||'')
            return <button key={p.id} aria-pressed={p.id===id} onClick={()=>choose(p.id)}>
-             <Avatar peer={p}/><span><b>{name(p)}<RoleLabel role={p.role_label}/></b><small>{p.created_at?((p.club_id?p.sender_id===p.me:p.sender_id!==p.id)?'Bạn: ':'')+(sticker>=0?stickers[sticker][0]:p.content||'Tệp đính kèm'):p.club_id?p.username:'@'+p.username}</small></span>
+             <Avatar peer={p}/><span><b>{name(p)}<RoleLabel role={p.role_label}/></b><small>{!p.club_id&&<Presence id={p.id} label/>}{p.created_at?((p.club_id?p.sender_id===p.me:p.sender_id!==p.id)?'Bạn: ':'')+(sticker>=0?stickers[sticker][0]:p.content||'Tệp đính kèm'):p.club_id?p.username:'@'+p.username}</small></span>
              <span>{p.created_at&&<time>{time(p.created_at)}</time>}{!!p.unread&&<em>{p.unread}</em>}</span>
            </button>
          })}

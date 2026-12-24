@@ -1,3 +1,4 @@
+import {Presence} from './Presence'
 import {useInfiniteQuery} from '@tanstack/react-query'
 import {client} from './queries'
 import {thumbnail} from './thumbnail'
@@ -39,7 +40,7 @@ function Like({item,comment=false}:{item:Entry;comment?:boolean}){
 
 function By({item}:{item:Entry}){
  const Icon=item.author==='SchoLink CONFESSTIONS'||item.author==='Ẩn danh'?MailHeart:UserRound
- return <div className="by"><span className="portrait">{item.avatar?<img src={thumbnail(item.avatar)} loading="lazy" decoding="async" alt=""/>:<Icon size={20}/>}{item.birthdayToday&&<PartyHat/>}</span>
+ return <div className="by"><span className="portrait">{item.profile_id&&Icon!==MailHeart?<Presence id={item.profile_id}/>:null}{item.avatar?<img src={thumbnail(item.avatar)} loading="lazy" decoding="async" alt=""/>:<Icon size={20}/>}{item.birthdayToday&&<PartyHat/>}</span>
  <div><b className={item.author==='SchoLink CONFESSTIONS'?'confessionName':undefined}>{item.profile_id?<a href={'/trang-ca-nhan/'+item.profile_id}>{item.author}</a>:item.author}{item.club?.logo&&<a className="clubPin" href={'/clb/'+item.club.id} title={item.club.name}><img src={item.club.logo} alt={item.club.name}/></a>}<RoleLabel role={item.role_label}/></b><small>{new Date(item.created_at).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}</small></div>
 </div>
 }

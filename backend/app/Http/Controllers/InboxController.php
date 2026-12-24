@@ -141,6 +141,20 @@ class InboxController extends Controller
             ->select('u.id', 'u.username', 'p.avatar', 'p.full_name');
     }
 
+    public function presence(Request $request)
+    {
+        $request->validate(['ids' => ['required', 'string', 'regex:/^[0-9]{1,10}(,[0-9]{1,10}){0,99}$/D']]);
+        $user = (int) $request->user()->id;
+        $ids = array_map('intval', explode(',', $request->query('ids')));
+        $blocked = DB::table('message_blocks')->where('user_id', $user)->orWhere('peer_id', $user)
+            ->selectRaw('CASE WHEN user_id = ? THEN peer_id ELSE user_id END AS other_id', [$user])->pluck('other_id')->all();
+        $visible = array_unique(array_diff(array_map(fn ($id) => $id ?: $user, $ids), $blocked));
+        $online = LiveUpdates::online(array_values($visible));
+        $active = array_values(array_filter($ids, fn ($id) => $online[$id ?: $user] ?? false));
+
+        return response()->json($active)->header('Cache-Control', 'private, no-store');
+    }
+
     public function chats(Request $request)
     {
         $user = $request->user()->id;
@@ -166,7 +180,7 @@ class InboxController extends Controller
         $roles = DB::table('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')
             ->whereIn('ur.user_id', $peers->pluck('id'))->get(['ur.user_id', 'r.name'])->groupBy('user_id');
         $online = [];
-        if (!$request->filled('q') && $peers->isNotEmpty()) {
+        if ($peers->isNotEmpty()) {
             $blocked = DB::table('message_blocks')->where('user_id', $user)->orWhere('peer_id', $user)
                 ->selectRaw('CASE WHEN user_id = ? THEN peer_id ELSE user_id END AS other_id', [$user])->pluck('other_id');
             $online = LiveUpdates::online($peers->pluck('id')->diff($blocked)->values()->all());
@@ -191,7 +205,7 @@ class InboxController extends Controller
         $peer->role_label = \App\Services\Access::displayRole(\App\Services\Access::roles($id));
         $peer->blocked = DB::table('message_blocks')->where(['user_id'=>$user,'peer_id'=>$id])->exists();
         $peer->restricted = $peer->blocked || DB::table('message_blocks')->where(['user_id'=>$id,'peer_id'=>$user])->exists();
-        $peer->online = !$peer->restricted && $this->rooms($user)->where('peer.user_id', $id)->exists()
+        $peer->online = !$peer->restricted
             && (LiveUpdates::online([$id])[$id] ?? false);
         $rows = $this->rooms($user)->where('peer.user_id', $id)
             ->join('messages as m', 'm.conversation_id', '=', 'c.id')

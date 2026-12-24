@@ -1,3 +1,4 @@
+import {Presence} from './Presence'
 import {thumbnail} from './thumbnail'
 import {errorToast} from './feedback'
 import {useEffect,useRef,useState} from 'react'
@@ -138,7 +139,7 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
    }}>
      {user.birthdayToday&&<PartyHat/>}
      {user.avatar?<img src={thumbnail(user.avatar)} alt=""/>:<span>{user.username.slice(0,2).toUpperCase()}</span>}
-     <ChevronDown size={15}/>
+     <Presence id={0}/><ChevronDown size={15}/>
    </button>
    {menu==='profile'&&<div className="popover userMenu">
      <strong>@{user.username}</strong>

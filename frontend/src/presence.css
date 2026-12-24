@@ -1,0 +1,11 @@
+.activeDot{position:absolute;z-index:2;pointer-events:none;bottom:1%;right:1%;width:12px;height:12px;border:2px solid white;border-radius:50%;background:#16b66b;box-sizing:border-box;box-shadow:0 0 0 1px #074d3014}
+.profileIntro .face{overflow:visible;clip-path:none}
+.face .activeDot{width:20px;height:20px;border-width:3px;bottom:4%;right:4%}
+.accountTrigger .activeDot{right:19px;bottom:2px}
+.discussion .activeDot{width:10px;height:10px}
+.chatFace:has(.activeDot){position:relative;overflow:visible}
+.chatFace:has(.activeDot) img{border-radius:50%}
+.clubReaders .activeDot{display:none}
+.activeLabel{color:#087746;font-size:12px;font-weight:600}
+.activeLabel::after{content:' · ';color:#718196}
+@media(max-width:760px){.accountTrigger .activeDot{right:0}}

@@ -1,0 +1,143 @@
+name: SchoLink CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+concurrency:
+  group: scholink-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: scholink_test
+          TZ: Asia/Ho_Chi_Minh
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-timeout 3s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DB_HOST: 127.0.0.1
+      DB_CONNECTION: pgsql
+      DB_PORT: 5432
+      DB_USERNAME: postgres
+      DB_DATABASE: scholink_test
+      DB_PASSWORD: ci
+      APP_ENV: testing
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, gd, mbstring, intl
+          coverage: none
+      - run: |
+          cp .env.example .env
+          composer validate --no-check-publish
+          composer install --prefer-dist --no-progress --no-interaction
+          php artisan key:generate
+          find app config database routes tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          php artisan migrate --seed --force
+          php artisan test
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24', cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - uses: shivammathur/setup-php@v2
+        with: {php-version: '8.3', coverage: none}
+      - run: composer --working-dir=backend audit --locked
+      - run: npm --prefix frontend audit --audit-level=high
+      - name: Reject committed environment files
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -Ev '\.(example|sample|template)$'; then
+            exit 1
+          fi
+
+  images:
+    needs: [frontend, backend, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: compose.stack.yaml
+      COMPOSE_PROJECT_NAME: scholink-ci
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Prepare disposable stack
+        run: |
+          echo "STACK_APP_KEY=base64:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "STACK_DB_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+      - run: docker compose build api live web
+      - run: docker compose up -d --no-build
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: node ci/smoke.mjs
+      - if: failure()
+        run: docker compose logs --tail=40 api migrate live worker
+      - if: always()
+        run: docker compose down -v
+      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: docker save scholink-api:ci scholink-live:ci scholink-web:ci | gzip > images.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: tested-images
+          path: images.tar.gz
+          retention-days: 1
+
+  publish:
+    needs: images
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: tested-images}
+      - run: docker load -i images.tar.gz
+      - name: Publish tested images to GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9][0-9A-Za-z_.-]{0,126}$ ]] || exit 1
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for service in api live web; do
+            for tag in "$GITHUB_REF_NAME" "sha-$GITHUB_SHA"; do
+              target="ghcr.io/${GITHUB_REPOSITORY,,}-$service:$tag"
+              docker tag "scholink-$service:ci" "$target"
+              docker push "$target"
+            done
+          done
