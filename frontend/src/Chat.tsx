@@ -61,7 +61,6 @@ function Composer({to}:{to:number}){
        await api('me/club-chat/'+(-to-1),'POST',body)
        window.dispatchEvent(new Event('chat-update'))
      }else await sendChat(to,text.trim())
-     successToast('Đã gửi tin nhắn.')
      if(!sticker)setDraft('')
      setTray('')
      requestAnimationFrame(()=>input.current?.focus())

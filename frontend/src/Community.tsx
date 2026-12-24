@@ -2,7 +2,6 @@ import {Season} from './Season'
 import TagBoard from './TagBoard'
 import Hot,{type Ranks} from './HotBoard'
 import {useStickyOffset} from './useStickyOffset'
-import {successToast} from './feedback'
 import type {User} from './Account'
 import {useEffect,useState,useRef} from 'react'
 import {Search,Menu,X} from 'lucide-react'
@@ -66,7 +65,6 @@ export default function Community({page}:{page:number}){
    await api('posts','POST',body)
    search('')
    setVersion(v=>v+1)
-   successToast('Đã đăng bài thành công.')
  }
  const hot=board?.rankings&&<Hot rankings={board.rankings}/>
  return <>

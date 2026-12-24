@@ -126,7 +126,7 @@ function Roles({data,save}:{data:Data;save:Save}){
    e.preventDefault()
    const f=new FormData(e.currentTarget)
    const name=selected||String(f.get('name'))
-   void save('roles',{name,permissions:f.getAll('permission').map(Number)}).then(ok=>{if(ok)setSelected(name)})
+   void save('roles',{name,permissions:f.getAll('permission').map(Number)},'Đã lưu quyền của vai trò.').then(ok=>{if(ok)setSelected(name)})
  }}>
   <p>Chỉ admin và super_admin được đăng, duyệt Confession và quản lý vai trò. Chỉ super_admin được cấp hai vai trò này.</p>
   <label>Vai trò<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Tạo vai trò mới</option>
@@ -230,7 +230,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
    setBusy(true)
    try{
      await api('admin/'+endpoint,'POST',body)
-     successToast(success??'Đã lưu thay đổi.')
+     if(success)successToast(success)
      return true
    }catch(e){errorToast(message(e));return false}
    finally{setBusy(false)}
@@ -258,7 +258,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
      return {seconds:value('seconds'),text:value('text'),points:value('points'),type:value('type'),options:options.filter(Boolean),answer:value('answer')??options[Number(value('correct'))]}
    })
    const edit=e.currentTarget.dataset.edit
-   if(await save(path+'/questions',{questions,edit,stage:exam?.contest.format==='cup'?stage:undefined},edit?'Đã sửa câu hỏi.':'Đã thêm câu hỏi vào đề.')){
+   if(await save(path+'/questions',{questions,edit,stage:exam?.contest.format==='cup'?stage:undefined})){
      setEditing(undefined)
      if(!edit)setBatches(old=>({...old,[stage]:(old[stage]??0)+1}))
      reload(v=>v+1)
@@ -307,7 +307,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
      </div>
      {canPublish&&<button className="primary" disabled={busy||!exam.questions.length} onClick={async()=>{
        if(!confirm('Công khai '+exam.questions.length+' câu đã lưu? Nội dung chưa lưu sẽ bị bỏ qua và chỉ quản trị viên được sửa đề.'))return
-       if(await save(path,{status:'open'},'Đã công khai cuộc thi.'))setPublished(true)
+       if(await save(path,{status:'open'}))setPublished(true)
      }}>Công khai cuộc thi</button>}
    </div>:contest.status!=='cancelled'&&<a className="examReturn" href="/cuoc-thi">Xem trong danh sách cuộc thi ↗</a>}
 
@@ -402,8 +402,8 @@ function Competitions({data,save}:{data:Data;save:Save}){
    <p>{local(c.start_at)}{c.end_at?' – '+local(c.end_at):''} · {c.question_count} câu</p>
    <div className="adminRow">{c.status==='draft'||data.root||data.contest_admin?<a className="configLink" href={'/quan-ly/cuoc-thi/'+c.id+'/cai-dat'}>Cài đặt cuộc thi</a>:<span>Đã khóa đề</span>}
    {data.rights.includes('competition.manage')&&<>
-    {c.status==='draft'&&<button disabled={!c.question_count} title={!c.question_count?'Cần thêm câu hỏi trước khi mở':undefined} onClick={()=>save('competitions/'+c.id,{status:'open'})}>Mở cuộc thi</button>}
-    {(c.status==='draft'||(data.root&&['open','ongoing'].includes(c.status)))&&<button onClick={()=>{if(confirm('Hủy cuộc thi này?'))void save('competitions/'+c.id,{status:'cancelled'})}}>Hủy cuộc thi</button>}
+    {c.status==='draft'&&<button disabled={!c.question_count} title={!c.question_count?'Cần thêm câu hỏi trước khi mở':undefined} onClick={()=>save('competitions/'+c.id,{status:'open'},'Đã mở cuộc thi.')}>Mở cuộc thi</button>}
+    {(c.status==='draft'||(data.root&&['open','ongoing'].includes(c.status)))&&<button onClick={()=>{if(confirm('Hủy cuộc thi này?'))void save('competitions/'+c.id,{status:'cancelled'},'Đã hủy cuộc thi.')}}>Hủy cuộc thi</button>}
    </>}</div>
  </div>)}
  </>
@@ -419,7 +419,7 @@ function ManagePets({pets,save}:{pets:PetType[];save:Save}){
    <h3>{editing?'Chỉnh sửa '+editing.name:'Thêm thú cưng'}</h3>
    <form key={version} onSubmit={async e=>{
      e.preventDefault()
-     if(await save('pets',{...fields(e.currentTarget),id:editing?.id}))choose()
+     if(await save('pets',{...fields(e.currentTarget),id:editing?.id},'Đã lưu cấu hình thú cưng.'))choose()
    }}>
      <div className="adminCols">
        <label>Tên thú cưng<input required name="name" maxLength={60} defaultValue={editing?.name}/></label>
@@ -445,7 +445,7 @@ function Missions({data,save}:{data:Data;save:Save}){
  return <>
   <form onSubmit={async e=>{
     e.preventDefault();const form=e.currentTarget
-    if(await save('missions',fields(form))){form.reset();setAction('daily_checkin')}
+    if(await save('missions',fields(form),'Đã lưu nhiệm vụ.')){form.reset();setAction('daily_checkin')}
   }}>
    <p>Cần hoàn thành tất cả nhiệm vụ đang bật để giữ streak. Thay đổi sẽ áp dụng ngay cho hôm nay. Ngày mới bắt đầu lúc 00:00 giờ Việt Nam.</p>
    <label>Tên thử thách<input required name="title" maxLength={255}/></label>
@@ -512,12 +512,13 @@ function Workspace(){
    }).catch(e=>{if(!ctrl.signal.aborted)setError(message(e))})
    return ()=>ctrl.abort()
  },[query,version])
- const save:Save=async(path,body,notice='Đã lưu thay đổi.')=>{
+ const save:Save=async(path,body,notice)=>{
    if(busy)return false
    setBusy(true);setError('')
    try{
      const result=await api<{number?:number}>(path==='posts'?path:'admin/'+path,'POST',body)
-     successToast(result.number?notice+' CONFESTION #'+result.number:notice);setVersion(v=>v+1);return true
+     if(notice)successToast(result.number?notice+' CONFESTION #'+result.number:notice)
+     setVersion(v=>v+1);return true
    }catch(e){errorToast(message(e));return false}
    finally{setBusy(false)}
  }
@@ -533,8 +534,8 @@ function Workspace(){
    {!data&&!error&&<Loading/>}
    {data&&!current&&<a href="/quan-ly/clb">Mở quản lý CLB</a>}
    {data&&current&&<fieldset disabled={busy}>
-     {current[0]==='appearance.manage'&&<SeasonSettings active={data.effect} change={(effect,label)=>{
-       void save('effect',{effect},effect==='off'?'Đã tắt hiệu ứng rơi.':'Đã bật '+label.toLowerCase()+' rơi.')
+     {current[0]==='appearance.manage'&&<SeasonSettings active={data.effect} change={effect=>{
+       void save('effect',{effect})
      }}/>}
      {current[0]==='posts.moderate'&&<Reports version={version}/>}
      {current[0]==='users.lock'&&<Accounts data={data} save={save} search={setQuery}/>}

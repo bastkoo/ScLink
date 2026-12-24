@@ -25,7 +25,6 @@ function Like({item,comment=false}:{item:Entry;comment?:boolean}){
    try{
      const path=(comment?'comments/':'posts/')+item.id+'/like'
      setState(await api<typeof state>(path,state.liked?'DELETE':'PUT'))
-     successToast(state.liked?'Đã bỏ thích.':'Đã thích.')
    }catch(e){setState(previous);errorToast(message(e))}
    finally{setBusy(false)}
  }
@@ -134,7 +133,7 @@ function CommentBody({item,post,parent,onRemoved}:{onRemoved:(p:Post)=>void;item
    {editing?<div className="postEdit">
      <Editor comment initial={{content,images:[]}} onSend={async body=>{
        const result=await api<{content:string}>(path,'PATCH',{content:body.get('content')})
-       save(result.content);edit(false);successToast('Đã sửa bình luận.')
+       save(result.content);edit(false)
      }}/>
      <button onClick={()=>edit(false)}>Hủy chỉnh sửa</button>
    </div>:<RichText text={content}/>}
@@ -177,7 +176,6 @@ function Discussion({url,onRemoved,postId,initial=[],count,parent,onAdded,partic
    setTotal(n=>n+1)
    setShown(n=>parent||n>2?n+1:2)
    setResponding(false)
-   successToast(parent?'Đã gửi phản hồi.':'Đã gửi bình luận.')
    onAdded()
  }
  return <>
@@ -260,7 +258,7 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
    {editing?<div className="postEdit">
      <Editor initial={post} page={types.indexOf(post.type)} onSend={async body=>{
        const saved=await api<Post>('posts/'+post.id,'POST',body)
-       setRevision(saved);setEditing(false);successToast('Đã cập nhật bài viết.')
+       setRevision(saved);setEditing(false)
        window.dispatchEvent(new Event('daily-refresh'))
      }}/>
      <button type="button" onClick={()=>setEditing(false)}>Hủy chỉnh sửa</button>

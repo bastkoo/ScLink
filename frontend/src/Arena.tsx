@@ -49,13 +49,14 @@ function timer(ms:number){
  return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':')
 }
 type Standings={me:number;rows:(Player&{score:number;spent_ms:number;status:keyof typeof labels;top_one:boolean})[]}
-function RoundBoard({id,stage,close}:{id:number;stage:number;close:()=>void}){
+function RoundBoard({id,stage,close}:{id:number;stage:number;close?:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null)
  const [board,setBoard]=useState<Standings>()
  const [error,fail]=useState('')
  const [version,retry]=useState(0)
  useEffect(()=>{
-   const el=dialog.current!
+   const el=dialog.current
+   if(!el)return
    el.showModal()
    return ()=>el.close()
  },[])
@@ -66,15 +67,19 @@ function RoundBoard({id,stage,close}:{id:number;stage:number;close:()=>void}){
      .catch(e=>{if(!ctrl.signal.aborted)fail(message(e))})
    return ()=>ctrl.abort()
  },[id,stage,version])
- return <dialog className="roundBoard" aria-labelledby="roundTitle" ref={dialog} onCancel={close} onClick={e=>{if(e.target===dialog.current)close()}}>
-   <section>
-     <header><div><small>Bảng xếp hạng cuối vòng {stage}</small><h2 id="roundTitle">{stages[stage-1]}</h2></div><button type="button" onClick={close} aria-label="Đóng"><X/></button></header>
+ const content=<section>
+     <header><div><small>Bảng xếp hạng cuối vòng {stage}</small><h2 id={close?'roundTitle':undefined}>{stages[stage-1]}</h2></div>
+       {close&&<button type="button" onClick={close} aria-label="Đóng"><X/></button>}
+     </header>
      {board?<ol>{board.rows.map((row,i)=><li key={row.id} className={board.me===row.id?'mine':''}>
        <b>#{i+1}</b><PlayerChip player={row}/>
        <div><strong>{row.username}{board.me===row.id?' (bạn)':''}</strong><small>{labels[row.status]}</small></div>
        <div><strong>{row.score} điểm</strong><small>{(row.spent_ms/1000).toFixed(3)} giây</small></div>
      </li>)}</ol>:error?<p role="alert">{error} <button onClick={()=>{fail('');retry(n=>n+1)}}>Thử lại</button></p>:<Loading/>}
    </section>
+ if(!close)return <div className="roundBoard roundSummary">{content}</div>
+ return <dialog className="roundBoard" aria-labelledby="roundTitle" ref={dialog} onCancel={close} onClick={e=>{if(e.target===dialog.current)close()}}>
+   {content}
  </dialog>
 }
 function QuestionIntro({room,now}:{room:NonNullable<State['room']>;now:number}){
@@ -181,11 +186,13 @@ export default function Arena({id}:{id:number}){
      </section>
    </main>
  }
- return <main className="arenaPage" data-round={stage}>
+ const waiting=current?.status==='waiting'&&!closed
+ const completed=current&&['passed','winner','lost'].includes(current.status)
+ return <main className={waiting?'arenaPage isQueued':'arenaPage'} data-round={stage}>
    <header className="arenaBanner">
      <CupArt type={race.trophy} season={race.season}/>
-     <div><div className="arenaLabel">Đấu trường Tri thức <Rules race={race}/>{sound.control}</div>
-       <h1>{race.title}</h1><p>{race.cup_sch} Sch · {race.cup_beans} Đậu cho mỗi nhà vô địch</p>
+     <div>{!waiting&&<div className="arenaLabel">Đấu trường Tri thức <Rules race={race}/>{sound.control}</div>}
+       <h1>{race.title}</h1>{!waiting&&<p>{race.cup_sch} Sch · {race.cup_beans} Đậu cho mỗi nhà vô địch</p>}
      </div>
      <div className="arenaTime"><Clock3 size={17}/> {closed?'Đã kết thúc':soon?'Bắt đầu sau':'Kết thúc sau'}
        {!closed&&<b>{timer((soon?data.start:data.end)-now)}</b>}
@@ -198,7 +205,7 @@ export default function Arena({id}:{id:number}){
      return <li key={name} className={done?'passed':lost?'lost':entry||(!closed&&stage===i+1)?'active':''}>
        {i===2?<CupArt type={race.trophy}/>:<span>{done?<Check/>:lost?<X/>:i+1}</span>}
        <div><b>{name}</b><small>{entry?(entry.top_one?'TOP 1 · ':'')+labels[entry.status]:roomSizes(race)[i]+' người/phòng'}</small></div>
-       {entry&&['passed','lost','winner'].includes(entry.status)&&<button className="roundLink" aria-label={'Xem bảng xếp hạng vòng '+(i+1)} onClick={()=>viewStage(i+1)}>Xem BXH</button>}
+       {entry&&['passed','lost','winner'].includes(entry.status)&&<button className="roundHit" title={"Xem bảng xếp hạng · "+name} aria-label={'Xem bảng xếp hạng vòng '+(i+1)} onClick={()=>viewStage(i+1)}/>}
      </li>
    })}</ol>
    {historyStage&&<RoundBoard id={id} stage={historyStage} close={()=>viewStage(undefined)}/>}
@@ -208,11 +215,13 @@ export default function Arena({id}:{id:number}){
        current?.status==='lost'?<><h2>Bạn đã hoàn thành vòng {current.stage}</h2><p>{current.score} điểm · {(current.spent_ms/1000).toFixed(3)} giây. Bạn dừng bước tại đây.</p></>:
        closed?<><h2>Mùa S{race.season} đã khép lại</h2>{current?.status==='expired'&&<p>Lượt chờ hoặc vòng thi đã hết thời gian.</p>}</>:
        soon?<><h2>Sẵn sàng cho ba vòng đấu</h2><p>{race.description||'Không cần đăng ký. Quay lại khi đồng hồ đếm ngược kết thúc để ghép nhóm.'}</p></>:
-       current?.status==='waiting'?<><Lobby players={data.lobby??[]} size={roomSizes(race)[stage-1]}/>
+       current?.status==='waiting'?<><div className="queueAudio">{sound.control}</div><Lobby players={data.lobby??[]} size={roomSizes(race)[stage-1]}/>
          <button className="arenaCancel" disabled={busy} onClick={()=>void load({action:'cancel',stage})}>Hủy sẵn sàng</button></>:
-       <><h2>Vòng {stage} · {stages[stage-1]}</h2><p>{current?.status==='passed'?'Bạn đã vượt qua vòng '+current.stage+'. ':race.description||''} Phòng {roomSizes(race)[stage-1]} người.</p>
+       <><h2>{current?.status==='passed'?'Chúc mừng bạn đã vượt qua vòng '+current.stage+'!':'Vòng '+stage+' · '+stages[stage-1]}</h2>
+         <p>{current?.status==='passed'?'Tiếp theo: '+stages[stage-1]:race.description} · Phòng {roomSizes(race)[stage-1]} người</p>
          <button className="arenaGo" disabled={busy} onClick={()=>data.signedIn?void load({action:'join',stage}):window.dispatchEvent(new Event('scholink-login'))}>{data.signedIn?'Sẵn sàng':'Đăng nhập để thi'}</button></>}
-     {!!data.winners?.length&&<div className="arenaWinners"><h3>Nhà vô địch {closed?'mùa S'+race.season:'của phòng'}</h3>
+     {completed&&<RoundBoard key={current.stage} id={id} stage={current.stage}/>}
+     {!waiting&&!!data.winners?.length&&<div className="arenaWinners"><h3>Nhà vô địch {closed?'mùa S'+race.season:'của phòng'}</h3>
        {data.winners.map(w=><a key={w.user_id} href={'/trang-ca-nhan/'+w.user_id}>{w.username} · {w.score} điểm · {(w.spent_ms/1000).toFixed(3)} giây</a>)}
      </div>}
    </section>

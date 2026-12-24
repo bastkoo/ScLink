@@ -67,9 +67,7 @@ export function PetPage(){
      setAmount('1')
      window.dispatchEvent(new CustomEvent('pet-change',{detail:next}))
      if(action==='adopt'){setView('care');successToast('Đã đổi '+selected?.name+' với 1.000 Sch.');setSelection(undefined)}
-     if(action==='select')successToast('Đang hiển thị '+next.pet?.name+' trên trang cá nhân.')
-     if(action==='feed')successToast(next.pet?.level!==pet?.level?'Lên cấp! '+stages[next.pet!.level]:'Đã cho ăn '+count.toLocaleString('vi-VN')+' Đậu.')
-     if(action==='visibility')successToast(next.pet?.visible?'Đã hiện trên trang cá nhân.':'Đã ẩn trên trang cá nhân.')
+     if(action==='feed'&&next.pet&&next.pet.level!==pet?.level)successToast('Lên cấp! '+stages[next.pet.level])
    }catch(e){errorToast(message(e))}
    finally{setBusy(false)}
  }

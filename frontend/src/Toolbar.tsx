@@ -1,4 +1,4 @@
-import {successToast,errorToast} from './feedback'
+import {errorToast} from './feedback'
 import {useEffect,useRef,useState} from 'react'
 import {PawPrint,LayoutDashboard,Bell,ChevronDown,LogOut,MessageCircle,Settings,UserRound} from 'lucide-react'
 import type {User} from './Account'
@@ -40,7 +40,6 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
      await api('me/notifications/read','POST',body)
      setInbox(prev=>prev&&({...prev,notificationUnread:notice?Math.max(0,prev.notificationUnread-1):0,
        notifications:prev.notifications.map(n=>!notice||key(n)===key(notice)?{...n,is_read:true}:n)}))
-     if(!notice)successToast('Đã đánh dấu tất cả là đã đọc.')
      if(href)location.assign(href)
      else window.dispatchEvent(new Event('show-notifications'))
    }catch(e){errorToast(message(e))}

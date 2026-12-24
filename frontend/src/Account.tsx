@@ -1,4 +1,4 @@
-import {successToast,errorToast} from './feedback'
+import {errorToast} from './feedback'
 import Toolbar from './Toolbar'
 import './account.css'
 import Loading from './Loading'
@@ -66,7 +66,6 @@ export default function Account({onUser}:AccountProps){
      onUser?.(data.user)
      window.dispatchEvent(new Event('account-change'))
      dialog.current?.close()
-     successToast(!event?'Đã đăng xuất.':register?'Đăng ký thành công! Chào mừng bạn đến SchoLink.':'Đăng nhập thành công!')
      if(event&&register)void celebrate().catch(()=>{})
    }catch(e){
      const message=e instanceof Error&&!(e instanceof SyntaxError||e instanceof TypeError)?e.message:'Không kết nối được với máy chủ. Hãy thử lại.'

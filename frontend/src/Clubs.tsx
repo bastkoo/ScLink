@@ -101,14 +101,15 @@ export default function Clubs({id}:{id?:number}){
      .catch(e=>{if(!ctrl.signal.aborted)setError(message(e))})
    return ()=>ctrl.abort()
  },[id,path,page,query,revision])
- async function run(action:string,values:Record<string,unknown>|FormData={},success='Đã cập nhật.'){
+ async function run(action:string,values:Record<string,unknown>|FormData={},success?:string){
    if(busy)return false
    setBusy(true);setError('')
    try{
      const result=await api<{id?:number}>(path,'POST',values instanceof FormData?values:{...values,action})
      if(result.id){redirectWithSuccess(url(result.id),'Đã tạo câu lạc bộ.');return true}
 
-     successToast(success);refresh(n=>n+1)
+     if(success)successToast(success)
+     refresh(n=>n+1)
      return true
    }catch(e){
      errorToast(message(e))
@@ -196,7 +197,7 @@ export default function Clubs({id}:{id?:number}){
              {!data.mine&&<span className="joinPolicy">{section.approval?'Cần duyệt':'Tham gia tự do'}</span>}
            </div>
            <div className="clubJoin">
-         {!data.me?<button onClick={login}>Đăng nhập để tham gia</button>:self?!chief&&<button onClick={()=>{if(confirm('Rời CLB này?'))void run('leave')}}>Rời CLB</button>:data.mine?null:<>
+         {!data.me?<button onClick={login}>Đăng nhập để tham gia</button>:self?!chief&&<button onClick={()=>{if(confirm('Rời CLB này?'))void run('leave',{},'Đã rời CLB.')}}>Rời CLB</button>:data.mine?null:<>
            {data.pending!=='request'&&<button disabled={section.members>=15} onClick={()=>run('join',{},section.approval&&!data.pending?'Đã gửi yêu cầu tham gia.':'Bạn đã gia nhập CLB.')}>{section.members>=15?'Đã đủ thành viên':data.pending?'Chấp nhận lời mời':section.approval?'Xin tham gia':'Tham gia ngay'}</button>}
            {data.pending&&<button onClick={()=>run('decline')}>{data.pending==='invite'?'Từ chối':'Hủy yêu cầu đang chờ'}</button>}
          </>}
@@ -228,7 +229,7 @@ export default function Clubs({id}:{id?:number}){
            {editorReady&&<Editor page={2} club onSend={async body=>{
              body.set('action','post')
              await api(path,'POST',body)
-             setPage(1);setWriting(false);successToast('Bài viết đã được đăng.');refresh(n=>n+1)
+             setPage(1);setWriting(false);refresh(n=>n+1)
            }}/>}
          </details>}
          {data.posts.data.map(post=>{
@@ -256,7 +257,7 @@ export default function Clubs({id}:{id?:number}){
            <button type="button" className="approvalSwitch" role="switch" aria-label="Duyệt yêu cầu tham gia"
              aria-describedby="approvalHelp" aria-checked={section.approval} onClick={async()=>{
                const approval=!section.approval
-               if(await run('approval',{approval},approval?'Đã bật xét duyệt.':'Đã mở tham gia tự do.')){
+               if(await run('approval',{approval})){
                  setData(prev=>prev?{...prev,club:{...prev.club,approval}}:prev)
                }
              }}><span/></button>
@@ -300,7 +301,7 @@ export default function Clubs({id}:{id?:number}){
              <summary aria-label={'Quản lý '+m.username}><Ellipsis size={18}/></summary>
              <div>
              <button onClick={e=>{e.currentTarget.closest('details')!.open=false;void run(m.deputy?'demote':'promote',{target:m.id})}}>{m.deputy?'Thu hồi chức phó':'Bổ nhiệm phó'}</button>
-             <button className="clubDanger" onClick={()=>{if(confirm('Mời '+m.username+' ra khỏi CLB?'))void run('remove',{target:m.id})}}>Mời ra khỏi CLB</button>
+             <button className="clubDanger" onClick={()=>{if(confirm('Mời '+m.username+' ra khỏi CLB?'))void run('remove',{target:m.id},'Đã xóa thành viên khỏi CLB.')}}>Mời ra khỏi CLB</button>
              </div>
            </details>}
          </div>)}

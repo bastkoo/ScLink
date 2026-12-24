@@ -166,8 +166,6 @@ body:has(.focusArena){overflow:hidden}
 .introDial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke:#ffffff26;stroke-width:5}
 .introDial circle+circle{stroke:var(--flare);stroke-linecap:round;transition:stroke-dashoffset .1s linear}
 .introDial strong{font-size:clamp(68px,20vw,120px);line-height:1;color:white;text-shadow:0 4px 34px var(--edge)}
-.arenaSteps .roundLink{padding:3px 10px;background:var(--mist);color:var(--ink);font-size:12px;border-radius:12px;font-weight:650}
-.arenaSteps .roundLink:after{content:"";position:absolute;inset:0;z-index:1;cursor:pointer}
 .arenaSteps li{align-content:start}
 .roundBoard{margin:auto;width:min(94%,540px);max-height:82dvh;padding:0;border:0;border-radius:22px;color:#21385b;background:white}
 .roundBoard::backdrop{background:#081935a6}
@@ -244,3 +242,39 @@ body:has(.focusArena){overflow:hidden}
 .focusArena .introDial svg{stroke:#ffffffa6}
 .arenaPanel .arenaCancel{padding:11px 22px;margin-top:14px;border-radius:14px;border:1px solid #e8a9b1;color:#a72341;background:#fff6f7;font-weight:650}
 .arenaPanel .arenaCancel:hover{background:#ffe2e7}
+
+.arenaBanner.arenaEnded{background:#fff;color:#183354;border:1px solid #dce6f2}
+.arenaEnded::before,.arenaEnded::after{display:none}
+.arenaEnded :is(h3,.raceDetailLink){color:#183354}
+.arenaEnded .arenaLabel{color:#08685e}
+.arenaEnded p,.arenaEnded>b{color:#526583}
+.arenaSteps .roundHit{position:absolute;inset:0;width:100%;height:100%;padding:0;background:transparent;border:0;border-radius:14px;cursor:pointer;z-index:2}
+.arenaSteps li:has(.roundHit:is(:hover,:focus-visible)) b{text-decoration:underline;text-underline-offset:4px}
+.arenaSteps .roundHit:focus-visible{outline:2px solid #08685e;outline-offset:-3px}
+.roundBoard.roundSummary{width:min(100%,620px);margin:22px auto 0;text-align:left;max-height:none;border:1px solid #dce6f2}
+.roundSummary header{position:static;padding:14px 18px}
+.roundSummary h2{margin:2px 0;font-size:18px}
+.roundSummary ol{padding:6px}
+.arenaPage.isQueued .arenaBanner{grid-template-columns:52px minmax(0,1fr) auto;gap:12px;padding:10px 20px}
+.isQueued .arenaBanner>.cupArt svg{width:50px}
+.isQueued .arenaBanner>.cupArt b{display:none}
+.isQueued .arenaBanner h1{font-size:clamp(16px,2vw,22px)}
+.arenaPage.isQueued .arenaTime{grid-column:auto;padding:0;border:0;font-size:12px;gap:4px;max-width:130px}
+.isQueued .arenaTime b{font-size:18px}
+.isQueued .arenaSteps{padding:10px 0}
+.isQueued .arenaSteps li{gap:4px;font-size:13px}
+.isQueued .arenaSteps li>span{width:34px;height:34px;font-size:15px}
+.isQueued .arenaSteps li>.cupArt svg{width:29px}
+.isQueued .arenaSteps li:not(:last-child):before,.isQueued .arenaSteps li:not(:last-child):after{top:15px;height:4px}
+.isQueued .arenaSteps small{display:none}
+.isQueued .arenaPanel{position:relative}
+.queueAudio{position:absolute;top:10px;right:12px}
+@media(max-width:560px){
+ .arenaPage.isQueued .arenaBanner{grid-template-columns:36px minmax(0,1fr) 94px;padding:10px;gap:8px}
+ .isQueued .arenaBanner>.cupArt svg{width:36px}
+ .isQueued .arenaTime svg{display:none}
+ .arenaPage.isQueued .arenaTime b{font-size:16px}
+ .isQueued .arenaSteps li{font-size:12px}
+ .isQueued .arenaPanel{padding-top:50px}
+ .roundSummary li{grid-template-columns:24px 34px minmax(0,1fr) auto;gap:6px;font-size:12px}
+}

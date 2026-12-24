@@ -1,5 +1,5 @@
 import { useExamProtection } from './useExamProtection'
-import {successToast,errorToast} from './feedback'
+import {errorToast} from './feedback'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Trophy,Crown,Music2,Volume2,VolumeX} from 'lucide-react'
 import {api,message} from './feedApi'
@@ -203,8 +203,7 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
      const result=await api<Paper|Result>(endpoint,'POST',{action:'answer',question_id:paper.question.id,value:input})
      if('waiting' in result&&result.waiting)play('answer')
      accept(result,true)
-     if('score' in result)successToast('Đã nộp bài.')
-     else if(!result.waiting)errorToast('Câu trước đã hết giờ. Đã chuyển sang câu hiện tại.')
+     if(!('score' in result)&&!result.waiting)errorToast('Câu trước đã hết giờ. Đã chuyển sang câu hiện tại.')
    }
    catch(e){errorToast(message(e))}
    finally{setBusy(false)}

@@ -20,7 +20,7 @@ export function Daily({data}:{data:Data}){
  const [busy,setBusy]=useState(false)
  async function check(){
    setBusy(true)
-   try{await api('checkin','POST');successToast('Đã điểm danh.');window.dispatchEvent(new Event('daily-refresh'))}
+   try{await api('checkin','POST');window.dispatchEvent(new Event('daily-refresh'))}
    catch(e){errorToast(message(e))}
    finally{setBusy(false)}
  }
@@ -67,7 +67,7 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
    }catch(e){errorToast(message(e));window.dispatchEvent(new Event('daily-refresh'))}
    finally{setBusy(false)}
  }
- if(race.format==='cup')return <article className="arenaBanner">
+ if(race.format==='cup')return <article className={ended?"arenaBanner arenaEnded":"arenaBanner"}>
    <CupArt type={race.trophy} season={race.season}/>
    <div><div className="arenaLabel">Đấu trường Tri thức <Rules race={race}/></div>
      <h3><a className="raceDetailLink" href={'/dau-truong/'+race.id}>{race.title}</a></h3>
