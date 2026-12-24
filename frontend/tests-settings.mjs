@@ -20,7 +20,7 @@ test('account menu order and profile photo controls',async t=>{
  const user={username:'student',rights:['users.lock']}
  globalThis.fetch=async url=>{
    if(url.includes('/auth/session'))return Response.json({user,csrf:'token'})
-   if(url.endsWith('/me'))return Response.json({...user,profile:{full_name:'Lan'},role_label:'CTV',club:{id:5,name:'CLB',logo:'/club.png'},title:'TestTitle',sch:3100,hearts:120,questions:12,answers:30,streak:5,longest:7,badges:[{id:3,competition_id:12,medal:'gold',image:'/gold.png',competition_title:'Năm mới'},{id:4,competition_id:13,medal:'silver',image:'/silver.png',competition_title:'Mùa hè'}],activity:{}})
+   if(url.endsWith('/me'))return Response.json({...user,profile:{full_name:'Lan'},role_label:'CTV',club:{id:5,name:'CLB',logo:'/club.png'},title:'TestTitle',sch:3100,hearts:120,questions:12,answers:30,streak:5,longest:7,cups:[{id:1,gift:true,trophy:10,season:'1',title:'Cúp Hoàng gia'}],badges:[{id:3,competition_id:12,medal:'gold',image:'/gold.png',competition_title:'Năm mới'},{id:4,competition_id:13,medal:'silver',image:'/silver.png',competition_title:'Mùa hè'}],activity:{}})
    if(url.includes('posts?stream'))return Response.json({items:[],more:false})
    if(url.includes('me?edit'))return Response.json({...user,email:'abc@example.org',profile:{full_name:'Lan',avatar:'/photo.png'},classes:[],schools:[]})
    return Response.json({unread:0,notifications:[]})
@@ -38,6 +38,9 @@ test('account menu order and profile photo controls',async t=>{
  assert.equal(one('.settingsLogin input[name=email]').value,'abc@example.org')
  await act(async()=>root.render(createElement(ProfilePage,{path:'/trang-ca-nhan'})))
  for(let i=0;i<10&&!one('.profileStats');i++)await act(async()=>new Promise(resolve=>setTimeout(resolve,60)))
+ assert.equal(one('.cupShelf .cupArt b').textContent,'S1')
+ assert.ok(!one('.cupShelf').textContent.includes('Hoàng gia'))
+ assert.equal(one('.showcase h2').textContent,'Tủ huy hiệu')
  assert.equal(one('.profileClub').pathname,'/clb/5')
  assert.equal(one('.profileName .roleLabel').textContent,'CTV')
  assert.equal(one('.personalCard .sch dd').textContent,'3.100')

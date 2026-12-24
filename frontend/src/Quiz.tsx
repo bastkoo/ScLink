@@ -1,3 +1,4 @@
+import { useExamProtection } from './useExamProtection'
 import {successToast,errorToast} from './feedback'
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Trophy,Crown,Music2,Volume2,VolumeX} from 'lucide-react'
@@ -128,6 +129,7 @@ function Waiting({data}:{data:Board}){
 }
 
 export default function Quiz({id,board}:{id:number;board:boolean}){
+ useExamProtection()
  const [score,setScore]=useState<number>()
  const [paper,setPaper]=useState<Paper>()
  const [value,setValue]=useState('')
@@ -240,7 +242,7 @@ export default function Quiz({id,board}:{id:number;board:boolean}){
      </section>:paper&&q?<section>
        <div className="quizProgress"><b>Câu {paper.number}/{paper.total}</b><b className={low?"quizLow":undefined} role="timer">{left} giây</b></div>
        <progress max={duration} value={left}/>
-       <fieldset disabled={busy||!left} key={q.id}>
+       <fieldset data-exam="" disabled={busy||!left} key={q.id}>
          <legend>{q.points} điểm</legend><p>{q.text}</p>
          {q.options.length?<><small>Chọn một phương án. Câu tiếp theo mở cùng lúc cho cả phòng.</small>
            {q.options.map(o=><button key={o.id} className="quizOption" onClick={()=>void answer(String(o.id))}>{o.label}</button>)}</>:

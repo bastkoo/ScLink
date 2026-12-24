@@ -3,7 +3,7 @@ import {useId,useRef} from 'react'
 import {CircleAlert,X} from 'lucide-react'
 import './cup.css'
 
-export type CupInfo=RoomSizes&{id:number;title:string;trophy:number;season:string;cup_sch:number;cup_beans:number;cup_minutes:number;cup_rules?:string;description?:string}
+export type CupInfo=RoomSizes&{id:number;title:string;trophy:number;season:string;cup_sch:number;cup_beans:number;cup_minutes:number;cup_started?:boolean;cup_rules?:string;description?:string}
 export type PrizeCup={gift?:boolean}&Pick<CupInfo,'id'|'title'|'trophy'|'season'>
 const styles=[
  ['Bình minh','#fff39c','#ed9020'],['Đại dương','#90f9ff','#0973cd'],['Hồng ngọc','#ffb3b0','#cc1643'],
@@ -39,6 +39,12 @@ export function CupArt({type=1,season}:{type?:number;season?:string}){
    {season&&<b>S{season}</b>}
  </span>
 }
+export function RoomFields({race}:{race?:Partial<CupInfo>}){
+ return (<fieldset><legend>Số người mỗi phòng</legend>
+     <div className="cupSizes">{roomSizes(race??{}).map((n,i)=><label key={i}>Vòng {i+1}<input type="number" name={'room_size_'+(i+1)} min="2" required defaultValue={n}/></label>)}</div>
+     <small>Chờ đủ số người cùng vòng mới bắt đầu. Mỗi phòng từ 2 người đến giới hạn người tham gia.</small>
+   </fieldset>)
+}
 export function CupFields({race}:{race?:Partial<CupInfo>}){
  return <div className="cupFields">
    <div className="adminCols">
@@ -47,10 +53,7 @@ export function CupFields({race}:{race?:Partial<CupInfo>}){
      <label>Sch mỗi nhà vô địch<input name="cup_sch" type="number" required min="0" max="1000000" defaultValue={race?.cup_sch??0}/></label>
      <label>Đậu mỗi nhà vô địch<input name="cup_beans" type="number" required min="0" max="1000000" defaultValue={race?.cup_beans??0}/></label>
    </div>
-   <fieldset><legend>Số người mỗi phòng</legend>
-     <div className="cupSizes">{roomSizes(race??{}).map((n,i)=><label key={i}>Vòng {i+1}<input type="number" name={'room_size_'+(i+1)} min="2" required defaultValue={n}/></label>)}</div>
-     <small>Chờ đủ số người cùng vòng mới bắt đầu. Mỗi phòng từ 2 người đến giới hạn người tham gia.</small>
-   </fieldset>
+   <RoomFields race={race}/>
    <label>Thể lệ bổ sung<textarea name="cup_rules" maxLength={5000} defaultValue={race?.cup_rules??''} placeholder="Quy định của ban tổ chức, chủ đề, lưu ý…"/></label>
    <fieldset><legend>Chọn mẫu cúp</legend><div className="cupPicker">{styles.map(([label],i)=>
      <label key={label}><input type="radio" name="trophy" value={i+1} defaultChecked={i+1===(race?.trophy??1)}/><CupArt type={i+1}/>{label}</label>)}</div></fieldset>
@@ -62,10 +65,10 @@ export function Rules({race}:{race:CupInfo}){
    <button type="button" className="cupInfo" aria-label="Thể lệ Đấu trường" onClick={()=>ref.current?.showModal()}><CircleAlert size={22}/></button>
    <dialog ref={ref} className="cupDialog" onClick={e=>{if(e.target===ref.current)ref.current.close()}}>
      <section><header><h2>Thể lệ · S{race.season}</h2><button type="button" aria-label="Đóng" onClick={()=>ref.current?.close()}><X/></button></header>
-       <p>Không cần đăng ký. Khi sự kiện mở, nhấn Ghép nối và ở lại trang để ghép ngẫu nhiên với người cùng vòng.</p>
+       <p>Không cần đăng ký. Nhấn Sẵn sàng trước mỗi vòng để ghép ngẫu nhiên. Bạn có thể hủy sẵn sàng khi chưa đủ người.</p>
        <p>{roomSizes(race).map((n,i)=>'Vòng '+(i+1)+': '+n+' người/phòng').join(' · ')}</p>
        <p>Đáp án được khóa khi gửi. Câu tiếp theo mở khi cả nhóm trả lời xong hoặc hết giờ. Câu bỏ trống tính đủ thời gian.</p>
-       <p>Ở vòng 1 và 2, tất cả người đồng hạng nhất đã trả lời ít nhất một câu sẽ được ghép lại. Người còn lại dừng cuộc chơi.</p>
+       <p>Ở vòng 1 và 2, tất cả người đồng hạng nhất đã trả lời ít nhất một câu được vào sảnh vòng kế tiếp. Người còn lại dừng cuộc chơi.</p>
        <p>Mỗi phòng vòng 3 trao một cúp cho người nhiều điểm nhất. Nếu hòa, ưu tiên tổng thời gian trả lời ngắn hơn, sau đó mã tài khoản nhỏ hơn.</p>
        <p>Hết giờ sự kiện, lượt chờ và vòng chưa hoàn thành sẽ kết thúc. Mỗi tài khoản chỉ thi một lượt.</p>
        <strong>Vô địch · {race.cup_sch} Sch + {race.cup_beans} Đậu</strong>

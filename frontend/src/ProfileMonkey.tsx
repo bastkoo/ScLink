@@ -23,7 +23,7 @@ export default function ProfileMonkey({level}:{level:number}){
      const bottom=window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-2
      const size=el.offsetWidth
      const footer=document.querySelector('.appFooter')?.getBoundingClientRect().top??window.innerHeight
-     const cards=Array.from(document.querySelectorAll('.memberPage :is(.personalCard,.profileClub,.showcase,.activityBoard,.thread)'))
+     const cards=Array.from(document.querySelectorAll('.memberPage :is(.personalCard,.profileClub,.cupShelf,.showcase,.activityBoard,.thread)'))
        .map(card=>({card,r:card.getBoundingClientRect()}))
        .filter(({r})=>r.width>=size&&r.bottom>90+size&&r.top<window.innerHeight-size*1.7)
      const index=cards.findIndex(c=>c.card===current)

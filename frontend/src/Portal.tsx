@@ -72,7 +72,7 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
    <div><div className="arenaLabel">Đấu trường Tri thức <Rules race={race}/></div>
      <h3><a className="raceDetailLink" href={'/dau-truong/'+race.id}>{race.title}</a></h3>
      <p>Vòng 1 → 3 · {roomSizes(race).join(' / ')} người mỗi phòng · {race.cup_minutes} phút</p>
-     <a className="arenaGo" href={'/dau-truong/'+race.id+(started&&!ended&&signedIn?'?ghep=1':'')}>{ended?'Xem kết quả':started?'Ghép nối':'Xem đấu trường'}</a>
+     <a className="arenaGo" href={'/dau-truong/'+race.id}>{ended?'Xem kết quả':started?'Vào sảnh':'Xem đấu trường'}</a>
    </div>
    {ended?<b>Đã kết thúc</b>:<Countdown label={started?'Kết thúc sau':'Bắt đầu sau'} until={started?end:start} now={now}/>}
  </article>

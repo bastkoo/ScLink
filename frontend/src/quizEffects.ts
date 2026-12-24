@@ -1,3 +1,4 @@
+import {useContestMusic,examTheme} from './useContestMusic'
 import {useCallback,useEffect,useRef,useState} from 'react'
 
 type Cue='answer'|'reminder'|'finish'
@@ -6,9 +7,6 @@ const hz=(key:number)=>440*2**((key-69)/12)
 
 function instrument(ctx:AudioContext){
  const wave=ctx.createPeriodicWave(new Float32Array(10),Float32Array.of(0,1,.84,.68,.51,.34,.22,.14,.09,.04))
- const backing=ctx.createGain()
- backing.gain.value=0
- backing.connect(ctx.destination)
  function note(voice:Voice,key:number,time:number,length:number,volume:number,out:AudioNode=ctx.destination){
    const osc=ctx.createOscillator()
    const env=ctx.createGain()
@@ -74,45 +72,6 @@ function instrument(ctx:AudioContext){
    source.start(at)
  }
  // Two answering phrases in C major. Leave space between the bell motifs.
- const beat=60/116
- const chords=[
-   [48,60,64,67],[41,60,65,69],[48,60,64,67],[43,59,62,67],
-   [41,60,65,69],[48,60,64,67],[43,59,62,67],[48,60,64,67],
- ]
- const motifs=[
-   [72,76,79],[81,79],[76,79,84],[83],
-   [77,81,84],[79,76],[74,79,83],[84,79],
- ]
- let bar=0
- let next=0
- let timer:number|undefined
- function schedule(){
-   if(ctx.state!=='running'||next>ctx.currentTime+.18)return
-   next=Math.max(next,ctx.currentTime+.03)
-   const index=bar%chords.length
-   const [root,a,b,c]=chords[index]
-   const at=(step:number)=>next+step*beat
-   note('bass',root,next,.47,.055,backing)
-   note('bass',root+7,at(2),.37,.041,backing)
-   if(bar%2===0)note('bass',root+12,at(3.5),.22,.025,backing)
-   for(const step of [.55,1.55,2.55,3.55]){
-     for(const key of [a,b,c])note('pluck',key,at(step),.25,.014,backing)
-   }
-   for(const step of [1,3])clap(at(step),.032,backing)
-   motifs[index].forEach((key,i)=>note('bell',key,at([0, .55, 1.5][i]),.41,.021,backing))
-   next+=4*beat
-   bar++
- }
- function music(on:boolean,soft:boolean){
-   backing.gain.setTargetAtTime(on?(soft?.22:.68):0,ctx.currentTime,.075)
-   if(on&&timer===undefined){
-     schedule()
-     timer=window.setInterval(schedule,120)
-   }else if(!on){
-     window.clearInterval(timer)
-     timer=undefined
-   }
- }
  function play(cue:Cue,second=0){
    if(ctx.state!=='running')return
    const t=ctx.currentTime+.01
@@ -126,7 +85,6 @@ function instrument(ctx:AudioContext){
      note('pluck',60,t,.32,.074)
      ;[72,76,79,84].forEach((key,i)=>note('bell',key,t+i*.063,.34,.072))
    }else{
-     music(false,false)
      // Rising brass calls in C, F and G resolve to a high C with a bell run.
      for(const [offset,length,lead,harmony,base] of [
        [0,.16,72,67,48],[.19,.16,76,72,48],[.38,.33,79,76,48],
@@ -144,7 +102,7 @@ function instrument(ctx:AudioContext){
      sparkle.forEach((key,i)=>note('bell',key,t+2.46+i*.074,.62,.048))
    }
  }
- return {music,play}
+ return {play}
 }
 
 export function useQuizSound(enabled:boolean,active:boolean,low:boolean){
@@ -168,14 +126,11 @@ export function useQuizSound(enabled:boolean,active:boolean,low:boolean){
      window.removeEventListener('pointerdown',unlock)
      window.removeEventListener('keydown',unlock)
      window.removeEventListener('click',unlock)
-     synth.current?.music(false,false)
      synth.current=null
      void ctx.close().catch(()=>{})
    }
  },[enabled,muted])
- useEffect(()=>{
-   synth.current?.music(active&&musicOn,low)
- },[active,musicOn,low,enabled,muted])
+ useContestMusic(examTheme,enabled&&active&&musicOn&&!muted,low)
  const play=useCallback((cue:Cue,second?:number)=>synth.current?.play(cue,second),[])
  return {muted,setMuted,musicOn,setMusicOn,play}
 }

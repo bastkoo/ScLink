@@ -35,6 +35,12 @@ class CupTest extends TestCase
             $this->actingAs($user)->postJson($api,['action'=>'join'])->assertOk();
         }
         foreach ([1,2,3] as $stage) {
+            if ($stage>1) {
+                foreach ($users as $user) {
+                    $this->actingAs($user)->getJson($api)->assertJsonCount($stage-1,'stages')->assertJsonMissingPath('room');
+                    $this->postJson($api,['action'=>'join','stage'=>$stage])->assertOk();
+                }
+            }
             $this->travel(3)->seconds();
             foreach ($users as $i=>$user) {
                 $this->travel(1)->seconds();
@@ -56,6 +62,12 @@ class CupTest extends TestCase
             $this->actingAs($user)->postJson($api,['action'=>'join'])->assertOk();
         }
         foreach ([1,2,3] as $stage) {
+            if ($stage>1) {
+                foreach ($others as $user) {
+                    $this->actingAs($user)->getJson($api)->assertJsonCount($stage-1,'stages')->assertJsonMissingPath('room');
+                    $this->postJson($api,['action'=>'join','stage'=>$stage])->assertOk();
+                }
+            }
             $this->travel(3)->seconds();
             foreach ($others as $i=>$user) {
                 $this->travel(1)->seconds();
@@ -101,6 +113,18 @@ class CupTest extends TestCase
         }
         $this->travel(4)->seconds();
         $first=$this->getJson($api)->assertJsonCount(4,'question.options')->assertDontSee('is_correct')->json('question');
+        $this->actingAs($admin)->postJson("$url/$id/settings",[
+            'cup_minutes'=>20, 'room_size_1'=>2, 'room_size_2'=>3, 'room_size_3'=>2,
+        ])->assertOk();
+        $this->getJson("$url/$id")->assertJsonPath('contest.cup_started',true);
+        $this->assertDatabaseHas('competitions',['id'=>$id,'end_at'=>now()->startOfMinute()->addMinutes(20)]);
+        $this->postJson("$url/$id/settings",['room_size_1'=>21])->assertUnprocessable();
+        $this->actingAs($users[0])->postJson("$url/$id/settings",['cup_minutes'=>30])->assertForbidden();
+        $this->getJson($api)->assertJsonCount(4,'room.members')->assertJsonPath('race.room_size_1',2)
+            ->assertJsonPath('race.room_size_2',3)->assertJsonPath('race.room_size_3',2);
+        $pair=User::factory()->count(2)->create()->each->refresh();
+        $this->actingAs($pair[0])->postJson($api,['action'=>'join'])->assertJsonPath('queued',1);
+        $this->actingAs($pair[1])->postJson($api,['action'=>'join'])->assertJsonCount(2,'room.members');
         // An admin changes the live bank; the active room retains its original two questions.
         $this->actingAs($admin)->deleteJson("$url/$id/questions/".$first['id'])->assertOk();
         $remaining=$this->getJson("$url/$id")->assertJsonCount(3,'questions')->json('questions.0.id');
@@ -112,11 +136,23 @@ class CupTest extends TestCase
             $this->actingAs($user)->postJson($api,$reply)->assertJsonPath('room.number',$i===3?2:1)->assertJsonMissingPath('question');
         }
         $this->travel(2)->seconds();
+        $this->getJson($api)->assertJsonMissingPath('question');
+        $this->getJson("$api/rounds/1")->assertNotFound();
+        $this->travel(1)->seconds();
         $this->getJson($api)->assertJsonPath('room.number',2)->assertJsonCount(4,'question.options');
         $this->travel(13)->seconds();
         $this->getJson($api)->assertJsonPath('stages.0.status','lost');
+        $this->getJson("$api/rounds/1")->assertOk()->assertJsonCount(4,'rows')
+            ->assertJsonPath('rows.0.id',$users[0]->id)->assertJsonPath('me',$users[3]->id);
+        $this->actingAs($admin)->getJson("$api/rounds/1")->assertNotFound();
+        $this->actingAs($users[3]);
         $this->postJson($api,['action'=>'join'])->assertJsonCount(1,'stages')->assertJsonPath('stages.0.status','lost');
-        $this->actingAs($users[0])->getJson($api)->assertJsonPath('stages.1.status','waiting')->assertJsonPath('queued',1);
+        $this->actingAs($users[0])->getJson($api)->assertJsonCount(1,'stages')->assertJsonPath('stages.0.status','passed');
+        $this->postJson($api,['action'=>'join','stage'=>3])->assertJsonCount(1,'stages');
+        $this->postJson($api,['action'=>'join','stage'=>2])->assertJsonPath('queued',1);
+        $this->postJson($api,['action'=>'cancel','stage'=>2])->assertJsonCount(1,'stages')->assertJsonMissingPath('queued');
+        $this->getJson("$api/rounds/1")->assertOk();
+        $this->postJson($api,['action'=>'join','stage'=>2])->assertJsonPath('queued',1);
     }
 
     public function test_stage_sizes_and_batch_order(): void
@@ -144,7 +180,11 @@ class CupTest extends TestCase
             $this->actingAs($user)->postJson($api,['action'=>'join'])->assertOk();
         }
         foreach ([1=>4,2=>3,3=>2] as $stage=>$size) {
-            // The last respondent is eliminated. A qualifying player's poll starts the next room.
+            if ($stage>1) {
+                foreach ($users->take($size) as $user) {
+                    $this->actingAs($user)->postJson($api,['action'=>'join','stage'=>$stage])->assertOk();
+                }
+            }
             $this->actingAs($users[0])->getJson($api)->assertJsonCount($size,'room.members');
             $this->travel(3)->seconds();
             foreach ([1,2] as $number) {
@@ -154,7 +194,7 @@ class CupTest extends TestCase
                         ->assertJsonPath('room.number',$number)->assertJsonCount($stage,'stages')->json('question.id');
                     $this->postJson($api,['action'=>'answer','question_id'=>$qid,'value'=>$i===$size-1?'wrong':'ok'])->assertOk();
                 }
-                $this->travel(2)->seconds();
+                $this->travel(3)->seconds();
             }
         }
         $this->assertCount(1,\App\Services\CupArena::shelf($users[0]->id));
@@ -183,6 +223,10 @@ class CupTest extends TestCase
         $this->travelTo($clock);
         $this->postJson("$url/$id",['status'=>'open'])->assertOk();
         $this->assertDatabaseHas('competitions',['id'=>$id,'status'=>'open','end_at'=>now()->addMinutes(109)]);
+        $this->postJson("$url/$id/settings",['cup_minutes'=>10])->assertUnprocessable();
+        $this->postJson("$url/$id/settings",['cup_minutes'=>15])->assertOk();
+        $this->assertDatabaseHas('competitions',['id'=>$id,'end_at'=>now()->addMinutes(5)]);
+
         $this->postJson("/api/v1/cups/$id",['action'=>'join'])->assertJsonPath('queued',1)->assertJsonPath('lobby.0.username',$admin->username)->assertJsonStructure(['lobby'=>[['avatar']]]);
     }
 }

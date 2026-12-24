@@ -1,5 +1,5 @@
 import {roomSizes} from './roomSizes'
-import {CupFields,type CupInfo} from './CupArt'
+import {CupFields,RoomFields,type CupInfo} from './CupArt'
 import {SeasonSettings,type Effect} from './Season'
 import {successToast,errorToast} from './feedback'
 import Reports from './Reports'
@@ -208,6 +208,20 @@ function QuestionBatch({active,round,cup,count,total,busy,submit}:{active:boolea
    </div>
  </form>
 }
+function LiveCupFields({contest}:{contest:Exam['contest']}){
+ const [minutes,setMinutes]=useState(String(contest.cup_minutes))
+ const start=Date.parse(contest.start_at.replace(' ','T')+'Z')
+ const end=start+Number(minutes)*60000
+ return <>
+   <label>Tổng thời lượng từ giờ bắt đầu (phút)
+     <input type="number" name="cup_minutes" min={1} max={10080} required value={minutes} onChange={e=>setMinutes(e.target.value)}/>
+   </label>
+   <div className="adminRow">{[5,15,30].map(n=><button type="button" key={n} onClick={()=>setMinutes(String(Math.min(10080,Number(minutes)+n)))}>+{n} phút</button>)}</div>
+   {minutes&&Number.isFinite(end)&&<p>Giờ kết thúc mới · {new Date(end).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</p>}
+   <RoomFields race={contest}/>
+   <p>Số người mới áp dụng từ lần ghép tiếp theo. Phòng đã ghép vẫn giữ nguyên thành viên.</p>
+ </>
+}
 function Settings({id,canPublish}:{id:number;canPublish:boolean}){
  const [busy,setBusy]=useState(false)
 
@@ -299,11 +313,12 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
 
    <fieldset disabled={busy}>
    {contest.status!=='draft'&&<p>Admin và Super Admin có thể sửa đề đã mở. Các phòng đang thi và kết quả đã ghi nhận được giữ nguyên.</p>}
-   <details><summary>Thông tin và lịch thi{cup?' · Cúp, giải thưởng và thể lệ':''}</summary>
+   {(!contest.cup_started||!contest.prizes_locked&&contest.status!=='cancelled')&&<details><summary>{contest.cup_started?'Điều chỉnh thời lượng và số người mỗi vòng':cup?'Thông tin và lịch thi · Cúp, giải thưởng và thể lệ':'Thông tin và lịch thi'}</summary>
      <form key={'settings'+version} onSubmit={async e=>{
        e.preventDefault()
        if(await save(path+'/settings',new FormData(e.currentTarget),'Đã cập nhật lịch và thông tin.'))reload(n=>n+1)
      }}>
+       {contest.cup_started?<LiveCupFields contest={contest}/>:<>
        <label>Tên cuộc thi<input name="title" required maxLength={255} defaultValue={contest.title}/></label>
        <label>Mô tả<textarea name="description" defaultValue={contest.description??''}/></label>
        <div className="adminCols">
@@ -311,9 +326,10 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
          <label>Số người tối đa<input type="number" min={cup?2:1} max="100000" name="max_participants" required defaultValue={contest.max_participants}/></label>
        </div>
        {cup&&<CupFields race={contest}/>}
+       </>}
        <button className="primary">Lưu thông tin</button>
      </form>
-   </details>
+   </details>}
    {!cup&&<details><summary>Huy hiệu và giải thưởng TOP 3</summary>
    <form key={'medals'+version} onSubmit={async e=>{
      e.preventDefault()

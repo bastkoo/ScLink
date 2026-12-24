@@ -15,7 +15,7 @@ export default function ProfileBird({level,kind='sparrow'}:{level:number;kind?:'
      bird.dataset.pecking='false'
      const size=bird.offsetWidth
      const minTop=size*.8+78
-     const cards=Array.from(document.querySelectorAll('.memberPage :is(.personalCard,.profileClub,.showcase,.activityBoard,#my-posts,.thread)'))
+     const cards=Array.from(document.querySelectorAll('.memberPage :is(.personalCard,.profileClub,.cupShelf,.showcase,.activityBoard,#my-posts,.thread)'))
        .map(card=>({card,rect:card.getBoundingClientRect()}))
        .filter(({rect})=>rect.width>=size&&rect.bottom>minTop&&rect.top<window.innerHeight-8)
      const edges=cards.filter(({rect})=>rect.top>=minTop)

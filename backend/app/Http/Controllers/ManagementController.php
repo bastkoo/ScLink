@@ -314,6 +314,27 @@ class ManagementController extends Controller
     {
         return DB::transaction(function () use ($request, $id) {
             $contest = $this->contest($request, $id, true);
+            if ($contest->format === 'cup' && $contest->status !== 'draft' && now('UTC')->gte($contest->start_at)) {
+                if (! in_array($contest->status,['open','ongoing']) || now('UTC')->gte($contest->end_at)) {
+                    throw ValidationException::withMessages(['cup_minutes'=>'Đấu trường đã kết thúc hoặc bị hủy.']);
+                }
+                $rules = ['cup_minutes'=>'sometimes|integer|between:1,10080'];
+                foreach ([1,2,3] as $stage) {
+                    $rules['room_size_'.$stage] = 'sometimes|integer|between:2,'.$contest->max_participants;
+                }
+                $changes = $request->validate($rules);
+                if (! $changes) {
+                    throw ValidationException::withMessages(['cup_minutes'=>'Chọn thời lượng hoặc số người mỗi phòng.']);
+                }
+                if (isset($changes['cup_minutes'])) {
+                    $changes['end_at'] = Carbon::parse($contest->start_at,'UTC')->addMinutes((int)$changes['cup_minutes']);
+                    if ($changes['end_at']->lte(now('UTC'))) {
+                        throw ValidationException::withMessages(['cup_minutes'=>'Giờ kết thúc mới phải sau thời điểm hiện tại.']);
+                    }
+                }
+                DB::table('competitions')->where('id',$id)->update($changes + ['updated_at'=>now()]);
+                return ['ok'=>true];
+            }
             if ($contest->format === 'cup') {
                 $request->mergeIfMissing(array_intersect_key((array)$contest,array_flip(['room_size_1','room_size_2','room_size_3'])));
             }
@@ -374,15 +395,12 @@ class ManagementController extends Controller
 
     private const MEDALS = ['gold' => 'Vàng', 'silver' => 'Bạc', 'bronze' => 'Đồng'];
 
-    private function contest(Request $request, int $id, bool $lock = false, bool $publishing = false, bool $questionChange = false)
+    private function contest(Request $request, int $id, bool $lock = false, bool $publishing = false)
     {
         $rights = Access::rights($request->user());
         $contest = DB::table('competitions')->when($lock, fn ($q) => $q->lockForUpdate())->find($id);
         abort_unless($contest, 404);
         abort_unless(in_array('competition.manage', $rights) || (in_array('competition.create', $rights) && $contest->creator_id === $request->user()->id), 403);
-        if ($lock && $contest->format === 'cup' && $contest->status !== 'draft' && now()->gte($contest->start_at) && ! $publishing && ! $questionChange) {
-            throw ValidationException::withMessages(['format'=>'Đấu trường đã bắt đầu, không thể thay đổi cấu hình.']);
-        }
         if ($contest->status !== 'draft') {
             $roles = Access::roles($request->user()->id);
             abort_unless($roles->contains('super_admin') || (! $publishing && $roles->contains('admin')), 403);
@@ -478,7 +496,7 @@ class ManagementController extends Controller
     public function deleteQuestion(Request $request, int $id, int $question)
     {
         return DB::transaction(function () use ($request,$id,$question) {
-            $contest = $this->contest($request,$id,true,questionChange:true);
+            $contest = $this->contest($request,$id,true);
             $active = DB::table('competition_questions')->where('competition_id',$id)->whereNull('archived_at');
             $target = (clone $active)->find($question);
             abort_unless($target,404);
@@ -512,7 +530,7 @@ class ManagementController extends Controller
         ]);
         $items = $data['questions'];
         DB::transaction(function () use ($request, $id, $items, $data) {
-            $contest = $this->contest($request, $id, true, questionChange:true);
+            $contest = $this->contest($request, $id, true);
             $protected = $this->protectLiveQuestions($contest);
             $existing = DB::table('competition_questions')->whereNull('archived_at')->where('competition_id', $id)->count();
             $edit = $data['edit'] ?? null;
@@ -602,6 +620,7 @@ class ManagementController extends Controller
             $question->answers = $answers->get($question->id, []);
         }
 
+        $contest->cup_started = $contest->format==='cup' && $contest->status!=='draft' && now('UTC')->gte($contest->start_at);
         $contest->prizes = json_decode($contest->prizes);
         $contest->prizes_locked = $contest->prizes_paid_at || $contest->status === 'finished' || ($contest->status !== 'draft' && now()->gte($contest->end_at));
         return response()->json(compact('contest', 'questions', 'medals'))->header('Cache-Control', 'private, no-store');

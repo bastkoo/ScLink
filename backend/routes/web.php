@@ -65,6 +65,8 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\ManagementController::
     Route::get('cups/{id}', [\App\Http\Controllers\CupController::class,'show'])->whereNumber('id');
     Route::get('community', 'community');
     Route::middleware(\App\Http\Middleware\ActiveAccount::class)->group(function () {
+        Route::get('cups/{id}/rounds/{stage}', [\App\Http\Controllers\CupController::class,'standings'])
+            ->whereNumber('id')->where('stage','[123]');
         Route::post('cups/{id}', [\App\Http\Controllers\CupController::class,'play'])->whereNumber('id')->middleware('throttle:120,1');
         Route::post('competitions/{id}/play', [\App\Http\Controllers\QuizController::class,'play'])->whereNumber('id')->middleware('throttle:120,1');
         Route::post('competitions/{id}/register','registerContest')->whereNumber('id')->middleware('throttle:20,1');

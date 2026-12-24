@@ -89,9 +89,10 @@ function MedalShelf({years,medals}:{years:number[];medals:Profile['badges']}){
        </a>
    })
  ]
- return <section ref={shelf} className="showcase" aria-label="Huy chương">
+ return <section ref={shelf} className="showcase" aria-label="Tủ huy hiệu">
    {current>0&&<button className="medalPrev" aria-label="Huy hiệu trước" onClick={()=>setPage(current-1)}><ChevronLeft/></button>}
    {entries.slice(current*count,(current+1)*count)}
+   <h2 className="medalCaption">Tủ huy hiệu</h2>
    {(current+1)*count<total&&<button className="medalNext" aria-label="Huy hiệu tiếp theo" onClick={()=>setPage(current+1)}><ChevronRight/></button>}
  </section>
 }
@@ -133,7 +134,7 @@ function Personal({info,member,signedIn}:{info:Profile;member?:string;signedIn:b
      {info.club.logo&&<img src={info.club.logo} alt=""/>}<div><small>Câu lạc bộ</small><strong>{info.club.name}</strong></div><span>Đến CLB →</span>
    </a>}
    {!!info.cups?.length&&<section className="cupShelf"><h2>Tủ cúp Đấu trường Tri thức</h2>
-     <div>{info.cups.map(c=><a href={c.gift?undefined:'/dau-truong/'+c.id} key={(c.gift?'gift':'cup')+c.id} title={c.title}><CupArt type={c.trophy} season={c.season}/><small>{c.title}</small></a>)}</div>
+     <div>{info.cups.map(c=><a href={c.gift?undefined:'/dau-truong/'+c.id} key={(c.gift?'gift':'cup')+c.id} aria-label={c.gift?'Cúp S'+c.season:c.title+' · S'+c.season}><CupArt type={c.trophy} season={c.season}/></a>)}</div>
    </section>}
    <MedalShelf years={info.club_years??[]} medals={medals}/>
    <Activity days={info.activity}/>

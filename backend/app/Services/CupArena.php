@@ -8,6 +8,8 @@ use Illuminate\Validation\ValidationException;
 
 class CupArena
 {
+    private const COUNTDOWN_MS = 3000;
+
     private static function entries(int $id)
     {
         return DB::table('cup_entries')->where('competition_id', $id);
@@ -43,6 +45,21 @@ class CupArena
             ->get(['u.id','u.username','p.avatar']);
     }
 
+    public static function standings(int $id, int $stage, int $uid): array
+    {
+        $room = self::entries($id)->where(['stage'=>$stage, 'user_id'=>$uid])
+            ->whereIn('status',['passed','lost','winner'])->value('room_id');
+        abort_unless($room, 404);
+
+        $rows = DB::table('cup_entries as e')
+            ->join('users as u','u.id','=','e.user_id')
+            ->leftJoin('user_profiles as p','p.user_id','=','e.user_id')
+            ->where('e.room_id',$room)
+            ->orderByDesc('e.top_one')->orderByDesc('e.score')->orderBy('e.spent_ms')->orderBy('e.user_id')
+            ->get(['e.user_id as id','u.username','p.avatar','e.score','e.spent_ms','e.status','e.top_one']);
+        return ['rows'=>$rows,'me'=>$uid];
+    }
+
     public static function state(int $id, ?int $uid, array $input = []): array
     {
         return DB::transaction(function () use ($id,$uid,$input) {
@@ -64,11 +81,17 @@ class CupArena
             }
             if ($live && $uid) {
                 $entry = $mine();
-                if (! $entry && $action === 'join') {
-                    if (self::entries($id)->where('stage',1)->count() >= $race->max_participants) {
+                $stage = (int) ($input['stage'] ?? 1);
+                if ($action === 'cancel' && $entry?->status === 'waiting' && $entry->stage === $stage) {
+                    self::entries($id)->where(['user_id'=>$uid,'stage'=>$stage,'status'=>'waiting'])->delete();
+                    $entry = $mine();
+                }
+                $eligible = ! $entry ? 1 : ($entry->status === 'passed' ? $entry->stage+1 : null);
+                if ($action === 'join' && $eligible === $stage) {
+                    if ($stage === 1 && self::entries($id)->where('stage',1)->count() >= $race->max_participants) {
                         throw ValidationException::withMessages(['cup'=>'Đấu trường đã đủ người tham gia.']);
                     }
-                    DB::table('cup_entries')->insert(['competition_id'=>$id,'user_id'=>$uid,'stage'=>1,'status'=>'waiting','seen_ms'=>$now]);
+                    DB::table('cup_entries')->insert(['competition_id'=>$id,'user_id'=>$uid,'stage'=>$stage,'status'=>'waiting','seen_ms'=>$now]);
                     $entry = $mine();
                 }
                 if ($entry && in_array($entry->status,['waiting','playing'])) {
@@ -83,7 +106,7 @@ class CupArena
                         $size = $race->{'room_size_'.$entry->stage};
                         $players = (clone $pool)->inRandomOrder()->limit($size)->pluck('user_id');
                         if ($players->count() === $size) {
-                            $room = DB::table('cup_rooms')->insertGetId(['competition_id'=>$id,'stage'=>$entry->stage,'opened_ms'=>$now+3000]);
+                            $room = DB::table('cup_rooms')->insertGetId(['competition_id'=>$id,'stage'=>$entry->stage,'opened_ms'=>$now+self::COUNTDOWN_MS]);
                             $pool->whereIn('user_id',$players)->update(['room_id'=>$room,'status'=>'playing']);
                         }
                         $result['queued'] = $players->count();
@@ -183,14 +206,11 @@ class CupArena
                     $passed = $active->contains($player->user_id) && $player->score === $top;
                     $state = ! $passed ? 'lost' : ($room->stage===3 ? ($player->user_id===$winner ? 'winner' : 'lost') : 'passed');
                     (clone $members)->where('user_id',$player->user_id)->update(['status'=>$state,'top_one'=>$player->user_id===$leader]);
-                    if ($state==='passed') {
-                        DB::table('cup_entries')->insert(['competition_id'=>$room->competition_id,'user_id'=>$player->user_id,
-                            'stage'=>$room->stage+1,'status'=>'waiting','seen_ms'=>$player->seen_ms]);
-                    }
+
                 }
                 return;
             }
-            $room->opened_ms += min($limit,$elapsed)+1500;
+            $room->opened_ms += min($limit,$elapsed)+self::COUNTDOWN_MS;
             DB::table('cup_rooms')->where('id',$room->id)->update(['position'=>$room->position,'opened_ms'=>$room->opened_ms]);
         }
     }

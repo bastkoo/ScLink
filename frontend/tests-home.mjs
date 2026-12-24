@@ -122,7 +122,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.equal(one('.raceClock'),null)
  const cup={...races.contests[0],format:'cup',id:43,season:'1',trophy:4,cup_minutes:60,cup_sch:30,cup_beans:10,start_at:date(-1000),end_at:date(60000)}
  await act(()=>root.render(createElement(Contest,{data:{...races,signedIn:true,contests:[cup]},home:true})))
- assert.equal(one('.arenaGo').getAttribute('href'),'/dau-truong/43?ghep=1')
+ assert.equal(one('.arenaGo').getAttribute('href'),'/dau-truong/43')
  assert.equal(one('.arenaBanner .cupArt b').textContent,'S1')
  assert.ok(one('.arenaBanner .cupInfo'))
  const {default:Quiz}=await vite.ssrLoadModule('/src/Quiz.tsx')
