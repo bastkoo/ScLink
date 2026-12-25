@@ -1,7 +1,7 @@
 
 FROM composer:2 AS composer
 
-FROM php:8.2-cli-alpine
+FROM php:8.6-cli-alpine
 
 RUN apk add --no-cache libpq \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS postgresql-dev \
