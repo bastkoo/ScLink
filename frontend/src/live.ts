@@ -11,11 +11,15 @@ function update(peer?:number){
 }
 
 let owners=0
+export const chatActive=()=>owners>0
 let closeChat:(()=>void)|undefined
 export function connectChat(){
- if(++owners===1)closeChat=startChat()
+ if(++owners===1){
+   closeChat=startChat()
+   window.dispatchEvent(new Event('presence-refresh'))
+ }
  return ()=>{
-   if(--owners===0){closeChat?.();closeChat=undefined}
+   if(--owners===0){closeChat?.();closeChat=undefined;window.dispatchEvent(new Event('presence-refresh'))}
  }
 }
 function startChat(){

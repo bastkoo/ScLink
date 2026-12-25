@@ -149,6 +149,9 @@ class InboxController extends Controller
         $blocked = DB::table('message_blocks')->where('user_id', $user)->orWhere('peer_id', $user)
             ->selectRaw('CASE WHEN user_id = ? THEN peer_id ELSE user_id END AS other_id', [$user])->pluck('other_id')->all();
         $visible = array_unique(array_diff(array_map(fn ($id) => $id ?: $user, $ids), $blocked));
+        if ($request->header('X-Presence-Heartbeat') === '1') {
+            LiveUpdates::heartbeat($user);
+        }
         $online = LiveUpdates::online(array_values($visible));
         $active = array_values(array_filter($ids, fn ($id) => $online[$id ?: $user] ?? false));
 

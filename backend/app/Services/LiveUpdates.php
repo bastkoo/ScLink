@@ -57,6 +57,25 @@ final class LiveUpdates
         return $players;
     }
 
+    // Only the authenticated caller can refresh their own expiring presence.
+    public static function heartbeat(int $user): void
+    {
+        try {
+            Redis::connection('cache')->setex("presence:$user", 55, '1');
+        } catch (Throwable $error) {
+            self::reportPresenceError('write', $error);
+        }
+    }
+
+    private static function reportPresenceError(string $operation, Throwable $error): void
+    {
+        if (! app()->bound('presence.error')) {
+            app()->instance('presence.error', true);
+            error_log(json_encode(['event' => 'presence_redis_error', 'operation' => $operation,
+                'exception' => get_class($error)]));
+        }
+    }
+
     public static function online(array $ids): array
     {
         if (!$ids || app()->runningUnitTests()) {
@@ -66,7 +85,8 @@ final class LiveUpdates
             $keys = array_map(fn ($id) => "presence:$id", $ids);
             $values = Redis::connection('cache')->mget($keys);
             return array_combine($ids, array_map('boolval', $values));
-        } catch (Throwable) {
+        } catch (Throwable $error) {
+            self::reportPresenceError('read', $error);
             return [];
         }
     }

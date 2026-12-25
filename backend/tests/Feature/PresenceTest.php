@@ -17,6 +17,17 @@ class PresenceTest extends TestCase
         $this->actingAs(User::factory()->create(['status' => 'locked']))->getJson($url)->assertForbidden();
     }
 
+    public function test_heartbeat_only_marks_the_authenticated_user(): void
+    {
+        $viewer = User::factory()->create()->refresh();
+        $other = User::factory()->create()->refresh();
+        $redis = \Mockery::mock();
+        \Illuminate\Support\Facades\Redis::shouldReceive('connection')->once()->with('cache')->andReturn($redis);
+        $redis->shouldReceive('setex')->once()->with("presence:$viewer->id", 55, '1');
+        $this->actingAs($viewer)->getJson('/api/v1/me/presence?ids='.$other->id,
+            ['X-Presence-Heartbeat' => '1'])->assertOk()->assertExactJson([]);
+    }
+
     public function test_presence_is_private_and_bounded(): void
     {
         $this->actingAs(User::factory()->create()->refresh());
