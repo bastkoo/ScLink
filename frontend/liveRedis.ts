@@ -9,7 +9,11 @@ export function liveRedis(sockets:Map<WebSocket,number>){
     password:process.env.SCHOLINK_REDIS_PASSWORD||undefined,
     maxRetriesPerRequest:0,enableOfflineQueue:false,connectTimeout:1000,
     retryStrategy:(n:number)=>Math.min(15000,1000*n)}
-  const redis=new Redis(options)
+  const url=process.env.SCHOLINK_REDIS_URL
+  const redis=url?new Redis(url,{
+    maxRetriesPerRequest:0,enableOfflineQueue:false,connectTimeout:5000,
+    retryStrategy:options.retryStrategy,
+  }):new Redis(options)
   const sub=redis.duplicate()
   let ready=false
   function presence(ids:Iterable<number>){

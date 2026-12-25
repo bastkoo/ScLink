@@ -84,7 +84,7 @@ return [
 
         'pgsql' => [
             'driver' => 'pgsql',
-            'url' => env('DB_URL'),
+            'url' => env('DB_URL', env('DATABASE_URL')),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '5432'),
             'database' => env('DB_DATABASE', 'laravel'),
@@ -94,7 +94,8 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-            'sslmode' => 'prefer',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'timezone' => env('DB_TIMEZONE'),
         ],
 
         'sqlsrv' => [
@@ -161,6 +162,7 @@ return [
         ],
 
         'jobs' => [
+            'url' => env('REDIS_JOBS_URL'),
             'host' => env('REDIS_JOBS_HOST', '127.0.0.1'),
             'port' => env('REDIS_JOBS_PORT', '6382'),
             'password' => env('REDIS_JOBS_PASSWORD'),
