@@ -46,10 +46,15 @@ test('chat block controls and named waiting room',async t=>{
  await act(async()=>root.render(createElement(Chat)))
  const {connectChat}=await vite.ssrLoadModule('/src/live.ts')
  const disconnect=connectChat()
- await act(async()=>{ws.readyState=3;await new Promise(resolve=>setTimeout(resolve,250))})
+ ws.readyState=3
+ // Wait for the actual presence response and React render on busy CI runners.
+ const deadline=Date.now()+3000
+ while(!one('.chatRoom header .activeDot')&&Date.now()<deadline){
+   await act(async()=>new Promise(resolve=>setTimeout(resolve,25)))
+ }
  assert.equal(heartbeat,true)
+ assert.ok(one('.chatRoom header .activeDot'),'Presence must work while the socket is closed')
  ws.readyState=1
- assert.ok(one('.chatRoom header .activeDot'))
  assert.equal(one('.chatRoom header .activeLabel').textContent,'Đang hoạt động')
  assert.equal(one('.peerMenu').open,false)
  await click('.peerMenu summary')
