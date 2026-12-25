@@ -7,15 +7,19 @@ let online=new Set<number>()
 let timer:number
 let request:AbortController|undefined
 
+let queued=false
 function schedule(){
+ if(request&&chatActive()&&!document.hidden){queued=true;return}
  request?.abort()
+ request=undefined
  clearTimeout(timer)
  if(!watchers.size)return
  timer=window.setTimeout(refresh,150)
 }
 async function refresh(){
- request?.abort()
+ queued=false
  const ctrl=request=new AbortController()
+ const timeout=window.setTimeout(()=>ctrl.abort(),12000)
  const next=new Set<number>()
  const ids=[...new Set(watchers.values())]
  if(chatActive()&&!document.hidden){
@@ -27,10 +31,12 @@ async function refresh(){
      }
    }catch{/* Never show stale status on network failure. */}
  }
- if(ctrl.signal.aborted)return
+ clearTimeout(timeout)
+ if(request!==ctrl)return
+ request=undefined
  online=next
  for(const notify of watchers.keys())notify()
- if(chatActive()&&!document.hidden&&watchers.size)timer=window.setTimeout(refresh,15000)
+ if(chatActive()&&!document.hidden&&watchers.size)timer=window.setTimeout(refresh,queued?150:15000)
 }
 function subscribe(id:number,notify:()=>void){
  if(watchers.size===0){
@@ -44,6 +50,7 @@ function subscribe(id:number,notify:()=>void){
    if(!watchers.size){
      clearTimeout(timer)
      request?.abort()
+     request=undefined
      online.clear()
      for(const event of ['account-change','presence-refresh'])window.removeEventListener(event,schedule)
      document.removeEventListener('visibilitychange',schedule)
