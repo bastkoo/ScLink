@@ -24,6 +24,7 @@ test('chat block controls and named waiting room',async t=>{
  const {createRoot}=await import('react-dom/client')
  const root=createRoot(document.getElementById('root'))
  t.after(async()=>{await act(()=>root.unmount());window.close()})
+ let heartbeat=false
  let blocked=false
  window.confirm=()=>true
  globalThis.fetch=async(url,init)=>{
@@ -32,7 +33,10 @@ test('chat block controls and named waiting room',async t=>{
      blocked=init.method==='PUT'
      return Response.json({blocked})
    }
-   if(url.includes('/me/presence?ids=3'))return Response.json(blocked?[]:[3])
+   if(url.includes('/me/presence?ids=3')){
+     heartbeat=init.headers['X-Presence-Heartbeat']==='1'
+     return Response.json(blocked?[]:[3])
+   }
    if(url.endsWith('/chats/3'))return Response.json({peer:{id:3,username:'Test',blocked,restricted:blocked},items:[],more:false})
    return Response.json([])
  }
@@ -42,8 +46,15 @@ test('chat block controls and named waiting room',async t=>{
  await act(async()=>root.render(createElement(Chat)))
  const {connectChat}=await vite.ssrLoadModule('/src/live.ts')
  const disconnect=connectChat()
- await act(async()=>{ws.emit({realtime:true});await new Promise(resolve=>setTimeout(resolve,250))})
- assert.ok(one('.chatRoom header .activeDot'))
+ ws.readyState=3
+ // Wait for the actual presence response and React render on busy CI runners.
+ const deadline=Date.now()+3000
+ while(!one('.chatRoom header .activeDot')&&Date.now()<deadline){
+   await act(async()=>new Promise(resolve=>setTimeout(resolve,25)))
+ }
+ assert.equal(heartbeat,true)
+ assert.ok(one('.chatRoom header .activeDot'),'Presence must work while the socket is closed')
+ ws.readyState=1
  assert.equal(one('.chatRoom header .activeLabel').textContent,'Đang hoạt động')
  assert.equal(one('.peerMenu').open,false)
  await click('.peerMenu summary')
