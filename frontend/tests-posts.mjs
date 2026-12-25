@@ -32,6 +32,12 @@ test('post controls, rich content, save and delete',async t=>{
    calls.push(JSON.parse(init.body))
    return Response.json({ok:true})
  }
+ let prompts=0
+ window.addEventListener('scholink-login',()=>prompts++)
+ await act(()=>one('.actions button[aria-expanded]').click())
+ await act(()=>one('.commentTools button[aria-expanded]').click())
+ assert.equal(prompts,2)
+ assert.equal(one('.commentBox'),null)
  assert.equal(document.querySelectorAll('.comment .postTools button').length,3)
  await act(()=>one('.comment .postTools button:nth-child(2)').click())
  one('.reportDialog textarea').value='Spam'

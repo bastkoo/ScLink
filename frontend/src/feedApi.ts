@@ -25,6 +25,7 @@ export interface Post extends Entry {
   grade:number|null
   subject_code:string|null
   subject:string|null
+  can_comment?:boolean
   can_manage:boolean
   roots:number
   preview:CommentItem[]
@@ -62,7 +63,7 @@ export async function api<T>(path: string, method = 'GET', body?: FormData|Recor
   }
   if(response.ok&&method!=='GET')written(path)
   if (response.ok&&((method==='POST'&&/^posts(\/\d+\/comments)?$/.test(path))||(method==='PUT'&&path.endsWith('/like'))))window.dispatchEvent(new Event('daily-refresh'))
-  if(response.status===401&&(path==='posts'||path==='confessions')&&method==='POST')window.dispatchEvent(new Event('scholink-login'))
+  if(response.status===401&&(path==='posts'||path==='confessions'||/^posts\/\d+\/comments$/.test(path))&&method==='POST')window.dispatchEvent(new Event('scholink-login'))
   if (response.status === 401) throw new Error('Hãy đăng nhập để xem nội dung này.')
   if (response.status === 413) throw new Error('Ảnh vượt quá dung lượng cho phép.')
   if (response.status === 429) throw new Error('Bạn thao tác quá nhanh. Hãy thử lại sau một phút.')

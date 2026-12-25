@@ -1,3 +1,4 @@
+import {invalidate} from './queries'
 import {errorToast} from './feedback'
 import Toolbar from './Toolbar'
 import './account.css'
@@ -64,6 +65,7 @@ export default function Account({onUser}:AccountProps){
      const data=await request(event?mode:'logout',body)
      setUser(data.user)
      onUser?.(data.user)
+     invalidate(['detail','feed','profile','home'],true)
      window.dispatchEvent(new Event('account-change'))
      dialog.current?.close()
      if(event&&register)void celebrate().catch(()=>{})

@@ -1,3 +1,4 @@
+import {welcomeScene} from './welcomeScene'
 import {useStickyOffset} from './useStickyOffset'
 import {lazy,Suspense,useState,useEffect,useRef} from 'react'
 import {ArrowRight,Search} from 'lucide-react'
@@ -32,12 +33,35 @@ function HomeBoard(){
  </section>
 }
 
+function useWelcomeScene(){
+  const [scene,setScene] = useState(()=>welcomeScene())
+  useEffect(()=>{
+    let timer:number
+    function sync(){
+      window.clearTimeout(timer)
+      const now = new Date()
+      setScene(welcomeScene(now))
+      timer = window.setTimeout(sync,3600000 - now.getTime() % 3600000)
+    }
+    sync()
+    document.addEventListener('visibilitychange',sync)
+    window.addEventListener('pageshow',sync)
+    return ()=>{
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange',sync)
+      window.removeEventListener('pageshow',sync)
+    }
+  },[])
+  return scene
+}
+
 export default function Home(){
+ const scene=useWelcomeScene()
  const [user,setUser]=useState<User|null>()
  return <>
    <PageHeader onUser={setUser}/>
    <main className="dashboard">
-     <section className="studyWelcome">
+     <section className="studyWelcome" data-scene={scene}>
        {user?.birthdayToday&&<div className="studyDate"><span className="profileIcon"><PartyHat/>{user.avatar?<img src={user.avatar} alt=""/>:user.username[0]}</span>Chúc mừng sinh nhật, {user.name||user.username}!</div>}
        <h1>Hôm nay bạn muốn hỏi gì?</h1>
        <form role="search" action="/hoi-dap" className="studySearch">

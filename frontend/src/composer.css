@@ -97,3 +97,7 @@ button.postPhoto img{width:100%}
 .questionTags span{padding:5px 10px;font-size:13px;border-radius:8px;background:#ebf3ff;color:#1859a3;font-weight:600}
 .questionTags span+span{background:#e1f6f3;color:#126059}
 @media(max-width:440px){.questionFields{grid-template-columns:1fr;gap:8px}}
+
+.thread:has(.postTools[open]){overflow:visible;content-visibility:visible;position:relative;z-index:4}
+.thread>.discussion:last-child{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
+.postTools.opensUp>div{top:auto;bottom:38px}
