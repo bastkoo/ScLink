@@ -9,6 +9,11 @@ Route::prefix('api/v1/auth')->controller(SessionController::class)->group(functi
     Route::get('session', 'current');
     Route::post('register', 'register')->middleware('throttle:5,1');
     Route::post('login', 'login')->middleware('throttle:10,1');
+    Route::middleware(\App\Http\Middleware\ActiveAccount::class)->group(function () {
+        Route::get('devices', 'devices');
+        Route::post('confirm', 'confirm')->middleware('throttle:5,1,confirm-');
+        Route::post('devices/{id}', 'revoke');
+    });
     Route::post('logout', 'logout');
 });
 

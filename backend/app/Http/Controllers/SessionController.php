@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\LoginDevices;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -77,6 +79,7 @@ class SessionController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+        LoginDevices::issue($request);
 
         return $this->current($request)->setStatusCode(201);
     }
@@ -100,16 +103,59 @@ class SessionController extends Controller
             throw ValidationException::withMessages(['login' => 'Tên đăng nhập, email hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.']);
         }
         $request->session()->regenerate();
+        LoginDevices::issue($request);
 
         \App\Services\Daily::record($request->user()->id,'login');
         return $this->current($request);
     }
 
+    public function devices(Request $request): JsonResponse
+    {
+        $devices = DB::table('login_devices')->where('user_id', $request->user()->id)
+            ->where('expires_at', '>', now())->orderByDesc('last_seen_at')
+            ->get(['id', 'label', 'last_seen_at', 'expires_at'])
+            ->map(fn ($row) => [
+                'id' => $row->id, 'label' => $row->label,
+                'current' => $row->id === $request->session()->get('device_id'),
+                'seen' => \Illuminate\Support\Carbon::parse($row->last_seen_at)->toIso8601String(),
+                'expires' => \Illuminate\Support\Carbon::parse($row->expires_at)->toIso8601String(),
+            ]);
+
+        return response()->json(['devices' => $devices]);
+    }
+
+    public function confirm(Request $request): JsonResponse
+    {
+        $request->validate(['current_password' => 'required|string|current_password'], [
+            'current_password.*' => 'Mật khẩu chưa đúng.',
+        ]);
+        $request->session()->put('confirmed_at', now()->timestamp);
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function revoke(Request $request, string $id): JsonResponse
+    {
+        $devices = DB::table('login_devices')->where('user_id', $request->user()->id);
+        if ($id === 'all') {
+            $devices->delete();
+            LoginDevices::clear($request);
+        } else {
+            abort_unless(\Illuminate\Support\Str::isUuid($id), 404);
+            abort_unless($devices->where('id', $id)->delete(), 404);
+            if ($id === $request->session()->get('device_id')) {
+                LoginDevices::clear($request);
+            }
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
     public function logout(Request $request): JsonResponse
     {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        DB::table('login_devices')->where('user_id', $request->user()?->id)
+            ->where('id', $request->session()->get('device_id'))->delete();
+        LoginDevices::clear($request);
 
         return $this->current($request);
     }

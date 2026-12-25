@@ -13,6 +13,15 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    protected static function booted(): void
+    {
+        static::updated(function (self $user) {
+            if ($user->wasChanged(['password', 'status'])) {
+                \Illuminate\Support\Facades\DB::table('login_devices')->where('user_id', $user->id)->delete();
+            }
+        });
+    }
+
     protected $hidden = ['password'];
 
     protected $rememberTokenName = null;

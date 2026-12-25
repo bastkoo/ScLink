@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->web(append: [\App\Http\Middleware\CheckDevice::class]);
         $middleware->append(\App\Http\Middleware\BrowserCache::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {

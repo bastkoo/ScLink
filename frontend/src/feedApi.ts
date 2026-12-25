@@ -47,7 +47,7 @@ export async function csrf(){
   return token
 }
 
-export async function api<T>(path: string, method = 'GET', body?: FormData|Record<string,unknown>, signal?: AbortSignal): Promise<T> {
+export async function api<T>(path: string, method = 'GET', body?: FormData|Record<string,unknown>, signal?: AbortSignal, retried=false): Promise<T> {
   const headers: Record<string, string> = {Accept: 'application/json'}
   if (method !== 'GET') {
     headers['X-CSRF-TOKEN'] = await csrf()
@@ -55,6 +55,11 @@ export async function api<T>(path: string, method = 'GET', body?: FormData|Recor
   const json=body&&!(body instanceof FormData)
   if(json)headers['Content-Type']='application/json'
   const response = await fetch('/api/v1/' + path, {method, body:json?JSON.stringify(body):body as FormData|undefined, signal, headers, cache: method==='GET'&&path==='curriculum'?'default':'no-store'})
+  if(response.status===423&&!retried){
+    const {confirmSession}=await import('./confirmSession')
+    if(!await confirmSession())throw new Error('Đã hủy xác nhận.')
+    return api<T>(path,method,body,signal,true)
+  }
   if(response.ok&&method!=='GET')written(path)
   if (response.ok&&((method==='POST'&&/^posts(\/\d+\/comments)?$/.test(path))||(method==='PUT'&&path.endsWith('/like'))))window.dispatchEvent(new Event('daily-refresh'))
   if(response.status===401&&(path==='posts'||path==='confessions')&&method==='POST')window.dispatchEvent(new Event('scholink-login'))

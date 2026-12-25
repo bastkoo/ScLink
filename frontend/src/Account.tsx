@@ -85,6 +85,7 @@ export default function Account({onUser}:AccountProps){
  <label>Mật khẩu<span className="pass"><input type={visible?'text':'password'} autoComplete={register?'new-password':'current-password'} required minLength={register?8:1} name="password" placeholder={register?'Tối thiểu 8 ký tự':'Nhập mật khẩu'}/><button type="button" aria-label={visible?'Ẩn mật khẩu':'Hiện mật khẩu'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></span></label>
  {register&&<label>Xác nhận mật khẩu<input type={visible?'text':'password'} autoComplete="new-password" required name="password_confirmation" placeholder="Nhập lại mật khẩu"/></label>}
 
+ <label className="rememberDevice"><input type="checkbox" name="remember" value="1"/><span>Ghi nhớ trên thiết bị này<small>Tối đa 180 ngày. Chỉ chọn trên máy cá nhân.</small></span></label>
  <button className="primary" disabled={pending}>{pending?<Loading label="Đang xử lý"/>:register?'Đăng ký':'Đăng nhập'}</button>
  </form>
  <button className="switch" disabled={pending} onClick={()=>open(register?'login':'register')}>{register?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'}</button>
