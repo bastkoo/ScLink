@@ -149,13 +149,19 @@ class InboxController extends Controller
         $blocked = DB::table('message_blocks')->where('user_id', $user)->orWhere('peer_id', $user)
             ->selectRaw('CASE WHEN user_id = ? THEN peer_id ELSE user_id END AS other_id', [$user])->pluck('other_id')->all();
         $visible = array_unique(array_diff(array_map(fn ($id) => $id ?: $user, $ids), $blocked));
-        if ($request->header('X-Presence-Heartbeat') === '1') {
+        $heartbeat = $request->header('X-Presence-Heartbeat') === '1';
+        if ($heartbeat) {
             LiveUpdates::heartbeat($user);
         }
         $online = LiveUpdates::online(array_values($visible));
+        // A verified heartbeat is immediate proof of activity for the caller only.
+        if ($heartbeat) {
+            $online[$user] = true;
+        }
         $active = array_values(array_filter($ids, fn ($id) => $online[$id ?: $user] ?? false));
 
-        return response()->json($active)->header('Cache-Control', 'private, no-store');
+        return response()->json($active)->header('Cache-Control', 'private, no-store')
+            ->header('X-Presence-Heartbeat', $heartbeat ? 'accepted' : 'absent');
     }
 
     public function chats(Request $request)

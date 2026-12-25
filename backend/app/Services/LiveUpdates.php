@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
@@ -61,9 +62,18 @@ final class LiveUpdates
     public static function heartbeat(int $user): void
     {
         try {
-            Redis::connection('cache')->setex("presence:$user", 55, '1');
+            if (! Redis::connection('cache')->setex("presence:$user", 55, '1')) {
+                throw new \RuntimeException('Presence write failed');
+            }
         } catch (Throwable $error) {
             self::reportPresenceError('write', $error);
+        }
+        // Keep a short-lived copy on the API instance, including when Redis accepts
+        // writes but a subsequent read returns an empty result.
+        try {
+            Cache::store(app()->runningUnitTests() ? 'array' : 'file')->put("presence:$user", true, 55);
+        } catch (Throwable $error) {
+            self::reportPresenceError('fallback', $error);
         }
     }
 
@@ -78,16 +88,33 @@ final class LiveUpdates
 
     public static function online(array $ids): array
     {
-        if (!$ids || app()->runningUnitTests()) {
+        if (!$ids) {
             return [];
         }
-        try {
-            $keys = array_map(fn ($id) => "presence:$id", $ids);
-            $values = Redis::connection('cache')->mget($keys);
-            return array_combine($ids, array_map('boolval', $values));
-        } catch (Throwable $error) {
-            self::reportPresenceError('read', $error);
-            return [];
+        $keys = array_map(fn ($id) => "presence:$id", $ids);
+        $online = [];
+        if (!app()->runningUnitTests()) {
+            try {
+                $values = Redis::connection('cache')->mget($keys);
+                $online = array_filter(array_combine($ids, array_map('boolval', $values)));
+            } catch (Throwable $error) {
+                self::reportPresenceError('read', $error);
+            }
         }
+        // A Redis miss is not necessarily an exception. Check only missing IDs.
+        $missing = array_diff($ids, array_keys($online));
+        if ($missing) {
+            try {
+                $store = Cache::store(app()->runningUnitTests() ? 'array' : 'file');
+                $local = $store->many(array_map(fn ($id) => "presence:$id", $missing));
+                foreach ($missing as $id) {
+                    $online[$id] = (bool) ($local["presence:$id"] ?? false);
+                }
+            } catch (Throwable $error) {
+                self::reportPresenceError('fallback', $error);
+            }
+        }
+
+        return $online;
     }
 }
