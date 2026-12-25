@@ -165,7 +165,11 @@ class ProfileController extends Controller
             }
             throw $e;
         }
-        $request->session()->regenerate();
+        if (! empty($data['password'])) {
+            \App\Services\LoginDevices::clear($request);
+        } else {
+            $request->session()->regenerate();
+        }
 
         return response()->json(['saved' => true]);
     }

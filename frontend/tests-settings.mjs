@@ -19,6 +19,7 @@ test('account menu order and profile photo controls',async t=>{
  const one=s=>document.querySelector(s)
  const user={username:'student',rights:['users.lock']}
  globalThis.fetch=async url=>{
+   if(url.endsWith('/auth/devices'))return Response.json({devices:[{id:'one',label:'Chrome',current:true,seen:'2026-12-25T00:00:00Z',expires:'2027-01-01T00:00:00Z'}]})
    if(url.includes('/auth/session'))return Response.json({user,csrf:'token'})
    if(url.endsWith('/me'))return Response.json({...user,profile:{full_name:'Lan'},role_label:'CTV',club:{id:5,name:'CLB',logo:'/club.png'},title:'TestTitle',sch:3100,hearts:120,questions:12,answers:30,streak:5,longest:7,cups:[{id:1,gift:true,trophy:10,season:'1',title:'Cúp Hoàng gia'}],badges:[{id:3,competition_id:12,medal:'gold',image:'/gold.png',competition_title:'Năm mới'},{id:4,competition_id:13,medal:'silver',image:'/silver.png',competition_title:'Mùa hè'}],activity:{}})
    if(url.includes('posts?stream'))return Response.json({items:[],more:false})
@@ -30,7 +31,9 @@ test('account menu order and profile photo controls',async t=>{
  await act(async()=>one('.accountTrigger').click())
  const links=[...document.querySelectorAll('.toolbar a')].map(a=>a.getAttribute('href')).filter(h=>['/quan-ly','/trang-ca-nhan','/tai-khoan'].includes(h))
  assert.deepEqual(links,['/trang-ca-nhan','/tai-khoan','/quan-ly'])
- assert.equal(document.querySelectorAll('.settingsPanel').length,3)
+ assert.equal(document.querySelectorAll('.settingsPanel').length,4)
+ assert.equal(one('.deviceRow span').textContent,'Thiết bị này')
+ assert.equal(one('.deviceAll').type,'button')
  assert.equal(document.querySelectorAll('.pickPhoto svg').length,2)
  assert.equal(one('.photoPreview.avatar img').getAttribute('src'),'/photo.png')
  assert.equal(one('input[name=full_name]').value,'Lan')

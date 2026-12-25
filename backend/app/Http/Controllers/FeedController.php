@@ -73,6 +73,7 @@ class FeedController extends Controller
             'subject_code' => $post->subject_code,
             'subject' => $post->subject_name,
             'can_manage' => $this->canManage($post),
+            'can_comment' => request()->user()?->status === 'active',
             'preview' => $post->comments->map(fn ($comment) => $this->present($comment, $post)),
             'roots' => $post->roots_count,
             'title' => $post->title,
@@ -560,9 +561,9 @@ class FeedController extends Controller
         ], [
             'content.*' => 'Bình luận cần từ 1 đến 3.000 ký tự.',
         ]);
-        $comment = DB::transaction(function () use ($post, $data) {
+        $comment = DB::transaction(function () use ($request, $post, $data) {
             if (!empty($data['parent_id'])) $post->comments()->lockForUpdate()->findOrFail($data['parent_id']);
-            $comment = $post->comments()->create($this->actor() + $data);
+            $comment = $post->comments()->create(['user_id' => $request->user()->id] + $data);
             Daily::record($comment->user_id,'create_comment',$comment->id);
             \App\Services\SocialActivity::mention($comment);
             return $comment;

@@ -85,7 +85,7 @@ class FeedTest extends TestCase
         $this->deleteJson("/api/v1/posts/$own")->assertOk();
     }
 
-    public function test_guest_can_comment_and_authenticated_users_can_like_once(): void
+    public function test_only_active_accounts_can_comment_and_authenticated_users_can_like_once(): void
     {
         $author = User::factory()->create()->refresh();
         $this->actingAs($author);
@@ -94,8 +94,16 @@ class FeedTest extends TestCase
         $post = $this->postJson($base, ['type' => 'qa', 'grade'=>8, 'subject_code'=>'math', 'content' => 'Tính $x^2$'])
             ->assertCreated()->assertJsonPath('author', $author->username)->assertJsonMissingPath('guest_id')->json('id');
         auth()->logout();
+        $this->postJson("$base/$post/comments", ['content' => 'Guest'])->assertUnauthorized();
+        $locked = User::factory()->create()->refresh();
+        $locked->status = 'locked';
+        $this->actingAs($locked)->postJson("$base/$post/comments", ['content' => 'Locked'])->assertForbidden();
+        $this->actingAs($author);
         $comment = $this->postJson("$base/$post/comments", ['content' => 'Đáp án'])
             ->assertCreated()->assertJsonPath('likes', 0)->json('id');
+        auth()->logout();
+        $this->postJson("$base/$post/comments", ['content' => 'Reply', 'parent_id' => $comment])->assertUnauthorized();
+        $this->getJson("$base/$post/comments")->assertOk()->assertJsonCount(1, 'items');
         $this->putJson("$base/$post/like")->assertUnauthorized();
         $this->withSession(['feed_guest' => (string) \Illuminate\Support\Str::uuid()]);
         $this->actingAs(User::factory()->create()->refresh());

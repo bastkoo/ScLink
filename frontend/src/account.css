@@ -109,3 +109,19 @@ html{scroll-padding-top:120px}
 
 .alerts a.systemWarning,.alerts a.systemWarning:hover{background:#ffe6e8;color:#922034;border-left:3px solid #d94753;margin:4px 0}
 .alerts a.systemWarning small{color:#94414d}
+
+.account form label.rememberDevice{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px}
+.account form .rememberDevice input{width:18px;height:18px;margin:0;accent-color:#185ec4;flex:none}
+.account form .rememberDevice small{display:block;font-weight:400;color:#496380}
+.devicePanel{grid-column:1/-1}
+.deviceRow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-top:14px;border-top:1px solid #e1ebf8}
+.deviceRow span{display:inline-block;margin-left:8px;background:#e0f6ee;color:#096549;font-size:13px;border-radius:12px;padding:3px 9px}
+.devicePanel button,.sessionConfirm button{background:#eaf3ff;color:#144e9e;padding:11px 16px;border-radius:12px;font-weight:600}
+.devicePanel .deviceAll{justify-self:start;background:#fff0f1;color:#ad2137}
+.sessionConfirm{width:min(390px,92vw);padding:24px;border:0;border-radius:20px;color:#12315a}
+.sessionConfirm::backdrop{background:#112f534f}
+.sessionConfirm form,.sessionConfirm label{display:grid;gap:12px}
+.sessionConfirm input{width:100%;padding:12px;border:1px solid #9eb7d3;border-radius:10px}
+.sessionConfirm p{color:#ad2137}
+.sessionConfirm form div{display:flex;justify-content:flex-end;gap:10px}
+.sessionConfirm [type=submit]{color:white;background:#185ec4}

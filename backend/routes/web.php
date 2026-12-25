@@ -9,6 +9,11 @@ Route::prefix('api/v1/auth')->controller(SessionController::class)->group(functi
     Route::get('session', 'current');
     Route::post('register', 'register')->middleware('throttle:5,1');
     Route::post('login', 'login')->middleware('throttle:10,1');
+    Route::middleware(\App\Http\Middleware\ActiveAccount::class)->group(function () {
+        Route::get('devices', 'devices');
+        Route::post('confirm', 'confirm')->middleware('throttle:5,1,confirm-');
+        Route::post('devices/{id}', 'revoke');
+    });
     Route::post('logout', 'logout');
 });
 
@@ -32,7 +37,7 @@ Route::prefix('api/v1')->controller(\App\Http\Controllers\FeedController::class)
     Route::delete('posts/{post}', 'destroy')->whereNumber('post')->middleware('throttle:20,1');
     Route::get('posts/{post}/comments/{id}/context', 'context')->whereNumber(['post','id']);
     Route::get('posts/{post}/comments', 'comments')->whereNumber('post');
-    Route::post('posts/{post}/comments', 'comment')->whereNumber('post')->middleware('throttle:30,1');
+    Route::post('posts/{post}/comments', 'comment')->whereNumber('post')->middleware([\App\Http\Middleware\ActiveAccount::class, 'throttle:30,1']);
     Route::match(['put', 'delete'], 'posts/{post}/like', 'postLike')->whereNumber('post')->middleware('throttle:90,1');
     Route::match(['put', 'delete'], 'comments/{comment}/like', 'commentLike')->whereNumber('comment')->middleware('throttle:90,1');
 });

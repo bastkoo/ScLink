@@ -184,6 +184,9 @@ class ManagementController extends Controller
                 Access::check('roles.manage');
                 $new = Role::whereIn('id', $data['roles'])->pluck('name');
                 abort_if(! $root && $new->intersect(['super_admin', 'admin'])->isNotEmpty(), 403);
+                if ($roles->sort()->values()->all() !== $new->sort()->values()->all()) {
+                    DB::table('login_devices')->where('user_id', $id)->delete();
+                }
                 DB::table('user_roles')->where('user_id', $id)->whereNotIn('role_id', $data['roles'])->delete();
                 foreach ($data['roles'] as $role) {
                     DB::table('user_roles')->insertOrIgnore([

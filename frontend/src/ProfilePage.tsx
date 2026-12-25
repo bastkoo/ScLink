@@ -1,3 +1,4 @@
+import Devices from './Devices'
 import {Presence} from './Presence'
 import {useQuery} from '@tanstack/react-query'
 import {client} from './queries'
@@ -186,7 +187,7 @@ function Edit({info}:{info:Profile}){
      else if(file.size>2097152){errorToast('Mỗi ảnh tối đa 2 MB.');return}
    }
    setBusy(true)
-   try{await api('me','POST',body);redirectWithSuccess('/trang-ca-nhan','Đã cập nhật thông tin tài khoản.')}
+   try{await api('me','POST',body);if(body.get('password')){redirectWithSuccess('/','Đã đổi mật khẩu. Hãy đăng nhập lại.');return}redirectWithSuccess('/trang-ca-nhan','Đã cập nhật thông tin tài khoản.')}
    catch(err){errorToast(message(err));setBusy(false)}
  }
  return <form className="settings profileSettings" onSubmit={save}>
@@ -225,6 +226,7 @@ function Edit({info}:{info:Profile}){
     <label>Nhập lại mật khẩu mới<input name="password_confirmation" type="password" autoComplete="new-password"/></label>
    </div>
    </section>
+   <Devices/>
    <div className="settingsActions">
 
      <button className="primary" disabled={busy}>{busy?<Loading label="Đang lưu"/>:<><Save size={17}/>Lưu thay đổi</>}</button>

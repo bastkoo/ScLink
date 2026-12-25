@@ -69,3 +69,9 @@
 
 .homeBoard{margin:28px auto 0;min-height:140px;overflow-wrap:anywhere}
 .homeBoard .listState{padding:12px 20px;border-radius:12px}
+
+.studyWelcome[data-scene="morning"]{background-color:#b6e7ff;background-image:url(/morning.svg);color:#103c66}
+.studyWelcome[data-scene="afternoon"]{background-color:#ffcfaa;background-image:url(/afternoon.svg);color:#592844}
+.studyWelcome[data-scene]:not([data-scene="evening"]) :is(h1,a){color:inherit}
+.studyWelcome[data-scene]:not([data-scene="evening"]) a{background:rgb(255 255 255 / 78%);padding-inline:14px;border-radius:99px}
+.studyWelcome[data-scene]:not([data-scene="evening"]) .profileIcon{color:white}

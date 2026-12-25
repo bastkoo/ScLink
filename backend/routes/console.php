@@ -19,3 +19,7 @@ Artisan::command('competitions:award', function () {
 Artisan::command('connections:prune', function () {
     \App\Http\Controllers\ConnectionController::prune();
 })->purpose('Release disconnected random chat sessions')->everyMinute();
+
+\Illuminate\Support\Facades\Schedule::call(function () {
+    \Illuminate\Support\Facades\DB::table('login_devices')->where('expires_at', '<=', now())->delete();
+})->name('auth:prune-devices')->daily();

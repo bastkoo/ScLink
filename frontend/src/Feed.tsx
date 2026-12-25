@@ -118,7 +118,13 @@ function CommentBody({item,post,parent,onRemoved}:{onRemoved:(p:Post)=>void;item
  return <>
    <div className="postHeading">
      <By item={item}/>
-     {!editing&&<details className="postTools" onBlur={e=>{
+     {!editing&&<details className="postTools" onToggle={e=>{
+       const tools=e.currentTarget
+       if(!tools.open)return
+       const rect=tools.getBoundingClientRect()
+       const height=tools.lastElementChild?.clientHeight??0
+       tools.classList.toggle("opensUp",rect.bottom+height+12>window.innerHeight&&rect.top>height+90)
+     }} onBlur={e=>{
        if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false
      }} onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}>
        <summary aria-label="Tùy chọn bình luận"><Ellipsis size={20}/></summary>
@@ -141,8 +147,10 @@ function CommentBody({item,post,parent,onRemoved}:{onRemoved:(p:Post)=>void;item
  </>
 }
 
-function Discussion({url,onRemoved,postId,initial=[],count,parent,onAdded,participants=[],level=0,composer=false,focus=[]}:{
- onRemoved:(p:Post)=>void;postId:number;url:string;focus?:CommentItem[];initial?:CommentItem[];count:number;parent?:CommentItem;onAdded:()=>void;participants?:string[];level?:number;composer?:boolean
+function askLogin(){window.dispatchEvent(new Event('scholink-login'))}
+
+function Discussion({canComment,url,onRemoved,postId,initial=[],count,parent,onAdded,participants=[],level=0,composer=false,focus=[]}:{
+ canComment:boolean;onRemoved:(p:Post)=>void;postId:number;url:string;focus?:CommentItem[];initial?:CommentItem[];count:number;parent?:CommentItem;onAdded:()=>void;participants?:string[];level?:number;composer?:boolean
 }){
  const pinned=focus[0]
  const [items,setItems]=useState(initial)
@@ -182,9 +190,9 @@ function Discussion({url,onRemoved,postId,initial=[],count,parent,onAdded,partic
  return <>
    {parent&&<div className="commentTools">
      <Like item={parent} comment/>
-     <button aria-expanded={responding} onClick={()=>setResponding(!responding)}>{responding?'Hủy':'Trả lời'}</button>
+     <button aria-expanded={responding} onClick={()=>canComment?setResponding(!responding):askLogin()}>{responding?'Hủy':'Trả lời'}</button>
    </div>}
-   {(composer||responding)&&<div className="commentBox">
+   {canComment&&(composer||responding)&&<div className="commentBox">
      {parent&&<small>Đang trả lời <b>{parent.author}</b></small>}
      <Editor comment onSend={send}/>
    </div>}
@@ -193,7 +201,7 @@ function Discussion({url,onRemoved,postId,initial=[],count,parent,onAdded,partic
      const indent=level>0&&branch.level>level
      return <div key={item.id} id={'comment-'+item.id} className={'comment'+(pinned?.id===item.id&&focus.length===1?' focused':'')+(indent?' nested':'')}>
      <CommentBody item={item} parent={parent} post={postId} onRemoved={onRemoved}/>
-     <Discussion postId={postId} onRemoved={onRemoved} url={url} count={item.replies} parent={item} focus={pinned?.id===item.id?focus.slice(1):[]} {...branch} onAdded={onAdded}/>
+     <Discussion canComment={canComment} postId={postId} onRemoved={onRemoved} url={url} count={item.replies} parent={item} focus={pinned?.id===item.id?focus.slice(1):[]} {...branch} onAdded={onAdded}/>
    </div>})}
 
    {remaining>0&&<button className="showComments" disabled={busy} onClick={expand}>
@@ -221,6 +229,7 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
    }catch(e){errorToast(message(e))}
    finally{setDeleting(false)}
  }
+ const canComment=!!original.can_comment
  const [open,setOpen]=useState(()=>detail&&new URLSearchParams(location.search).has('reply'))
  const [added,setAdded]=useState(0)
  const [discussionVersion,reset]=useState(0)
@@ -280,13 +289,13 @@ export function Thread({post:original,detail=false}:{post:Post;detail?:boolean})
        <span>Xem chi tiết {post.type==='qa'?'câu hỏi':'bài viết'} <ArrowUpRight size={16}/></span>
    </a>}
    </>}
-   <div className="actions"><Like item={post}/><button aria-expanded={open} onClick={()=>setOpen(!open)}>
-     <MessageCircle size={18}/>{open?'Đóng ô nhập':'Bình luận'}</button></div>
+   <div className="actions"><Like item={post}/><button aria-expanded={canComment&&open} onClick={()=>canComment?setOpen(!open):askLogin()}>
+     <MessageCircle size={18}/>{canComment&&open?'Đóng ô nhập':'Bình luận'}</button></div>
    </div>
    {missing&&<p role="alert">Không tìm thấy bình luận này.</p>}
    {(post.comments+added>0||open||focus.length>0)&&<section className="discussion" aria-label="Bình luận">
    <h3><MessageCircle size={16}/> Bình luận <span>{post.comments+added}</span></h3>
-   <Discussion key={discussionVersion} postId={post.id} onRemoved={updated=>{
+   <Discussion canComment={canComment} key={discussionVersion} postId={post.id} onRemoved={updated=>{
      setRevision(updated);setAdded(0);setFocus([]);reset(n=>n+1)
    }} url={url} count={post.roots} initial={post.preview} focus={focus} composer={open} onAdded={()=>setAdded(n=>n+1)}/>
    </section>}
