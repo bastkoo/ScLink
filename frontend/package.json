@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "start": "node gateway.mjs",
     "test": "node test-runner.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
@@ -24,6 +25,7 @@
     "mathlive": "^0.111.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sirv": "^3.0.2",
     "ws": "^8.23.4"
   },
   "devDependencies": {

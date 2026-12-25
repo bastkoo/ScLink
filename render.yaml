@@ -1,0 +1,23 @@
+# Only the new frontend. Existing Laravel, Neon and Redis stay outside this Blueprint.
+services:
+  - type: web
+    name: scholink-frontend
+    runtime: node
+    plan: free
+    branch: sclink
+    rootDir: frontend
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "24.16.0"
+      - key: SCHOLINK_SERVE_WEB
+        value: "true"
+      - key: SCHOLINK_API_ORIGIN
+        sync: false
+      - key: SCHOLINK_REDIS_URL
+        sync: false
+      - key: SCHOLINK_REDIS_PREFIX
+        value: "scholink:render:"
