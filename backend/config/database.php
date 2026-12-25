@@ -2,6 +2,12 @@
 
 use Illuminate\Support\Str;
 
+$pgsqlUrl = env('DB_URL', env('DATABASE_URL'));
+$pgsqlHost = (is_string($pgsqlUrl) ? parse_url($pgsqlUrl, PHP_URL_HOST) : null)
+    ?: env('DB_HOST', '127.0.0.1');
+// Avoid named statement cleanup inside pooled transactions. PDO still binds parameters natively.
+$pooled = str_contains(strtolower((string) $pgsqlHost), '-pooler.');
+
 return [
 
     /*
@@ -84,7 +90,10 @@ return [
 
         'pgsql' => [
             'driver' => 'pgsql',
-            'url' => env('DB_URL', env('DATABASE_URL')),
+            'url' => $pgsqlUrl,
+            'options' => defined('PDO::PGSQL_ATTR_DISABLE_PREPARES') && env('DB_DISABLE_PREPARES', $pooled)
+                ? [PDO::PGSQL_ATTR_DISABLE_PREPARES => true]
+                : [],
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '5432'),
             'database' => env('DB_DATABASE', 'laravel'),
