@@ -1,0 +1,24 @@
+#root:has(>.appFooter){min-height:100dvh;display:flex;flex-direction:column}
+#root:has(>.appFooter)>*{flex-shrink:0}
+.appFooter{display:block;padding:0;margin-top:auto;background:#fff;border-top:1px solid #d4e4f7;color:#536886;font-size:13px}
+.appFooter>div,.appFooter nav,.appFooter a{display:flex;align-items:center}
+.appFooter>div{width:min(1120px,92%);margin:auto;gap:22px;padding:20px 0}
+.appFooter a{color:#24568e;text-decoration:none;gap:4px;min-height:38px;font-weight:600}
+.appFooter nav a{justify-content:center;width:42px;height:42px;border-radius:50%;color:#18181b}
+.appFooter nav a:first-child{color:#0866ff}
+.appFooter nav a:is(:hover,:focus-visible){background:#edf4ff}
+.appFooter nav a svg{width:24px;height:24px}
+
+.appFooter a:hover{color:#1254c4;text-decoration:underline}
+
+
+.appFooter strong{color:#153a69;font-weight:600}
+.appFooter p{margin:0;padding-left:22px;border-left:1px solid #d4e4f7;line-height:24px}
+.appFooter nav{margin-left:auto;gap:10px}
+.appFooter nav a{background:#f4f7fc;border:1px solid #e4ecf7}
+.appFooter nav a:focus-visible,.footerBrand:focus-visible{outline:2px solid #185bc5;outline-offset:3px}
+@media(max-width:660px){
+ .appFooter>div{flex-wrap:wrap;justify-content:space-between;gap:10px;padding:16px 0}
+ .appFooter nav{margin:0}
+ .appFooter p{order:3;width:100%;border:0;padding:0;text-align:center}
+}

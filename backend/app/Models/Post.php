@@ -9,9 +9,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Post extends Model
 {
+    protected $hidden = ['guest_id'];
+
     protected $fillable = [
-        'user_id', 'post_type', 'title', 'content', 'is_anonymous', 'status',
+        'guest_id',
+        'user_id', 'post_type', 'grade', 'subject_code', 'title', 'content', 'is_anonymous', 'status',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(function (Post $post) {
+            if ($post->wasRecentlyCreated || $post->wasChanged(['title', 'content'])) {
+                \App\Services\Hashtags::sync($post);
+            }
+        });
+    }
 
     protected function casts(): array
     {

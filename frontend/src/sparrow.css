@@ -1,0 +1,21 @@
+.profileBird{position:fixed;top:0;left:0;width:clamp(56px,6vw,78px);z-index:12;pointer-events:none;visibility:hidden}
+.profileBird[data-level="2"]{width:clamp(66px,7vw,90px)}
+.profileBird[data-level="3"]{width:clamp(76px,8vw,106px)}
+.profileBird svg{display:block;width:100%;overflow:visible}
+.profileBird[data-left=true] svg{transform:scaleX(-1)}
+.birdWing{transform-origin:110px 110px}
+.birdHead{transform-origin:132px 95px}
+.birdEye{transform-origin:157px 73px}
+.birdBody{transform-origin:120px 154px}
+.profileBird[data-flying=true] .birdFeet{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+ .profileBird[data-flying=true] .birdWing{animation:sparrowFlap .17s ease-in-out infinite}
+ .profileBird[data-flying=true] .birdBody{transform:rotate(-8deg)}
+ :is(.petStage,.profileBird[data-flying=false]) .birdBody{animation:sparrowBreathe 1.8s ease-in-out infinite}
+ :is(.petStage,.profileBird[data-flying=false]) .birdHead{animation:sparrowTilt 4s ease-in-out infinite}
+ :is(.petStage,.profileBird) .birdEye{animation:sparrowBlink 3s infinite}
+ @keyframes sparrowFlap{0%,100%{transform:rotate(78deg) scaleX(1.35)}50%{transform:rotate(-32deg)}}
+ @keyframes sparrowBreathe{50%{transform:scaleY(.96)}}
+ @keyframes sparrowTilt{35%,70%{transform:rotate(0)}45%,59%{transform:rotate(12deg)}}
+ @keyframes sparrowBlink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+}

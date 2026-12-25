@@ -3,6 +3,19 @@
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 
+Artisan::command('clubs:award', function () {
+    \App\Services\ClubAwards::settle();
+})->purpose('Close completed club seasons')->hourly()->timezone('Asia/Ho_Chi_Minh');
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('competitions:award', function () {
+    \App\Services\CupArena::settle();
+    $this->info('Medals awarded: '.\App\Services\CompetitionAwards::distribute());
+})->purpose('Award competition medals to the top three finishers')->everyMinute();
+
+Artisan::command('connections:prune', function () {
+    \App\Http\Controllers\ConnectionController::prune();
+})->purpose('Release disconnected random chat sessions')->everyMinute();

@@ -1,0 +1,77 @@
+.focusPage{--tone:#185bc6;width:min(960px,94%);margin:26px auto 55px;color:#17385f}
+.focusPage h1,.focusPage h2,.focusPhase,.focusPage button,.focusActions,.focusSettings label{display:flex;align-items:center;gap:9px}
+.focusPage h1{font-size:26px;margin:0 0 18px}
+.focusLayout{display:grid;grid-template-columns:1.23fr 1fr;gap:18px}
+.focusClock,.focusSettings{border:1px solid #d9e5f2;background:white;border-radius:22px;padding:24px;min-width:0}
+.focusClock{--tone:#185bc6;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at top,#e7f3ff,white 75%);text-align:center}
+.focusClock[data-rest=true]{--tone:#08756b;background:radial-gradient(ellipse at top,#dcfaf0,white 75%)}
+.focusPhase{font-size:19px;font-weight:700;color:var(--tone)}
+.focusDial{width:min(100%,310px);aspect-ratio:1;position:relative;display:grid;place-content:center;margin:20px 0;color:var(--tone)}
+.focusDial svg{position:absolute;inset:0;width:100%;fill:none;stroke-width:8;stroke-linecap:round;transform:rotate(-90deg)}
+.focusDial strong{font-size:clamp(42px,8vw,72px);font-variant-numeric:tabular-nums;letter-spacing:-.04em;line-height:1.25}
+.focusDial span,.focusSettings p,.focusHint,.focusSettings small{color:#546984;font-size:14px;font-weight:500}
+.focusRounds{display:flex;gap:6px}
+.focusRounds i{width:11px;height:11px;background:#dbe6f4;border-radius:50%}
+.focusRounds .current{border:2px solid var(--tone);background:white}
+.focusRounds .complete{background:var(--tone)}
+.focusClock p{margin:18px 0;min-height:44px;max-width:350px;line-height:1.5}
+.focusPage button{background:#f0f5fb;color:#234672;border-radius:12px;padding:10px;justify-content:center;min-height:42px}
+.focusActions button{height:50px;width:50px}
+.focusActions .startFocus{width:165px;background:var(--tone);color:white;font-size:17px;font-weight:700}
+.focusSettings fieldset{border:none;margin:0;padding:0;min-width:0}
+.focusSettings legend,.focusSettings h2{padding:0;font-weight:700;font-size:17px}
+.focusModes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
+.focusModes button{padding:7px 0;font-size:14px}
+.focusModes button[aria-pressed=true]{background:#185bc6;color:white;opacity:1}
+.focusSettings label{justify-content:space-between;font-size:14px}
+.focusSettings select{width:95px;min-height:40px;border-radius:10px;border:1px solid #cfdced;padding:5px}
+.focusSettings p{margin:8px 0 18px}
+.focusSettings h2{border-top:1px solid #e1eaf6;padding-top:16px;margin:0 0 10px}
+.focusTracks{margin-bottom:10px}
+.focusTracks button{width:100%;justify-content:start;text-align:left;background:white;gap:14px;font-weight:600;padding:8px 12px}
+.focusTracks button:hover,.focusTracks button[aria-pressed=true]{background:#eaf3ff;color:#1159b8}
+.focusTracks small{display:block;font-size:12px;margin-top:2px}
+.focusTracks span{font-size:12px;color:#577493}
+.focusTracks svg{margin-left:auto}
+.focusSettings input[type=range]{flex:1;min-width:0;accent-color:#185bc6}
+.focusHint{text-align:center;line-height:1.6}
+@media(max-width:740px){.focusLayout{grid-template-columns:1fr}.focusClock,.focusSettings{padding:18px}.focusDial{max-width:230px;margin:10px 0}.focusDial strong{font-size:52px}.focusClock p{min-height:auto;margin:12px 0}.focusPage{margin-top:16px}}
+
+.focusSetup .focusLayout{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.focusSetup .focusTracks{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0}
+.focusSetup .focusTracks button{min-width:0;gap:9px;font-size:14px}
+.focusSetup .focusPlaylist h2{padding:0;border:0}
+.focusSummary{display:grid;gap:6px;padding:15px;margin:16px 0;border-radius:14px;background:#edf6ff;color:#1c539a;font-size:14px}
+.focusSummary strong{font-size:20px}
+.focusSetup .focusActions{margin:22px auto 12px;justify-content:center}
+.focusSetup .startFocus{width:min(320px,100%)}
+#root:has(.focusSession)>header,#root:has(.focusSession)>.appFooter{display:none}
+.focusPage.focusSession{width:100%;margin:0}
+.focusSession .focusClock{min-height:100dvh;box-sizing:border-box;border:0;border-radius:0;background:radial-gradient(ellipse at center,white 20%,#e8f3ff)}
+.focusSession .focusClock[data-rest=true]{background:radial-gradient(ellipse at center,white 20%,#dcf8ef)}
+.focusSession .focusDial{width:min(83vw,53dvh,480px);max-width:none;margin:18px auto}
+.focusSession .focusDial strong{font-size:min(18vw,12dvh,102px)}
+.focusSession .focusDial span{font-size:18px;font-weight:600}
+.focusSession .focusDial svg{stroke-width:5}
+.focusSession .focusClock p{display:flex;align-items:center;gap:8px;color:#425e80;justify-content:center}
+.sessionActions button{width:auto;padding:0 18px;font-size:14px;height:44px}
+.sessionActions svg{width:17px}
+.sessionActions[data-visible=false]:not(:has(:focus-visible)){opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){.sessionActions{transition:opacity .2s}}
+@media(max-width:850px){.focusSetup .focusLayout{grid-template-columns:1fr}.focusSettings{padding:16px}}
+@media(max-width:510px){.focusSetup .focusTracks button{font-size:13px;padding:8px;gap:4px}.focusTracks button span{display:none}.focusTracks button svg{flex:none;width:14px}.focusTracks small{font-size:11px}.sessionActions button{padding:0 10px}}
+
+.focusSetup .startFocus{background:linear-gradient(115deg,#104cbd,#1661d4);color:#fff;box-shadow:0 6px 16px #1456bb38;min-height:54px;font-size:18px;border:1px solid #1147a1;border-radius:16px}
+.focusSetup .startFocus:hover{background:#1047ad}
+.focusSetup .startFocus:focus-visible{outline:3px solid #83b9ff;outline-offset:3px}
+.sessionCount,.sessionCount>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sessionCount label{font-weight:600}
+.sessionCount>div{border-radius:15px;background:#eef5ff;border:1px solid #d2e3fa;padding:4px}
+.sessionCount button{background:white;min-height:36px;width:36px;border-radius:11px;color:#1758bc;padding:0;box-shadow:0 1px 3px #15375f19}
+.sessionCount button:enabled:hover{background:#185bc6;color:white}
+.sessionCount select{width:68px;min-height:36px;color:#153e77;font-weight:700;background:transparent;border:none;cursor:pointer}
+.focusSettings .previewHint{font-size:13px;margin:0 0 12px}
+.sampleIcon{display:grid;place-items:center;width:28px;height:28px;background:#edf4fe;color:#1958b8;flex:none;border-radius:50%}
+.focusTracks button[aria-pressed=true] .sampleIcon{color:white;background:#185bc6}
+.focusTracks .sampleIcon svg{margin:0;fill:currentColor}
+@media(max-width:510px){.focusSetup .focusTracks{grid-template-columns:1fr}.focusSetup .focusTracks button{gap:12px;font-size:14px}.focusTracks small{font-size:12px}}

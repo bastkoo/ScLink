@@ -1,0 +1,50 @@
+name: scholink
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6381:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+  jobs:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6382:6379"
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - scholink_jobs:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+  worker:
+    image: scholink-worker:local
+    build: ./docker/worker
+    restart: unless-stopped
+    stop_grace_period: 70s
+    depends_on:
+      redis:
+        condition: service_healthy
+      jobs:
+        condition: service_healthy
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_JOBS_HOST: jobs
+      REDIS_JOBS_PORT: "6379"
+      DB_HOST: host.docker.internal
+      APP_CONFIG_CACHE: /tmp/scholink-config.php
+    volumes:
+      - .:/app:ro
+      - ./storage:/app/storage
+    tmpfs:
+      - /app/bootstrap/cache:uid=82,gid=82,mode=0755
+volumes:
+  scholink_jobs:

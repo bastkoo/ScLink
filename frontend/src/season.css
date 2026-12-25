@@ -1,0 +1,35 @@
+.seasonSky{position:fixed;inset:0;pointer-events:none;user-select:none;overflow:hidden;z-index:8;contain:strict}
+.seasonSky>div{position:absolute;top:-50px;animation:seasonFall var(--fall) linear var(--delay) infinite}
+.seasonSky>div>div{animation:seasonSway var(--sway) ease-in-out var(--delay) infinite alternate}
+.seasonSky svg{width:100%;display:block;animation:seasonFlutter var(--spin) ease-in-out var(--delay) infinite}
+.seasonSky>div:nth-child(odd) svg{animation-direction:reverse}
+.seasonSky[data-season=snow] svg{animation-name:seasonSnow;animation-timing-function:linear}
+.seasonSky[data-season=autumn]>div:nth-child(3n) svg{filter:hue-rotate(-20deg)}
+.seasonSky[data-season=sakura]>div:nth-child(3n) svg{filter:brightness(1.12)}
+@keyframes seasonFall{to{transform:translateY(calc(100dvh + 105px))}}
+@keyframes seasonSway{from{transform:translateX(calc(var(--drift)*-.55)) rotate(-15deg)}to{transform:translateX(var(--drift)) rotate(20deg)}}
+@keyframes seasonFlutter{
+ 0%{transform:rotate(0) scaleX(.92)}
+ 30%{transform:rotate(100deg) scaleX(.34)}
+ 60%{transform:rotate(215deg) scaleX(1)}
+ 84%{transform:rotate(309deg) scaleX(.46)}
+ 100%{transform:rotate(360deg) scaleX(.92)}
+}
+@keyframes seasonSnow{to{transform:rotate(120deg)}}
+@media(max-width:720px){.seasonSky>div:nth-child(n+16){display:none}.seasonSky svg{width:78%}}
+@media(prefers-reduced-motion:reduce){.seasonSky{display:none}}
+.seasonSettings{max-width:780px}
+.seasonSettings p{color:#526680;line-height:1.6;margin:8px 0 22px}
+.manage .seasonSettings label{display:flex;align-items:center;gap:16px;padding:17px;border:1px solid #dce7f4;border-radius:16px;margin:12px 0;background:white;cursor:pointer}
+.manage .seasonSettings label:has(:checked){background:#f3f8ff;border-color:#80afff}
+.seasonSettings strong{font-size:15px;color:#1d385b}
+.seasonSettings span{flex:none;width:48px;height:48px;display:grid;place-items:center;background:#ffebf3;border-radius:15px}
+.seasonSettings [data-season=apricot] span{background:#fff7d6}
+.seasonSettings [data-season=autumn] span{background:#fff0df}
+.seasonSettings [data-season=snow] span{background:#e4f5ff}
+.seasonSettings svg{width:32px}
+.manage .seasonSettings input[role=switch]{appearance:none;flex:none;width:46px;height:26px;min-height:0;padding:3px;margin:0 0 0 auto;border:none;border-radius:24px;background:#a3b3c8;cursor:pointer}
+.seasonSettings input::before{content:"";display:block;width:20px;height:20px;background:white;border-radius:50%;box-shadow:0 1px 4px #15305b32;transition:transform .22s}
+.manage .seasonSettings input[role=switch]:checked{background:#1864df}
+.seasonSettings input:checked::before{transform:translateX(20px)}
+.seasonSettings input:focus-visible{outline:3px solid #6595d9;outline-offset:3px}

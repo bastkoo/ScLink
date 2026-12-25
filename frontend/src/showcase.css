@@ -1,0 +1,54 @@
+.profileIntro{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+ gap:12px 18px;padding:16px 24px 20px
+}
+.profileIntro .face{width:108px;height:108px;align-self:start;margin:-56px 0 0;box-shadow:0 2px 8px #18396822}
+.profileName h1{line-height:1.22;color:#102c54;margin:0}
+.profileName p{margin:4px 0 0;color:#526a84;font-size:14px}
+.profileIntro a{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 14px;background:#edf5ff;border-radius:10px;font-size:14px;color:#1556aa;font-weight:650}
+.profileIntro .profileChat{color:white;background:#185bc6}
+.profileIntro .bio{grid-column:1/-1;margin:0;white-space:pre-wrap;line-height:1.55;color:#354861}
+.profileStats{
+ display:grid;grid-template-columns:1.3fr 1.3fr 1fr 1fr 1fr;margin:0;
+ background:linear-gradient(105deg,#eef6ff,#f8fbff);border-top:1px solid #deebf9;
+ padding:13px 8px;text-align:center;font-variant-numeric:tabular-nums
+}
+.profileStats>div{position:relative;min-width:0;padding:0 5px}
+.profileStats>div+div{border-left:1px solid #d7e4f4}
+.profileStats dt{display:flex;align-items:center;justify-content:center;gap:5px;color:#465f80;font-size:12px;font-weight:600}
+.profileStats dd{margin:3px 0 0;font-weight:700;font-size:18px;line-height:27px;color:#203954}
+.profileStats .sch dd,.profileStats .hearts dd{font-size:23px;letter-spacing:-.03em;font-weight:800}
+.profileStats .sch dd{color:#1358bf}
+.profileStats .hearts dd{color:#be285a}
+.profileStats .hearts svg{color:#d32860;fill:#ff88a6}
+.profileStats .streak svg{color:#d54b11;fill:#ffb669}
+.profileStats .bestStreak{font-size:11px;line-height:1.2;color:#536987;font-weight:500;margin:0}
+.showcase{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:12px;background:white;border:1px solid #dce6f5;border-radius:16px;margin:14px 0;padding:12px 32px;min-width:0}
+.showcase :is(.prize,.clubChampion){display:grid;place-items:center;flex:0 0 72px;width:72px;height:72px;padding:0;position:relative}
+.showcase .clubChampion{grid-template-rows:52px 20px}
+.showcase .clubChampion svg{width:52px;height:52px}
+.showcase .prize :is(img,svg){width:72px;height:72px;object-fit:contain}
+.showcase button{position:absolute;display:grid;place-items:center;top:calc(50% - 19px);width:30px;height:38px;padding:0;border:0;border-radius:10px;background:#eaf3ff;color:#1856a8;cursor:pointer}
+.medalPrev{left:1px}.medalNext{right:1px}
+@media(hover:hover) and (pointer:fine){.showcase:not(:hover):not(:focus-within) button{opacity:0}}
+.showcase .prize{border-radius:10px;color:#c88912}
+.prize.silver{color:#7e92a9}
+.prize.bronze{color:#af6536}
+.prize img{filter:drop-shadow(0 2px 3px #15396826)}
+.prize span{display:none;position:absolute;z-index:3;bottom:100%;left:var(--tip-offset,0);width:max-content;max-width:min(240px,75vw);background:#132e51;color:white;padding:7px 10px;border-radius:8px;font-size:13px;line-height:1.45;pointer-events:none}
+.prize:is(:hover,:focus-visible) span{display:block}
+.prize:is(:hover,:focus-visible){background:#edf5ff}
+@media(max-width:660px){
+ .profileIntro{padding:12px 16px 16px;gap:10px 12px;grid-template-columns:auto 1fr}
+ .profileIntro .face{width:86px;height:86px;margin-top:-46px}
+ .profileIntro a{grid-area:1/2;justify-self:end;font-size:13px;padding:0 10px}
+ .profileName{grid-column:1/-1}
+ .profileStats{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:10px;padding:11px 4px}
+ .profileStats>div{grid-column:span 2}
+ .profileStats .sch,.profileStats .hearts{grid-column:span 3}
+ .profileStats>div.streak{border-left:0}
+ .profileStats dt{font-size:12px;gap:3px}
+ .profileStats dd{margin-top:3px;font-size:16px;line-height:22px}
+ .profileStats .sch dd,.profileStats .hearts dd{font-size:21px;line-height:25px}
+}
+

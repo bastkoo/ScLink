@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 200">
+<defs>
+<g id="tree"><path fill="#3b9281" d="M0 0Q-24 0 -16 -34Q0 -93 16 -34Q24 0 0 0"/><path d="M0 9v-46m0 19 -8 -8" stroke="#246456" stroke-width="3" fill="none"/></g>
+<g id="w" fill="#457e8a"><rect width="12" height="19" rx="1"/><path stroke="#f7f4df" d="M6 0v19M0 6h12"/></g>
+<g id="row"><use href="#w"/><use href="#w" x="22"/><use href="#w" x="44"/></g>
+<g id="wing"><path fill="#ffefc6" d="M0 0h90v94H0z"/><path fill="#eb895e" d="M-6 0 7 -21h70L96 0Z"/><path fill="#ac5546" d="M-5 0h100v5H-5z"/><use href="#row" x="16" y="14"/><use href="#row" x="16" y="46"/></g>
+</defs>
+<circle cx="307" cy="74" r="57" fill="#ffda82"/>
+<path fill="white" d="M122 83q0-11 14-10 12-33 33-8 15-5 22 18M348 42q5-13 18-9 18-35 38-3 16-4 23 12"/>
+<path fill="#a4dec2" d="M55 200Q150 84 224 132T440 68V200Z"/>
+<use href="#tree" x="166" y="174"/><use href="#tree" x="404" y="146"/>
+<use href="#wing" x="185" y="113"/><use href="#wing" x="305" y="113"/>
+<path fill="#fff9e7" d="M253 94l38-34 38 34v106h-76z"/>
+<path stroke="#c45f43" stroke-width="9" fill="none" d="M244 100l47-41 47 41"/>
+<path stroke="#285d62" stroke-width="3" d="M291 58V21"/><path fill="#f47755" d="M292 21q14 7 33 3l-5 16q-16 4-28-3"/>
+<circle fill="white" stroke="#277475" stroke-width="4" cx="291" cy="106" r="14"/><path d="M291 97v9l7 3" stroke="#285d62" stroke-width="2.5" fill="none"/>
+<path fill="#326773" d="M274 200v-43a17 17 0 0 1 34 0v43"/><path stroke="#ffac67" stroke-width="7" d="M259 135h64"/>
+<use href="#tree" x="196" y="189"/><use href="#tree" x="372" y="195"/>
+<path fill="#61b393" d="M0 200q106-80 236 0M334 200q54-56 106-52v52"/>
+<path fill="#268675" d="M70 200q48-47 75-20 29-24 95 20M360 200q27-35 44-19 24-40 36-22v41"/>
+<path d="M9 135C122 157 146 92 95 93S91 168 194 40" fill="none" stroke="#408e80" stroke-width="2" stroke-dasharray="5 6"/>
+<path fill="#118777" d="M145 37l84-24-37 54-15-20z"/><path fill="#fff" d="M145 37l84-24-58 32z"/><path fill="#11594f" d="M171 45v16l11-11 47-37"/>
+</svg>

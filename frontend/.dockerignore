@@ -1,0 +1,9 @@
+*
+!package*.json
+!*.ts
+!*.mjs
+!*.html
+!tsconfig*.json
+!public
+!src
+!nginx.conf

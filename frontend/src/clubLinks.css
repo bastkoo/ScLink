@@ -1,0 +1,14 @@
+.clubBanner{display:flex;align-items:center;gap:18px;padding:8px 24px 8px 12px;background:radial-gradient(circle at 76% -140%,#ffffff12 48%,transparent 48.5%),linear-gradient(112deg,#114781,#1c66bb 67%,#147f90);color:white;border-radius:18px;text-decoration:none}
+.clubBanner>svg{width:112px;flex:none}
+.clubBanner strong{font-size:21px}
+.clubBanner small{display:block;margin-top:4px;color:#eaf7ff;font-size:14px}
+.clubBanner span,.profileClub>span{display:inline-flex;align-items:center;gap:6px;margin-left:auto;white-space:nowrap;color:#155691;background:white;padding:10px 14px;font-weight:650;border-radius:12px;font-size:14px}
+.clubBanner:hover span{background:#ffebae}
+a.clubPin{display:inline-flex;vertical-align:middle;margin-left:3px}
+.clubPin img,.profileClub img{display:block;border-radius:50%;object-fit:cover}
+a.clubPin img{width:17px;height:17px;box-shadow:0 0 0 1px #d4e2f4}
+.profileClub{display:flex;align-items:center;gap:12px;padding:14px 18px;border-radius:16px;background:#fff;margin-top:16px;border:1px solid #dae6f7;text-decoration:none;color:#173d71}
+.profileClub img{width:52px;height:52px}
+.profileClub small{display:block;color:#506782;margin-bottom:3px}
+.profileClub>span{background:#eaf4ff}
+@media(max-width:600px){.clubBanner{padding:12px;gap:8px}.clubBanner>svg{width:64px}.clubBanner strong{font-size:17px}.clubBanner small{font-size:12px}.clubBanner span{font-size:0;padding:8px;gap:0}.profileClub>span{font-size:12px;padding:7px}}
