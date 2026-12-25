@@ -65,7 +65,12 @@ export async function api<T>(path: string, method = 'GET', body?: FormData|Recor
   if (response.status === 409) throw new Error('Dữ liệu đã thay đổi hoặc không còn ở trạng thái cho phép. Hãy làm mới danh sách.')
   if (response.status === 404) throw new Error('Nội dung không còn khả dụng.')
   if (response.status === 403) throw new Error('Tài khoản không có quyền thực hiện thao tác này.')
+  if (!response.ok && (response.status >= 500 || !response.headers.get('content-type')?.includes('json'))) {
+    const id = response.headers.get('x-request-id') ?? ''
+    const reference = /^[a-f0-9]{12}$/.test(id) ? ' · Mã ' + id : ''
+    throw new Error('Máy chủ báo lỗi HTTP ' + response.status + reference)
+  }
   const data = await response.json()
-  if (!response.ok) throw new Error(data.errors ? String(Object.values(data.errors)[0]) : 'Không thể xử lý yêu cầu. Hãy thử lại.')
+  if (!response.ok) throw new Error(data.errors ? String(Object.values(data.errors)[0]) : 'Không thể xử lý yêu cầu (HTTP ' + response.status + ').')
   return data
 }
