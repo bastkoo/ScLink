@@ -5,7 +5,7 @@ import './account.css'
 import Loading from './Loading'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Eye, EyeOff, X } from 'lucide-react'
-import {csrf,rememberToken} from './feedApi'
+import {actionError,csrf,rememberToken} from './feedApi'
 
 export type User = {birthdayToday?:boolean;rights?:string[];username:string; avatar?:string|null; name?:string|null; school?:string|null; className?:string|null;
   title?:string|null; sch?:number; hearts?:number}
@@ -15,11 +15,9 @@ async function request(action:string, body?:FormData,signal?:AbortSignal) {
   const response = await fetch('/api/v1/auth/'+action, {
     method: body ? 'POST' : 'GET', body, signal, headers:{Accept:'application/json'},cache:'no-store',
   })
-  const data = await response.json()
   if(response.status===419)rememberToken('')
-  if(!response.ok) throw new Error(response.status===429 ? 'Thử quá nhiều lần. Hãy đợi một phút.' :
-    response.status===419 || response.status===409 ? 'Phiên đã thay đổi. Hãy tải lại trang.' :
-    data.errors ? String(Object.values(data.errors)[0]) : 'Không thể kết nối máy chủ.')
+  if(!response.ok)throw new Error(actionError)
+  const data=await response.json()
   if(!signal?.aborted)rememberToken(data.csrf)
   return data
 }
@@ -41,7 +39,7 @@ export default function Account({onUser}:AccountProps){
    const controller=new AbortController()
    const timer=setTimeout(()=>{
    request('session',undefined,controller.signal).then(data=>{if(!controller.signal.aborted){setUser(data.user);onUser?.(data.user)}})
-    .catch(()=>{if(!controller.signal.aborted){onUser?.(null);errorToast('Chưa kết nối được máy chủ. Hãy tải lại trang.')}})
+    .catch(()=>{if(!controller.signal.aborted){onUser?.(null);errorToast(actionError)}})
    },0)
    return ()=>{clearTimeout(timer);controller.abort()}
  },[onUser])
@@ -69,9 +67,8 @@ export default function Account({onUser}:AccountProps){
      window.dispatchEvent(new Event('account-change'))
      dialog.current?.close()
      if(event&&register)void celebrate().catch(()=>{})
-   }catch(e){
-     const message=e instanceof Error&&!(e instanceof SyntaxError||e instanceof TypeError)?e.message:'Không kết nối được với máy chủ. Hãy thử lại.'
-     errorToast(message)
+   }catch{
+     errorToast(actionError)
    }finally{setPending(false)}
  }
  return <div className="account">
@@ -87,7 +84,7 @@ export default function Account({onUser}:AccountProps){
  <label>Mật khẩu<span className="pass"><input type={visible?'text':'password'} autoComplete={register?'new-password':'current-password'} required minLength={register?8:1} name="password" placeholder={register?'Tối thiểu 8 ký tự':'Nhập mật khẩu'}/><button type="button" aria-label={visible?'Ẩn mật khẩu':'Hiện mật khẩu'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></span></label>
  {register&&<label>Xác nhận mật khẩu<input type={visible?'text':'password'} autoComplete="new-password" required name="password_confirmation" placeholder="Nhập lại mật khẩu"/></label>}
 
- <label className="rememberDevice"><input type="checkbox" name="remember" value="1"/><span>Ghi nhớ trên thiết bị này<small>Tối đa 180 ngày. Chỉ chọn trên máy cá nhân.</small></span></label>
+ <label className="rememberDevice"><input type="checkbox" name="remember" value="1"/><span>Ghi nhớ đăng nhập</span></label>
  <button className="primary" disabled={pending}>{pending?<Loading label="Đang xử lý"/>:register?'Đăng ký':'Đăng nhập'}</button>
  </form>
  <button className="switch" disabled={pending} onClick={()=>open(register?'login':'register')}>{register?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'}</button>

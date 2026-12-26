@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react'
 import {MonitorSmartphone} from 'lucide-react'
-import {api} from './feedApi'
+import {api,actionError} from './feedApi'
 import {errorToast} from './feedback'
 
 type Device = {id:string; label:string; current:boolean; seen:string; expires:string}
@@ -24,7 +24,7 @@ export default function Devices(){
       await api('auth/devices/'+id,'POST')
       if(id==='all')location.replace('/')
       else setItems(list=>list?.filter(d=>d.id!==id))
-    } catch(e){errorToast(e instanceof Error?e.message:'Chưa thể đăng xuất.')}
+    } catch{errorToast(actionError)}
     finally{setBusy(false)}
   }
   return <section className="settingsPanel devicePanel">
