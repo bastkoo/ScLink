@@ -16,6 +16,8 @@ test('post controls, rich content, save and delete',async t=>{
  const root=createRoot(document.getElementById('root'))
  t.after(async()=>{await act(()=>root.unmount());window.close()})
  const {Thread}=await vite.ssrLoadModule('/src/Feed.tsx')
+ const {message}=await vite.ssrLoadModule('/src/feedApi.ts')
+ assert.equal(message(new Error('HTTP 500 private details')),'Lỗi trong quá trình thực hiện, vui lòng thử lại sau!')
  const {pack,editableDocument,unpack}=await vite.ssrLoadModule('/src/content.ts')
  const rich='SL1:'+JSON.stringify([['t','abc',7],['m','x^2'],['t','\n',0],['t','def',0]])
  assert.deepEqual(unpack(pack(editableDocument(rich)).content),unpack(rich))

@@ -20,12 +20,12 @@ html{scroll-padding-top:94px}
 .alerts small{display:block;margin-top:4px}
 .alerts p,.alerts .loading{padding:14px}
 .returnLink{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:14px;color:var(--accent);min-height:44px}
-.memberPage{width:min(778px,94%);margin:12px auto 68px;overflow-wrap:anywhere}
+.memberPage{width:min(1200px,94%);margin:12px auto 68px;overflow-wrap:anywhere}
 .memberPage>.returnLink{margin-bottom:6px}
 .memberPage .panel{margin-top:0}
 .memberPage h1{font-size:25px}
 .personalCard{overflow:hidden;background:white;border:1px solid var(--line);border-radius:18px}
-.cover{height:175px;background:url(/campus.svg) right bottom / auto 100% no-repeat,linear-gradient(110deg,#e1f5ff,#acd8ff)}
+.cover{height:clamp(175px,20vw,264px);background:url(/campus.svg) right bottom / auto 100% no-repeat,linear-gradient(110deg,#e1f5ff,#acd8ff)}
 .cover img{width:100%;height:100%;object-fit:cover}
 .face{margin-top:-49px;position:relative;width:98px;height:98px;border:4px solid white;border-radius:50%;background:#d9ebff;color:#185bc5;display:grid;place-items:center;margin-bottom:10px}
 .memberPage .achievements{margin:18px 0 26px}

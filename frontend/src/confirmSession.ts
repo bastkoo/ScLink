@@ -1,4 +1,4 @@
-import {api} from './feedApi'
+import {api,actionError} from './feedApi'
 
 export function confirmSession(){
   return new Promise<boolean>(resolve=>{
@@ -17,8 +17,8 @@ export function confirmSession(){
       try{
         await api('auth/confirm','POST',{current_password:input.value})
         dialog.close('ok')
-      }catch(error){
-        form.querySelector('p')!.textContent=error instanceof Error?error.message:'Hãy thử lại.'
+      }catch{
+        form.querySelector('p')!.textContent=actionError
         input.select()
       }finally{submit.disabled=false}
     }
