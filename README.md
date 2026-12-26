@@ -2,141 +2,98 @@
   <img src="frontend/public/brand/scholink-blue-orange.png" width="280" alt="SchoLink">
 </p>
 
-# SchoLink · Cộng đồng học tập dành cho học sinh
+# SchoLink · Hướng dẫn sử dụng
 
-Bạn có thể đăng một bài toán bằng LaTeX, nhờ bạn bè giải đáp, cùng câu lạc bộ luyện thi hoặc mở Pomodoro để tập trung học. SchoLink kết hợp những hoạt động đó trong một tài khoản, với hồ sơ ghi lại câu trả lời, huy hiệu, cúp và chuỗi ngày hoàn thành nhiệm vụ.
+SchoLink là cộng đồng học tập dành cho học sinh. Bạn có thể hỏi bài bằng công thức toán, chia sẻ chuyện trường lớp, tìm bạn học cùng hoặc tham gia các cuộc thi trực tuyến.
 
-**[Mở SchoLink](https://sclink-frontend.onrender.com/)** · [Hướng dẫn sử dụng](#su-dung) · [Chạy trên máy cá nhân](#local) · [Thử quyền quản trị](#demo) · [Bảo mật](#security)
+**[Mở SchoLink](https://sclink-frontend.onrender.com/)** · [Hỏi đáp](#hoi-dap) · [Giao lưu](#giao-luu) · [Học và thi](#hoc-va-thi) · [Tài khoản](#tai-khoan) · [Quản lý](#quan-ly)
 
-<a id="su-dung"></a>
-## Bắt đầu sử dụng
+## Lần đầu sử dụng
 
-Bạn có thể đọc bài viết công khai khi chưa đăng nhập. Để đặt câu hỏi, bình luận hoặc tham gia hoạt động, chọn **Đăng ký**. Lần sau, dùng tên đăng nhập hoặc email cùng mật khẩu. Chỉ chọn **Ghi nhớ đăng nhập** trên thiết bị cá nhân.
+1. Vào [trang chủ](https://sclink-frontend.onrender.com/) và chọn **Đăng ký**. Nhập tên đăng nhập, email, mật khẩu và xác nhận mật khẩu.
+2. Nếu đã có tài khoản, chọn **Đăng nhập** bằng tên đăng nhập hoặc email. Chỉ chọn **Ghi nhớ đăng nhập** trên máy cá nhân.
+3. Bấm ảnh đại diện ở góc trên bên phải → **Thay đổi thông tin tài khoản** để thêm ảnh, tên hiển thị, trường và lớp.
 
-### Đặt câu hỏi đầu tiên
+Bạn có thể đọc nội dung công khai trước khi đăng ký. Khi muốn đăng bài, bình luận hoặc trả lời, hãy đăng nhập. Bấm logo **SchoLink** để trở về trang chủ từ bất kỳ trang nào có thanh điều hướng.
 
-1. Từ trang chủ, tìm từ khóa hoặc hashtag để xem đã có câu hỏi tương tự chưa.
-2. Mở **[Hỏi đáp](https://sclink-frontend.onrender.com/hoi-dap)**, chọn lớp và môn học.
-3. Viết đề bài và phần bạn đang vướng. Dùng **LaTeX** để nhập công thức, đính kèm ảnh nếu cần rồi đăng bài.
-4. Mở chi tiết câu hỏi để đọc phản hồi. Dùng **Trả lời** để tiếp tục một nhánh thảo luận hoặc nhập `@` để nhắc đến một thành viên.
+<a id="hoi-dap"></a>
+## Hỏi bài và tìm lời giải
 
-### Khám phá các chức năng
+**Tìm câu hỏi có sẵn.** Nhập từ khóa hoặc hashtag vào ô tìm kiếm trên trang chủ. Ví dụ, thử tìm `phương trình bậc hai`. Bấm vào câu hỏi để đọc lời giải và xem các câu liên quan bên dưới.
 
-| Khu vực | Cách sử dụng |
+**Đăng câu hỏi mới**
+
+1. Mở [Hỏi đáp](https://sclink-frontend.onrender.com/hoi-dap) và chọn lớp, môn học.
+2. Nhập đề bài, cách bạn đã thử và bước đang gặp khó khăn. Chọn **LaTeX** để soạn công thức rồi chèn vào nội dung.
+3. Nếu có hình vẽ hoặc bài làm trên giấy, đính kèm ảnh. Kiểm tra ảnh xem trước rồi đăng bài.
+
+> **Ví dụ · Toán lớp 9**
+>
+> Mình cần giải phương trình x² − 5x + 6 = 0. Mình đã tìm được hai số có tích bằng 6 nhưng chưa biết cách chọn dấu khi tách thành nhân tử. Các bạn giải thích giúp mình bước này được không?
+
+**Trao đổi dưới bài.** Chọn **Bình luận** để gửi câu trả lời mới hoặc **Trả lời** dưới một bình luận để tiếp tục cuộc trao đổi. Gõ `@` rồi chọn tên để nhắc đến bạn học. Bấm chuông trên thanh điều hướng để xem ai vừa tương tác và mở đúng nội dung.
+
+<a id="giao-luu"></a>
+## Chia sẻ và kết bạn
+
+| Bạn muốn làm gì? | Thao tác trên SchoLink |
 | --- | --- |
-| [Bảng tin](https://sclink-frontend.onrender.com/bang-tin) | Đăng bài, định dạng văn bản, thêm ảnh và hashtag. Bấm ảnh để phóng to. Dùng menu ba chấm để báo cáo nội dung hoặc quản lý bài của mình. |
-| Confession | Gửi nội dung từ trang chủ để ban quản lý duyệt. Bài được duyệt có thể xuất hiện trong một số tổng hợp trên bảng tin dưới tên SchoLink CONFESSTIONS. |
-| [Tin nhắn](https://sclink-frontend.onrender.com/nhan-tin) | Mở cuộc trò chuyện từ hồ sơ bạn bè, gửi tin, xem trạng thái đã đọc hoặc chặn liên hệ. Khi kết nối ngẫu nhiên, chọn hiện tên hoặc ẩn danh trước khi ghép đôi. |
-| [Câu lạc bộ](https://sclink-frontend.onrender.com/clb) | Xem bảng xếp hạng, tham gia một CLB hoặc tạo CLB khi đủ điểm Sch. Mỗi thành viên thuộc một CLB tại một thời điểm. CLB có tối đa 15 người và có nhóm chat riêng. |
-| [Cuộc thi vui](https://sclink-frontend.onrender.com/cuoc-thi) | Chọn cuộc thi, đăng ký trước giờ bắt đầu và mở phòng thi đúng giờ. Mỗi câu có đồng hồ riêng. Sau khi chọn đáp án, chờ hết thời gian để sang câu tiếp theo. |
-| Đấu trường Tri thức | Trong danh sách cuộc thi, chọn đấu trường đang mở và bấm **Sẵn sàng**. Nếu vượt vòng, xem kết quả rồi xác nhận sẵn sàng cho vòng kế tiếp. Người thắng mỗi nhóm chung kết nhận cúp mùa giải. |
-| [Pomodoro](https://sclink-frontend.onrender.com/pomodoro) | Chọn thời gian học, nghỉ, số ca và nghe thử nhạc. Khi hết ca, nhạc tạm dừng để bạn nghỉ trước ca tiếp theo. |
-| Nhiệm vụ và [thú cưng](https://sclink-frontend.onrender.com/thu-cung) | Hoàn thành toàn bộ nhiệm vụ ngày để giữ streak. Dùng Sch đổi thú cưng, dùng Đậu cho ăn và chọn một thú để hiển thị trên hồ sơ. |
-| [Trang cá nhân](https://sclink-frontend.onrender.com/trang-ca-nhan) | Xem điểm, hoạt động trả lời theo ngày, huy hiệu, cúp và bài đã đăng. Mở menu avatar để thay ảnh, sửa thông tin hoặc quản lý thiết bị đăng nhập. |
+| Chia sẻ chuyện trường lớp | Mở [Bảng tin](https://sclink-frontend.onrender.com/bang-tin), nhập nội dung, thêm ảnh hoặc hashtag rồi đăng. Bấm ảnh thu nhỏ để xem lớn. |
+| Sửa hoặc xóa nội dung của mình | Bấm **⋯** ở bài viết hoặc bình luận, chọn **Chỉnh sửa** hoặc **Xóa**. |
+| Gửi Confession | Trên trang chủ, chọn **Gửi Confession**, soạn nội dung rồi gửi duyệt. Bài được chọn có thể xuất hiện cùng các Confession khác trong một bài tổng hợp dưới tên **SchoLink CONFESSTIONS**. |
+| Nhắn tin riêng | Mở hồ sơ của một thành viên → **Nhắn tin**. Vào [Tin nhắn](https://sclink-frontend.onrender.com/nhan-tin) để xem các cuộc trò chuyện. Cuộn lên để đọc tin cũ. |
+| Tìm bạn trò chuyện | Chọn **Kết nối ngẫu nhiên** trên trang chủ, chọn hiện tên hoặc ẩn danh rồi chờ ghép đôi. Bạn có thể bật mic hoặc chuyển sang người khác. Khi kết thúc, tin nhắn của lượt kết nối sẽ được xóa. |
 
-<a id="local"></a>
-## Chạy trên máy cá nhân
+### Tham gia câu lạc bộ
 
-Cần PHP 8.2 trở lên với `pdo_pgsql`, Composer, Node.js 24, npm, PostgreSQL và Docker Compose để chạy Redis. Các lệnh dưới đây dùng PowerShell từ thư mục gốc sau khi tải mã nguồn.
+Mở [Câu lạc bộ](https://sclink-frontend.onrender.com/clb), chọn một CLB và gửi yêu cầu tham gia. Nếu CLB yêu cầu duyệt, hãy chờ ban chủ nhiệm xác nhận. Sau khi gia nhập, mở **Tin nhắn** để trò chuyện trong nhóm CLB.
 
-### 1. Chuẩn bị Laravel
+Mỗi tài khoản chỉ tham gia một CLB tại một thời điểm. Mỗi CLB có tối đa 15 thành viên. Muốn lập CLB, bấm biểu tượng **ⓘ** trên trang CLB để xem ngưỡng Sch hiện hành. Người tạo trở thành chủ nhiệm và có thể chỉ định tối đa hai phó chủ nhiệm.
 
-Tạo cơ sở dữ liệu PostgreSQL **trống** tên `scholink_demo` trên máy cá nhân. Dùng các lệnh sau cho bản cài mới.
+<a id="hoc-va-thi"></a>
+## Học tập và thi đấu
 
-```powershell
-cd backend
-composer install
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
-```
+### Học theo ca với Pomodoro
 
-Trong `backend/.env`, đặt các giá trị sau rồi điền `DB_USERNAME` và `DB_PASSWORD` của PostgreSQL cục bộ. Kiểm tra cả `DB_URL` và `DATABASE_URL` vì URL kết nối có thể ghi đè các biến riêng lẻ.
+Mở [Pomodoro](https://sclink-frontend.onrender.com/pomodoro), chọn thời gian học, thời gian nghỉ và số ca. Bấm vào bản nhạc để nghe thử, sau đó chọn **Bắt đầu học**. Chẳng hạn, chọn **20/5** để học 20 phút rồi nghỉ 5 phút. Nhạc dừng khi đến giờ nghỉ và tiếp tục khi ca học mới bắt đầu.
 
-```dotenv
-APP_ENV=local
-DB_CONNECTION=pgsql
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_DATABASE=scholink_demo
-QUEUE_CONNECTION=sync
-```
+### Chọn hình thức thi
 
-Chỉ chạy `php artisan key:generate` khi bản cài mới chưa có `APP_KEY`. Nếu cần tải ảnh, cấu hình `CLOUDINARY_URL` của môi trường thử nghiệm ở backend.
+Mở [Cuộc thi vui](https://sclink-frontend.onrender.com/cuoc-thi) và bấm vào thẻ cuộc thi để xem chi tiết.
 
-```powershell
-docker compose -f compose.redis.yaml up -d --wait redis jobs
-php artisan config:clear
-php artisan db:check
-```
+| | Cuộc thi vui | Đấu trường Tri thức |
+| --- | --- | --- |
+| Vào thi | Bấm **Đăng ký ngay** trước giờ bắt đầu. Mở phòng thi và chờ đồng hồ đếm ngược về 0. | Khi đấu trường mở, bấm **Sẵn sàng** và chờ đủ người cùng vòng. Có thể hủy sẵn sàng khi đang chờ. |
+| Trong cuộc thi | Gửi đáp án trước khi hết giờ. Nếu trả lời sớm, chờ hết thời gian của câu để cùng chuyển tiếp. | Thi theo nhóm qua ba vòng. Sau mỗi vòng, xem kết quả và bấm **Sẵn sàng** nếu được đi tiếp. |
+| Xem kết quả | Mở lại cuộc thi đã kết thúc để xem bục trao giải và bảng xếp hạng. | Bấm vào vòng đã thi để xem thứ hạng. Người thắng mỗi nhóm chung kết nhận cúp mùa giải. |
 
-Xác nhận đích đến là cơ sở dữ liệu thử nghiệm rồi khởi tạo bảng và dữ liệu nền.
+### Giữ streak và nuôi thú cưng
 
-```powershell
-php artisan migrate --seed
-php artisan serve
-```
+Hoàn thành **tất cả nhiệm vụ trong ngày** để giữ chuỗi ngày liên tiếp. Trong menu ảnh đại diện, mở [Thú cưng](https://sclink-frontend.onrender.com/thu-cung) → **Đổi thú cưng** để xem mức Sch cần dùng. Đổi thú sẽ trừ Sch. Bạn có thể nuôi nhiều thú, dùng Đậu để **Cho ăn** và chọn một thú xuất hiện trên trang cá nhân.
 
-### 2. Mở React
+<a id="tai-khoan"></a>
+## Hồ sơ và an toàn tài khoản
 
-Mở cửa sổ PowerShell thứ hai tại thư mục gốc.
+- **Xem thành tích.** Mở [Trang cá nhân](https://sclink-frontend.onrender.com/trang-ca-nhan) để xem điểm Sch, lượt thích, hoạt động trả lời theo ngày, huy hiệu và cúp. Bấm huy chương để mở cuộc thi tương ứng.
+- **Quên đăng xuất trên máy khác.** Vào [Thông tin tài khoản](https://sclink-frontend.onrender.com/tai-khoan) → **Thiết bị đăng nhập**. Chọn **Đăng xuất** bên cạnh thiết bị lạ hoặc **Đăng xuất tất cả thiết bị**. Nếu nghi ngờ mật khẩu bị lộ, hãy đổi mật khẩu.
+- **Nhận tin nhắn không mong muốn.** Trong cuộc trò chuyện, mở menu **⋯** và chọn chặn tin nhắn.
+- **Gặp nội dung vi phạm.** Mở **⋯** trên bài viết hoặc bình luận → **Báo cáo**. Mô tả vấn đề để ban quản lý xem xét. Không đăng số điện thoại, địa chỉ nhà hoặc mật khẩu trong bài viết, ảnh chụp hay cuộc trò chuyện ngẫu nhiên.
 
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
+<a id="quan-ly"></a>
+## Hướng dẫn dành cho ban quản lý
 
-Mở địa chỉ Vite in ra, thường là [localhost:5173](http://localhost:5173). Vite chuyển yêu cầu `/api` đến Laravel ở cổng 8000. Để chạy các tác vụ định kỳ, mở thêm terminal trong `backend` và chạy `php artisan schedule:work`.
+Bấm ảnh đại diện → **Quản lý**. Các mục hiển thị tùy theo quyền được cấp. Nếu bạn chỉ thấy menu cá nhân, hãy liên hệ ban quản lý để kiểm tra vai trò của mình.
 
-<a id="demo"></a>
-## Thử quyền quản trị cao nhất trên máy cá nhân
-
-> Chỉ thực hiện trên bản cài riêng với dữ liệu giả. Tài khoản này không cấp quyền trên website Render.
-
-1. Trên website local vừa cài, đăng ký tên **`qdat`**, email **`qdat@example.test`** và tự đặt mật khẩu riêng. Nếu đã có người dùng này, hãy dùng một cơ sở dữ liệu demo mới.
-2. Trong thư mục `backend`, chạy `php artisan tinker` rồi dán toàn bộ đoạn dưới đây. Đoạn lệnh kiểm tra môi trường, máy chủ và tên cơ sở dữ liệu trước khi cấp vai trò `super_admin`.
-
-```php
-(function () {
-    $db = DB::connection();
-    $local = in_array($db->getConfig('host'), ['127.0.0.1', 'localhost', '::1'], true);
-    if (!app()->environment('local') || !$local || $db->getDatabaseName() !== 'scholink_demo') {
-        throw new RuntimeException('Chỉ dùng trên scholink_demo ở máy cá nhân.');
-    }
-    $user = App\Models\User::where('username', 'qdat')->where('email', 'qdat@example.test')->sole();
-    $role = App\Models\Role::where('name', 'super_admin')->sole();
-    $role->users()->syncWithoutDetaching([$user->id => ['assigned_at' => now()]]);
-    return $role->users()->where('users.id', $user->id)->exists();
-})();
-```
-
-3. Khi nhận `true`, nhập `exit`, đăng xuất rồi đăng nhập lại. Chọn **Avatar → Quản lý** hoặc mở [trang quản lý local](http://localhost:5173/quan-ly) nếu Vite dùng cổng 5173.
-
-Để thử quy trình kiểm duyệt, tạo tài khoản học sinh thứ hai trong cửa sổ riêng tư, gửi một Confession rồi dùng `qdat` duyệt và đăng. Bạn cũng có thể tạo cuộc thi nháp, thêm câu hỏi, cấu hình phần thưởng, quản lý vai trò, xử lý báo cáo và đặt nhiệm vụ ngày.
-
-## Kiến trúc và công nghệ
-
-| Thành phần | Công nghệ và nhiệm vụ |
+| Công việc | Các bước thực hiện |
 | --- | --- |
-| [Giao diện](frontend/src) | React 19, TypeScript, Vite và TanStack Query quản lý giao diện, truy vấn và làm mới dữ liệu. Tiptap, MathLive và KaTeX hỗ trợ soạn bài và công thức. |
-| [Gateway](frontend/gateway.mjs) | Node.js phục vụ bản build React, chuyển tiếp API và xử lý WebSocket với `ws`. `ioredis` kết nối Redis cho các cập nhật thời gian thực. |
-| [Backend](backend/app) | PHP, Laravel 12, Eloquent và PostgreSQL xử lý nghiệp vụ. [Web routes](backend/routes/web.php) khai báo các API dùng phiên, [API routes](backend/routes/api.php) có điểm kiểm tra sức khỏe. |
-| Lưu trữ | PostgreSQL trên Neon lưu dữ liệu chính. Redis hỗ trợ cache, phiên và trạng thái hoạt động. Cloudinary lưu ảnh tải lên. |
-| Triển khai | Docker, [GitHub Actions](.github/workflows/ci.yml) và Render. Xem [hướng dẫn CI/CD](CI-CD.md) và [cấu hình Render](RENDER.md). |
+| Đăng thông báo | Chọn **Thông báo**, nhập tiêu đề và nội dung. Đặt ngày kết thúc nếu muốn tiêu đề xuất hiện dưới thanh điều hướng trong thời gian nhất định. |
+| Duyệt Confession | Chọn **Confession**, đọc nội dung, đánh dấu những mục được duyệt rồi đăng thành một số tổng hợp. Chọn **Không duyệt** cho nội dung không phù hợp. |
+| Xử lý báo cáo | Chọn **Báo cáo** và kiểm tra nội dung gốc. Bấm **×** nếu nội dung hợp lệ. Nút cảnh báo sẽ ẩn nội dung, gửi cảnh báo và tăng số lần vi phạm của người đăng. |
+| Tổ chức cuộc thi | Chọn **Cuộc thi vui**, tạo bản nháp rồi vào **Cài đặt** để thêm câu hỏi, đáp án và thời gian. Với Đấu trường Tri thức, chọn từng vòng để soạn đề và đặt số người ghép nhóm. Kiểm tra thể lệ, lịch và phần thưởng trước khi mở thi. |
 
-<a id="security"></a>
-## Bảo mật tài khoản và dữ liệu
+## Công nghệ của SchoLink
 
-- **Mật khẩu và phiên.** Laravel băm mật khẩu và tạo lại ID phiên khi đăng nhập. API ghi dữ liệu qua phiên web sử dụng mã CSRF. Các điểm đăng nhập, đăng ký và xác nhận mật khẩu có giới hạn tần suất.
-- **Ghi nhớ theo thiết bị.** Tài khoản thông thường có thể ghi nhớ tối đa 180 ngày. Trình duyệt giữ cookie HttpOnly, còn bảng `login_devices` lưu bản băm của mã ghi nhớ. Phiên `admin` và `super_admin` giới hạn 12 giờ.
-- **Thu hồi quyền truy cập.** Vào **Thay đổi thông tin tài khoản → Thiết bị đăng nhập** để đăng xuất một thiết bị hoặc tất cả thiết bị. Đổi mật khẩu, khóa tài khoản hoặc thay đổi vai trò sẽ thu hồi các phiên liên quan.
-- **Phân quyền.** Backend kiểm tra trạng thái tài khoản và quyền thực hiện thao tác. Sau 15 phút, việc sửa vai trò, quản lý tài khoản hoặc thu hồi thiết bị có thể yêu cầu xác nhận lại mật khẩu.
-- **Vận hành.** Dùng HTTPS, bật `SESSION_SECURE_COOKIE=true` và đặt `APP_DEBUG=false` trên production. Giữ khóa ứng dụng, mật khẩu, URL kết nối và thông tin Cloudinary trong môi trường máy chủ. Không đưa bí mật vào Git, ảnh chụp log hoặc biến `VITE_*`.
-
-## Kiểm thử
-
-- Trong `backend`, cấu hình PostgreSQL riêng cho kiểm thử, chạy migration và seed trên đó trước khi chạy `php artisan test`.
-- Trong `frontend`, chạy `npm run lint`, `npm test` và `npm run build`.
-- Kiểm tra kết nối cơ sở dữ liệu qua `GET /api/v1/health`. HTTP 200 cho biết truy vấn kiểm tra thành công.
+Giao diện dùng React, TypeScript và Vite. Tiptap, MathLive và KaTeX hỗ trợ soạn nội dung và công thức toán. Laravel xử lý tài khoản, phân quyền và nghiệp vụ. PostgreSQL trên Neon lưu dữ liệu, Redis hỗ trợ lưu phiên và bộ nhớ đệm, Cloudinary lưu ảnh. Node.js và WebSocket hỗ trợ nhắn tin theo thời gian thực. Ứng dụng được triển khai trên Render.
 
 ---
 
