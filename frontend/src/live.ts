@@ -1,3 +1,4 @@
+import {statusError,UserError} from './uiError'
 import {api,csrf} from './feedApi'
 
 let realtime=false
@@ -64,11 +65,12 @@ export async function sendChat(to:number,content:string){
    await api('me/messages/to/'+to,'POST',form)
    update(to);return
  }
- if(pending)throw new Error('Đang gửi tin nhắn trước.')
+ if(pending)throw new UserError('Đang gửi tin nhắn trước. Hãy đợi một chút.')
  const status=await new Promise<number>(resolve=>{
    const timer=setTimeout(()=>{pending?.(0);ws.close()},13000)
    pending=code=>{clearTimeout(timer);pending=undefined;resolve(code)}
    ws.send(JSON.stringify({to,content,csrf:token}))
  })
- if(status!==201)throw new Error(status===429?'Bạn gửi quá nhanh. Hãy thử lại sau.':status?'Không thể gửi. Hãy tải lại trang.':'Mất kết nối. Kiểm tra lịch sử trước khi gửi lại.')
+ if(!status)throw new UserError('Mất kết nối. Kiểm tra lịch sử trước khi gửi lại.')
+ if(status!==201)throw statusError(status,'me/messages/to/'+to)
 }

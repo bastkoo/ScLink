@@ -1,3 +1,4 @@
+import {UserError} from './uiError'
 import {thumbnail} from './thumbnail'
 import {roomSizes} from './roomSizes'
 import {CupFields,RoomFields,type CupInfo} from './CupArt'
@@ -34,7 +35,7 @@ type Data={
  missions:{id:number;title:string;action_type:string;target_count:number;is_active:boolean}[]
  competitions:{format?:string;season?:string;question_count:number;id:number;title:string;status:string;start_at:string;end_at:string|null}[]
 }
-type Save=(path:string,body:Record<string,unknown>|FormData,notice?:string)=>Promise<boolean>
+type Save=(path:string,body:Record<string,unknown>|FormData,notice?:string,reportInEditor?:boolean)=>Promise<boolean>
 const panels=[
  ['users.lock','Tài khoản',Users],['roles.manage','Vai trò và quyền',ShieldCheck],
  ['announcements.publish','Thông báo',Megaphone],['competition.create','Cuộc thi vui',Trophy],
@@ -358,7 +359,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
          setBusy(true)
          try{
            const details=await api<Exam>('admin/'+path+'?edit='+q.id)
-           if(!details.questions.some(item=>item.id===q.id))throw new Error('Câu hỏi đã thay đổi. Hãy tải lại trang.')
+           if(!details.questions.some(item=>item.id===q.id))throw new UserError('Câu hỏi đã thay đổi. Hãy tải lại trang.')
            setExam(details);setEditing(q.id)
          }catch(e){errorToast(message(e))}
          finally{setBusy(false)}
@@ -478,7 +479,7 @@ function Reviews({data,save}:{data:Data;save:Save}){
  }
  return <>
    <details><summary>Đăng trực tiếp với quyền quản trị</summary>
-     <Editor page={3} onSend={async body=>{if(!await save('posts',body,'Đã đăng Confession.'))throw new Error('Chưa thể đăng Confession.')}}/>
+     <Editor page={3} onSend={async body=>{await save('posts',body,'Đã đăng Confession.',true)}}/>
    </details>
    <h3>Danh sách chờ duyệt · {data.reviews.length}</h3>
    {!rows.length?<p>Không có Confession chờ duyệt.</p>:<>
@@ -513,14 +514,20 @@ function Workspace(){
    }).catch(e=>{if(!ctrl.signal.aborted)setError(message(e))})
    return ()=>ctrl.abort()
  },[query,version])
- const save:Save=async(path,body,notice)=>{
-   if(busy)return false
+ const save:Save=async(path,body,notice,reportInEditor)=>{
+   if(busy){
+     if(reportInEditor)throw new UserError('Vui lòng chờ thao tác trước hoàn tất.')
+     return false
+   }
    setBusy(true);setError('')
    try{
      const result=await api<{number?:number}>(path==='posts'?path:'admin/'+path,'POST',body)
      if(notice)successToast(result.number?notice+' CONFESTION #'+result.number:notice)
      setVersion(v=>v+1);return true
-   }catch(e){errorToast(message(e));return false}
+   }catch(e){
+     if(reportInEditor)throw e
+     errorToast(message(e));return false
+   }
    finally{setBusy(false)}
  }
  const available=panels.filter(([key])=>data?.rights.includes(key)||key==='competition.create'&&data?.rights.includes('competition.manage'))

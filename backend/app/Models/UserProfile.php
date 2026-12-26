@@ -15,7 +15,21 @@ class UserProfile extends Model
     {
         return [
             'birthday' => 'date',
+            'birthday_changed_on' => 'date',
         ];
+    }
+
+    public function birthdayLockedUntil(User $account): ?string
+    {
+        if (! $this->birthday) {
+            return null;
+        }
+
+        $since = $this->birthday_changed_on?->copy()
+            ?? $account->created_at?->copy()->timezone('Asia/Ho_Chi_Minh');
+        $next = $since?->addYearNoOverflow()->toDateString();
+
+        return $next && $next > now('Asia/Ho_Chi_Minh')->toDateString() ? $next : null;
     }
 
     public function celebratesToday(): bool
