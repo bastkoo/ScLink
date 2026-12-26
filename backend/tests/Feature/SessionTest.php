@@ -11,11 +11,41 @@ class SessionTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function test_registration_identity_and_birthday_anniversaries(): void
+    {
+        $this->travelTo(now()->setDate(2024, 2, 29)->setTime(8, 0));
+        $url = '/api/v1/auth/register';
+        $name = 'demo_'.bin2hex(random_bytes(4));
+        $data = ['username' => $name, 'email' => $name.'@example.org', 'password' => 'Example123', 'password_confirmation' => 'Example123'];
+        $this->postJson($url, $data)->assertJsonValidationErrors(['full_name', 'birthday']);
+        $fields = ['full_name' => 'Trần Hoài An'];
+        $this->postJson($url, $data + $fields + ['birthday' => '2008-03-12'])->assertCreated();
+        $me = '/api/v1/me';
+        $this->getJson($me)->assertJsonPath('birthday_locked_until', '2025-02-28')->assertJsonPath('profile.full_name', $fields['full_name']);
+        $this->postJson($me, $fields + ['username' => 'other', 'current_password' => 'Example123'])->assertJsonValidationErrors('username');
+        $this->postJson($me, $fields + ['birthday' => '2008-03-12'])->assertOk();
+        $change = $fields + ['birthday' => '2008-03-13'];
+        $this->postJson($me, $change)->assertJsonValidationErrors('birthday');
+        $this->travelTo(now()->setDate(2025, 2, 28));
+        $this->postJson('/api/v1/auth/login', ['login' => $name, 'password' => $data['password']])->assertOk();
+        $this->postJson($me, $change)->assertOk();
+        $this->getJson($me)->assertJsonPath('birthday_locked_until', '2026-02-28')->assertJsonPath('username', $name);
+        $this->postJson($me, $fields + ['birthday' => null])->assertJsonValidationErrors('birthday');
+        $this->travelTo(now()->setDate(2026, 2, 28));
+        $this->postJson('/api/v1/auth/login', ['login' => $name, 'password' => $data['password']])->assertOk();
+        $this->postJson($me, $fields + ['birthday' => '2008-03-14'])->assertOk();
+        $post = $this->postJson('/api/v1/posts', ['type' => 'chat', 'content' => 'Hello'])
+            ->assertCreated()->assertJsonPath('author', $fields['full_name'])->json('id');
+        $this->postJson("/api/v1/posts/$post/comments", ['content' => 'Reply'])
+            ->assertCreated()->assertJsonPath('author', $fields['full_name']);
+        $this->getJson("/api/v1/posts/$post/comments")->assertJsonPath('items.0.author', $fields['full_name']);
+    }
+
     public function test_account_lifecycle(): void
     {
         $prefix = '/api/v1/auth/';
         $name = 'test_'.bin2hex(random_bytes(6));
-        $data = ['username' => $name, 'email' => $name.'@example.org', 'password' => 'Example123'];
+        $data = ['full_name' => 'Nguyễn Minh Anh', 'birthday' => '2008-04-12', 'username' => $name, 'email' => $name.'@example.org', 'password' => 'Example123'];
         $this->postJson($prefix.'register', $data)->assertUnprocessable();
         $data['password_confirmation'] = $data['password'];
         $this->postJson($prefix.'register', $data)->assertCreated()->assertJsonPath('user.username', $name);

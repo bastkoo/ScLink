@@ -14,6 +14,17 @@ class ProfileTest extends TestCase
 {
     use DatabaseTransactions;
 
+    public function test_gender_is_optional_and_limited_to_the_two_profile_choices(): void
+    {
+        $this->actingAs(User::factory()->create()->refresh());
+        foreach (['Nam', 'Nữ', null] as $gender) {
+            $this->postJson('/api/v1/me', ['full_name' => 'Lan', 'gender' => $gender])->assertOk();
+            $this->getJson('/api/v1/me')->assertJsonPath('profile.gender', $gender);
+        }
+        $this->postJson('/api/v1/me', ['full_name' => 'Lan', 'gender' => 'invalid'])
+            ->assertJsonValidationErrors('gender');
+    }
+
     public function test_private_profile_and_avatar_update(): void
     {
         $this->getJson('/api/v1/me')->assertUnauthorized();

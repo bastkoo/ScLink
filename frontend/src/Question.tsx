@@ -1,3 +1,4 @@
+import {UserError} from './uiError'
 import {useQuery} from '@tanstack/react-query'
 import {client} from './queries'
 
@@ -18,7 +19,7 @@ export default function Question({id,channel}:{id:string;channel:number}){
     queryFn:async({signal}):Promise<Detail>=>{
       if(channel===1)return api<Detail>('questions/'+id,'GET',undefined,signal)
       const {items}=await api<{items:Post[]}>('posts?type='+types[channel]+'&post='+id,'GET',undefined,signal)
-      if(!items.length)throw new Error('Bài viết không còn hiển thị.')
+      if(!items.length)throw new UserError('Bài viết không còn hiển thị.')
       return {question:items[0],related:[]}
     }
   },client)

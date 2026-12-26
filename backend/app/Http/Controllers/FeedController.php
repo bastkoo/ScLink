@@ -33,7 +33,7 @@ class FeedController extends Controller
     {
         $actor = $this->actor();
 
-        return $query->with(['user:id,username','user.roles:id,name','user.club:clubs.id,clubs.name,clubs.logo','user.profile:user_id,avatar,birthday'])->withCount('likes')
+        return $query->with(['user:id,username','user.roles:id,name','user.club:clubs.id,clubs.name,clubs.logo','user.profile:user_id,full_name,avatar,birthday'])->withCount('likes')
             ->withExists(['likes as liked' => fn ($likes) => $likes->where($actor)]);
     }
 
@@ -53,7 +53,7 @@ class FeedController extends Controller
             'club' => $anonymous && $sameAuthor ? null : $item->user?->club?->only(['id','name','logo']),
             'role_label' => $anonymous && $sameAuthor ? null : \App\Services\Access::displayRole($item->user?->roles->pluck('name') ?? []),
             'profile_id' => $anonymous && $sameAuthor ? null : $item->user?->id,
-            'author' => $anonymous && $sameAuthor ? ($post->post_type === 'confession' ? 'SchoLink CONFESSTIONS' : 'Ẩn danh') : ($item->user?->username ?? 'Khách'),
+            'author' => $anonymous && $sameAuthor ? ($post->post_type === 'confession' ? 'SchoLink CONFESSTIONS' : 'Ẩn danh') : (trim($item->user?->profile?->full_name ?? '') ?: ($item->user?->username ?? 'Khách')),
             'content' => $item->content,
             'created_at' => $item->created_at,
             'likes' => (int) $item->likes_count,
@@ -568,7 +568,7 @@ class FeedController extends Controller
             \App\Services\SocialActivity::mention($comment);
             return $comment;
         });
-        $comment->load(['user:id,username','user.roles:id,name','user.club:clubs.id,clubs.name,clubs.logo','user.profile:user_id,avatar,birthday']);
+        $comment->load(['user:id,username','user.roles:id,name','user.club:clubs.id,clubs.name,clubs.logo','user.profile:user_id,full_name,avatar,birthday']);
 
         return response()->json($this->present($comment, $post), 201)
             ->header('X-Activity', \App\Services\SocialActivity::recipients($comment));

@@ -1,3 +1,4 @@
+import {requestApi,responseError,message} from './uiError'
 import {invalidate} from './queries'
 import {errorToast} from './feedback'
 import Toolbar from './Toolbar'
@@ -5,18 +6,18 @@ import './account.css'
 import Loading from './Loading'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Eye, EyeOff, X } from 'lucide-react'
-import {actionError,csrf,rememberToken} from './feedApi'
+import {csrf,rememberToken} from './feedApi'
 
 export type User = {birthdayToday?:boolean;rights?:string[];username:string; avatar?:string|null; name?:string|null; school?:string|null; className?:string|null;
   title?:string|null; sch?:number; hearts?:number}
 export type AccountProps = {onUser?:(user:User|null)=>void}
 type Mode = 'login'|'register'
 async function request(action:string, body?:FormData,signal?:AbortSignal) {
-  const response = await fetch('/api/v1/auth/'+action, {
+  const response = await requestApi('/api/v1/auth/'+action, {
     method: body ? 'POST' : 'GET', body, signal, headers:{Accept:'application/json'},cache:'no-store',
   })
   if(response.status===419)rememberToken('')
-  if(!response.ok)throw new Error(actionError)
+  if(!response.ok)throw await responseError(response,'auth/'+action)
   const data=await response.json()
   if(!signal?.aborted)rememberToken(data.csrf)
   return data
@@ -39,7 +40,7 @@ export default function Account({onUser}:AccountProps){
    const controller=new AbortController()
    const timer=setTimeout(()=>{
    request('session',undefined,controller.signal).then(data=>{if(!controller.signal.aborted){setUser(data.user);onUser?.(data.user)}})
-    .catch(()=>{if(!controller.signal.aborted){onUser?.(null);errorToast(actionError)}})
+    .catch(error=>{if(!controller.signal.aborted){onUser?.(null);errorToast(message(error))}})
    },0)
    return ()=>{clearTimeout(timer);controller.abort()}
  },[onUser])
@@ -67,24 +68,26 @@ export default function Account({onUser}:AccountProps){
      window.dispatchEvent(new Event('account-change'))
      dialog.current?.close()
      if(event&&register)void celebrate().catch(()=>{})
-   }catch{
-     errorToast(actionError)
+   }catch(error){
+     errorToast(message(error))
    }finally{setPending(false)}
  }
  return <div className="account">
  {user?<Toolbar key={user.username} user={user} pending={pending} logout={()=>submit()}/>:
  <><button onClick={()=>open('login')}>Đăng nhập</button><button className="primary" onClick={()=>open('register')}>Đăng ký</button></>}
 
- <dialog ref={dialog} aria-labelledby="auth-title" onCancel={e=>{if(pending)e.preventDefault()}} onClose={()=>dialog.current?.querySelector('form')?.reset()}>
+ <dialog ref={dialog} className={register?"signup":undefined} aria-labelledby="auth-title" onCancel={e=>{if(pending)e.preventDefault()}} onClose={()=>dialog.current?.querySelector('form')?.reset()}>
  <button className="close" disabled={pending} aria-label="Đóng" onClick={()=>dialog.current?.close()}><X/></button>
  <h2 id="auth-title">{register?'Tạo tài khoản':'Đăng nhập'}</h2>
  <form key={mode} onSubmit={submit}>
- {register&&<label>Tên đăng nhập<input autoComplete="username" required minLength={3} maxLength={50} name="username" placeholder="minhanh_12"/></label>}
- {register?<label>Email<input autoComplete="email" type="email" required maxLength={255} name="email" placeholder="ban@example.com"/></label>:<label>Tên đăng nhập hoặc email<input autoComplete="username" autoCapitalize="none" required maxLength={255} name="login" placeholder="Tên đăng nhập hoặc email"/></label>}
+ {register&&<label>Họ và tên<input autoComplete="name" name="full_name" required maxLength={100} placeholder="Nhập họ và tên"/></label>}
+ {register&&<label>Ngày sinh<input type="date" name="birthday" autoComplete="bday" required/><small>Chỉ được đổi ngày sinh sau một năm.</small></label>}
+ {register&&<label>Tên đăng nhập<input autoComplete="username" required minLength={3} maxLength={50} name="username" placeholder="Nhập tên đăng nhập"/></label>}
+ {register?<label>Email<input autoComplete="email" type="email" required maxLength={255} name="email" placeholder="Nhập email"/></label>:<label>Tên đăng nhập hoặc email<input autoComplete="username" autoCapitalize="none" required maxLength={255} name="login" placeholder="Nhập tên đăng nhập hoặc email"/></label>}
  <label>Mật khẩu<span className="pass"><input type={visible?'text':'password'} autoComplete={register?'new-password':'current-password'} required minLength={register?8:1} name="password" placeholder={register?'Tối thiểu 8 ký tự':'Nhập mật khẩu'}/><button type="button" aria-label={visible?'Ẩn mật khẩu':'Hiện mật khẩu'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff/>:<Eye/>}</button></span></label>
  {register&&<label>Xác nhận mật khẩu<input type={visible?'text':'password'} autoComplete="new-password" required name="password_confirmation" placeholder="Nhập lại mật khẩu"/></label>}
 
- <label className="rememberDevice"><input type="checkbox" name="remember" value="1"/><span>Ghi nhớ đăng nhập</span></label>
+ {!register&&<label className="rememberDevice"><input type="checkbox" name="remember" value="1"/><span>Ghi nhớ đăng nhập</span></label>}
  <button className="primary" disabled={pending}>{pending?<Loading label="Đang xử lý"/>:register?'Đăng ký':'Đăng nhập'}</button>
  </form>
  <button className="switch" disabled={pending} onClick={()=>open(register?'login':'register')}>{register?'Đã có tài khoản? Đăng nhập':'Chưa có tài khoản? Đăng ký'}</button>

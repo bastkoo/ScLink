@@ -58,7 +58,8 @@ class ProfileController extends Controller
             'club' => $user->club?->only(['id','name','logo','description']),
             'role_label' => \App\Services\Access::displayRole($user->roles->pluck('name')),
             'email' => $user->email,
-            'profile' => $profile?->only(['full_name', 'avatar', 'cover_image', 'bio', 'birthday', 'gender', 'school_id', 'class_id']),
+            'birthday_locked_until' => $profile?->birthdayLockedUntil($user),
+            'profile' => $profile ? $profile->only(['full_name', 'avatar', 'cover_image', 'bio', 'gender', 'school_id', 'class_id']) + ['birthday' => $profile->birthday?->toDateString()] : null,
             'school' => $profile?->school?->name,
             'class_name' => $profile?->classRoom?->name,
             'title' => $user->badges()->where('badges.is_active', true)
@@ -110,29 +111,29 @@ class ProfileController extends Controller
         }
         $image = 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048|dimensions:max_width=6000,max_height=6000';
         $data = $request->validate([
-            'username' => ['sometimes', 'required', 'string', 'min:3', 'max:50', 'alpha_dash:ascii', Rule::unique('users')->ignore($user)],
+            'username' => ['sometimes', 'required', 'string', Rule::in([$user->username])],
             'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
             'password' => 'nullable|string|min:8|max:72|confirmed',
             'full_name' => 'required|string|max:100',
             'bio' => 'nullable|string|max:1000',
-            'gender' => 'nullable|string|max:20',
-            'birthday' => 'nullable|date_format:Y-m-d|before_or_equal:today',
+            'gender' => 'nullable|string|in:Nam,Nữ',
+            'birthday' => 'nullable|date_format:Y-m-d|before_or_equal:'.now('Asia/Ho_Chi_Minh')->toDateString(),
             'school_id' => 'nullable|integer|exists:schools,id',
             'class_id' => ['nullable', 'integer', Rule::exists('classes', 'id')->where('school_id', $request->integer('school_id'))],
             'avatar' => $image,
             'cover_image' => $image,
         ], [
-            'username.*' => 'Tên đăng nhập chưa hợp lệ hoặc đã được dùng.',
+            'username.*' => 'Không thể thay đổi tên đăng nhập sau khi đăng ký.',
             'email.*' => 'Email chưa hợp lệ hoặc đã được dùng.',
             'avatar.*' => 'Ảnh đại diện phải là JPG, PNG hoặc WebP tối đa 2 MB.',
             'cover_image.*' => 'Ảnh bìa phải là JPG, PNG hoặc WebP tối đa 2 MB.',
+            'gender.*' => 'Vui lòng chọn Nam hoặc Nữ.',
             'birthday.*' => 'Hãy chọn ngày sinh hợp lệ.',
             'class_id.*' => 'Hãy chọn lớp thuộc trường đã chọn.',
             'password.*' => 'Kiểm tra mật khẩu mới và xác nhận mật khẩu (8–72 ký tự).',
         ]);
 
-        if (($data['email'] ?? $user->email) !== $user->email || ! empty($data['password']) ||
-            ($data['username'] ?? $user->username) !== $user->username) {
+        if (($data['email'] ?? $user->email) !== $user->email || ! empty($data['password'])) {
             $request->validate(['current_password' => 'required|string|current_password'], [
                 'current_password.*' => 'Nhập đúng mật khẩu hiện tại để đổi thông tin đăng nhập.',
             ]);
@@ -150,14 +151,26 @@ class ProfileController extends Controller
             }
             DB::transaction(function () use ($user, $data, $new) {
                 $account = User::lockForUpdate()->findOrFail($user->id);
-                $account->fill(array_filter(array_intersect_key($data, array_flip(['email', 'username', 'password'])),
+                $account->fill(array_filter(array_intersect_key($data, array_flip(['email', 'password'])),
                     fn ($value) => $value !== null && $value !== ''));
                 if ($account->isDirty('email')) {
                     $account->email_verified_at = null;
                 }
                 $account->save();
-                $account->profile()->updateOrCreate([], $new + array_intersect_key($data,
-                    array_flip(['full_name', 'bio', 'gender', 'birthday', 'school_id', 'class_id'])));
+                $profile = $account->profile()->firstOrNew();
+                if (array_key_exists('birthday', $data) && $data['birthday'] !== $profile->birthday?->toDateString()) {
+                    if ($until = $profile->birthdayLockedUntil($account)) {
+                        throw ValidationException::withMessages([
+                            'birthday' => 'Bạn có thể đổi ngày sinh từ '.implode('/', array_reverse(explode('-', $until))).'.',
+                        ]);
+                    }
+                    if (! $data['birthday']) {
+                        throw ValidationException::withMessages(['birthday' => 'Không thể xóa ngày sinh đã lưu.']);
+                    }
+                    $profile->birthday_changed_on = now('Asia/Ho_Chi_Minh')->toDateString();
+                }
+                $profile->fill($new + array_intersect_key($data,
+                    array_flip(['full_name', 'bio', 'gender', 'birthday', 'school_id', 'class_id'])))->save();
             });
         } catch (Throwable $e) {
             foreach ($new as $url) {

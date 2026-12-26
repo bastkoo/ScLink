@@ -1,3 +1,5 @@
+import {requestApi,responseError,UserError} from './uiError'
+export {message} from './uiError'
 import {written} from './queries'
 export const types = ['', 'qa', 'chat', 'confession']
 export interface Entry {
@@ -35,11 +37,6 @@ export interface Post extends Entry {
   comments: number
 }
 export type Page<T> = { items: T[]; more: boolean }
-export const actionError='Lỗi trong quá trình thực hiện, vui lòng thử lại sau!'
-export function message(_error: unknown) {
-  return actionError
-}
-
 let token=''
 export function rememberToken(value:string){token=value}
 
@@ -55,16 +52,16 @@ export async function api<T>(path: string, method = 'GET', body?: FormData|Recor
   }
   const json=body&&!(body instanceof FormData)
   if(json)headers['Content-Type']='application/json'
-  const response = await fetch('/api/v1/' + path, {method, body:json?JSON.stringify(body):body as FormData|undefined, signal, headers, cache: method==='GET'&&path==='curriculum'?'default':'no-store'})
+  const response = await requestApi('/api/v1/' + path, {method, body:json?JSON.stringify(body):body as FormData|undefined, signal, headers, cache: method==='GET'&&path==='curriculum'?'default':'no-store'})
   if(response.status===423&&!retried){
     const {confirmSession}=await import('./confirmSession')
-    if(!await confirmSession())throw new Error('Đã hủy xác nhận.')
+    if(!await confirmSession())throw new UserError('Đã hủy xác nhận.')
     return api<T>(path,method,body,signal,true)
   }
   if(response.ok&&method!=='GET')written(path)
   if (response.ok&&((method==='POST'&&/^posts(\/\d+\/comments)?$/.test(path))||(method==='PUT'&&path.endsWith('/like'))))window.dispatchEvent(new Event('daily-refresh'))
   if(response.status===401&&(path==='posts'||path==='confessions'||/^posts\/\d+\/comments$/.test(path))&&method==='POST')window.dispatchEvent(new Event('scholink-login'))
   if(response.status===419)token=''
-  if(!response.ok)throw new Error(actionError)
+  if(!response.ok)throw await responseError(response,path)
   return response.json()
 }

@@ -30,7 +30,7 @@ type Details={
  bio:string|null;school_id:number|null;class_id:number|null
 }
 type School={id:number;name:string}
-type Profile={club?:{id:number;name:string;logo:string|null;description:string}|null;role_label?:string|null;pet?:Companion|null;birthdayToday:boolean;title:string|null;self?:boolean;
+type Profile={birthday_locked_until?:string|null;club?:{id:number;name:string;logo:string|null;description:string}|null;role_label?:string|null;pet?:Companion|null;birthdayToday:boolean;title:string|null;self?:boolean;
  username:string;email:string;profile:Details|null;school:string|null;class_name:string|null;sch:number;hearts:number;activity:Record<string,number>;
  cups?:PrizeCup[];club_years?:number[];questions:number;answers:number;streak:number;longest:number;badges:{medal:'gold'|'silver'|'bronze';competition_id:number;competition_title:string;id:number;image:string|null;name:string;earned:string}[];
  schools:School[];classes:(School&{school_id:number})[]
@@ -200,10 +200,15 @@ function Edit({info}:{info:Profile}){
    </section>
    <section className="settingsPanel settingsPersonal">
    <h2><UserRound/>Thông tin cá nhân</h2>
-   <label>Họ và tên<input name="full_name" autoComplete="name" defaultValue={profile?.full_name||info.username} required maxLength={100}/></label>
+   <label>Họ và tên<input name="full_name" autoComplete="name" placeholder="Nhập họ và tên" defaultValue={profile?.full_name||''} required maxLength={100}/></label>
    <div className="pair">
-     <label>Ngày sinh<input name="birthday" type="date" defaultValue={profile?.birthday?.slice(0,10)||''}/></label>
-     <label>Giới tính<input name="gender" maxLength={20} defaultValue={profile?.gender||''} placeholder="Không bắt buộc"/></label>
+     <label>Ngày sinh<input name="birthday" type="date" disabled={!!info.birthday_locked_until} required={!!profile?.birthday} defaultValue={profile?.birthday?.slice(0,10)||''}/>
+       <small>{info.birthday_locked_until?'Có thể đổi từ '+info.birthday_locked_until.split('-').reverse().join('/')+'.':'Sau khi lưu ngày sinh mới, bạn cần đợi một năm để đổi lại.'}</small></label>
+     <label>Giới tính<select name="gender" defaultValue={profile?.gender||''}>
+       <option value="">Chưa chọn</option>
+       <option value="Nam">Nam</option>
+       <option value="Nữ">Nữ</option>
+     </select></label>
      <label>Trường<select name="school_id" value={school} onChange={e=>setSchool(e.target.value)}>
        <option value="">Chưa chọn trường</option>{info.schools.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
      </select></label>
@@ -215,9 +220,9 @@ function Edit({info}:{info:Profile}){
    </section>
    <section className="settingsPanel settingsLogin">
    <h2><LockKeyhole/>Thông tin đăng nhập</h2>
-   <p>Nhập mật khẩu hiện tại khi đổi tên đăng nhập, email hoặc mật khẩu.</p>
+   <p>Nhập mật khẩu hiện tại khi đổi email hoặc mật khẩu.</p>
    <div className="pair">
-    <label>Tên đăng nhập<input name="username" autoComplete="username" required defaultValue={info.username} maxLength={50}/></label>
+    <label>Tên đăng nhập<input autoComplete="username" readOnly value={info.username}/><small>Không thể đổi tên đăng nhập.</small></label>
     <label>Email<input type="email" name="email" autoComplete="email" required defaultValue={info.email}/></label>
    </div>
    <label>Mật khẩu hiện tại<input name="current_password" type="password" autoComplete="current-password"/></label>

@@ -161,7 +161,7 @@ export default function RandomRoom({back}:{back:()=>void}){
      if(enabled&&round===turn.current){setMic(true);send({action:'mic',enabled:true})}
    }catch{
      if(sound===audio.current&&round===turn.current){
-       sound.stop();errorToast('Không mở được micro. Hãy dùng localhost hoặc HTTPS và cho phép truy cập micro.')
+       sound.stop();errorToast('Không mở được micro. Hãy cho phép trình duyệt sử dụng micro và kiểm tra thiết bị đầu vào.')
      }
    }finally{if(sound===audio.current&&round===turn.current)setAsking(false)}
  }

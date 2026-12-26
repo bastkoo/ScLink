@@ -125,3 +125,45 @@ html{scroll-padding-top:120px}
 .sessionConfirm p{color:#ad2137}
 .sessionConfirm form div{display:flex;justify-content:flex-end;gap:10px}
 .sessionConfirm [type=submit]{color:white;background:#185ec4}
+
+.account dialog{max-height:92dvh;overflow-y:auto}
+.account form label small,.profileSettings label small{font-size:12px;line-height:1.45;color:#526883;font-weight:400}
+.profileSettings input:is(:disabled,:read-only:not([type=date])){background:#f2f6fb;color:#526883;cursor:not-allowed}
+
+/* Registration and account settings */
+.account dialog.signup{width:min(680px,95vw);max-height:calc(100dvh - 24px);padding:24px 28px 14px}
+.signup h2{padding-right:42px;margin-bottom:16px}
+.signup form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px 18px}
+.signup form label{min-width:0;gap:5px;font-size:14px}
+.signup form input:not([type=checkbox]){height:44px;padding-block:8px;border-color:#bbcce1;border-radius:10px}
+.signup .pass{min-width:0}
+.signup .pass button{top:0;min-height:100%;height:100%}
+.signup input:focus-visible{outline:3px solid #daebff;border-color:#4786d8}
+.signup .rememberDevice,.signup form>.primary{grid-column:1/-1}
+.signup .switch{margin-top:3px}
+.profileSettings .pair{align-items:start}
+.profileSettings .pair label{align-content:start}
+.profileSettings .pair :is(input,select){height:46px;padding-block:8px}
+@media(max-width:599px){
+ .account dialog.signup{padding:16px 18px 8px;max-height:calc(100dvh - 12px)}
+ .signup h2{font-size:21px;margin-bottom:10px}
+ .signup form{grid-template-columns:minmax(0,1fr);gap:9px}
+ .signup form label{gap:3px}
+ .signup form input:not([type=checkbox]){height:40px}
+ .signup .switch{min-height:36px;margin:0}
+}
+@media(max-height:700px){
+ .account dialog.signup{padding-block:12px 6px}
+ .signup h2{margin-bottom:8px;font-size:20px}
+ .signup form{row-gap:6px}
+ .signup form label{gap:2px;font-size:13px}
+ .signup form input:not([type=checkbox]){height:37px;padding-block:5px}
+ .signup .switch{min-height:32px;margin:0}
+ .signup .close{top:4px}
+}
+
+@media(max-width:599px) and (max-height:590px){
+ .signup form{row-gap:4px}
+ .account dialog.signup{padding-inline:12px}
+ .signup h2{margin-bottom:4px}
+}

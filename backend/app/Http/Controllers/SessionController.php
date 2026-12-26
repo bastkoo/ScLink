@@ -55,6 +55,8 @@ class SessionController extends Controller
         abort_if(Auth::check(), 409);
         $request->merge(['email' => strtolower($request->string('email')->toString())]);
         $data = $request->validate([
+            'full_name' => 'required|string|max:100',
+            'birthday' => 'required|date_format:Y-m-d|before_or_equal:'.now('Asia/Ho_Chi_Minh')->toDateString(),
             'username' => ['required', 'string', 'min:3', 'max:50', 'alpha_dash:ascii', 'unique:users'],
             'email' => ['required', 'email', 'max:255', 'unique:users'],
             'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed', function ($key, $value, $fail) {
@@ -63,6 +65,8 @@ class SessionController extends Controller
                 }
             }],
         ], [
+            'full_name.*' => 'Vui lòng nhập họ và tên, tối đa 100 ký tự.',
+            'birthday.*' => 'Vui lòng nhập ngày sinh hợp lệ, không sau hôm nay.',
             'username.unique' => 'Tên đăng nhập đã được sử dụng.',
             'username.*' => 'Tên đăng nhập cần 3–50 ký tự gồm chữ không dấu, số, dấu gạch ngang hoặc gạch dưới.',
             'email.unique' => 'Email đã được đăng ký.',
@@ -72,7 +76,15 @@ class SessionController extends Controller
         ]);
 
         try {
-            $user = User::create($data)->refresh();
+            $user = DB::transaction(function () use ($data) {
+                $user = User::create(collect($data)->only(['username', 'email', 'password'])->all())->refresh();
+                $user->profile()->create([
+                    'full_name' => $data['full_name'],
+                    'birthday' => $data['birthday'],
+                ]);
+
+                return $user;
+            });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['email' => 'Email hoặc tên đăng nhập đã được sử dụng.']);
         }

@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react'
 import {MonitorSmartphone} from 'lucide-react'
-import {api,actionError} from './feedApi'
+import {api,message} from './feedApi'
 import {errorToast} from './feedback'
 
 type Device = {id:string; label:string; current:boolean; seen:string; expires:string}
@@ -9,12 +9,12 @@ const date = (s:string) => new Date(s).toLocaleString('vi-VN',{dateStyle:'short'
 export default function Devices(){
   const [items,setItems] = useState<Device[]>()
   const [busy,setBusy] = useState(false)
-  const [failed,setFailed] = useState(false)
+  const [failed,setFailed] = useState('')
   useEffect(()=>{
     const controller = new AbortController()
     api<{devices:Device[]}>('auth/devices','GET',undefined,controller.signal)
       .then(data=>setItems(data.devices))
-      .catch(()=>{if(!controller.signal.aborted)setFailed(true)})
+      .catch(error=>{if(!controller.signal.aborted)setFailed(message(error))})
     return ()=>controller.abort()
   },[])
   async function revoke(id:string){
@@ -24,12 +24,12 @@ export default function Devices(){
       await api('auth/devices/'+id,'POST')
       if(id==='all')location.replace('/')
       else setItems(list=>list?.filter(d=>d.id!==id))
-    } catch{errorToast(actionError)}
+    } catch(error){errorToast(message(error))}
     finally{setBusy(false)}
   }
   return <section className="settingsPanel devicePanel">
     <h2><MonitorSmartphone/>Thiết bị đăng nhập</h2>
-    {!items&&<p role="status">{failed?'Không tải được thiết bị. Hãy tải lại trang.':'Đang tải thiết bị…'}</p>}
+    {!items&&<p role="status">{failed||'Đang tải thiết bị…'}</p>}
     {items?.map(d=><div key={d.id} className="deviceRow">
       <div><strong>{d.label}</strong>{d.current&&<span>Thiết bị này</span>}
         <p>Hoạt động gần nhất {date(d.seen)} · Hết hạn {date(d.expires)}</p>

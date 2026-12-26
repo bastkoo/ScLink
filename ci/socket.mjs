@@ -9,7 +9,7 @@ const username='ci_'+randomBytes(6).toString('hex')
 const password=randomBytes(20).toString('hex')+'Q2'
 const registered=await fetch('http://web/api/v1/auth/register',{
   method:'POST',headers:{cookie:cookie(session),'x-csrf-token':csrf,accept:'application/json','content-type':'application/json'},
-  body:JSON.stringify({username,email:username+'@example.org',password,password_confirmation:password})
+  body:JSON.stringify({username,full_name:'CI Student',birthday:'2007-05-12',email:username+'@example.org',password,password_confirmation:password})
 })
 assert.equal(registered.status,201)
 const ws=new WebSocket('ws://web/scholink-chat',{origin:'http://web',headers:{cookie:cookie(registered)}})
