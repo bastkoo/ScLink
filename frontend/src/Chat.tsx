@@ -1,3 +1,4 @@
+import {wolfMin} from './wolfConfig'
 import GameTime from './GameTime'
 import {Presence} from './Presence'
 import {thumbnail} from './thumbnail'
@@ -12,7 +13,7 @@ import Loading from './Loading'
 import './chat.css'
 
 type Peer={online?:boolean;club_id?:number;me?:number;chat_read?:number;role_label?:string|null;blocked?:boolean;restricted?:boolean;id:number;username:string;full_name:string|null;avatar:string|null;unread?:number;content?:string;created_at?:string;sender_id?:number}
-type Line={minutes?:number;game_id?:number;game_status?:string;kind?:string;author?:string;seen:boolean;id:number;sender_id:number;content:string|null;created_at:string}
+type Line={wolf_id?:number;minutes?:number;game_id?:number;game_status?:string;kind?:string;author?:string;seen:boolean;id:number;sender_id:number;content:string|null;created_at:string}
 type History={members?:Peer[];peer:Peer;items:Line[];more:boolean}
 const stickers=[
  ['Đỉnh quá!','#ffdb72','★'],['Cố lên!','#ffac91','⚡'],['Cảm ơn nha','#f6acd1','♥'],
@@ -56,6 +57,15 @@ function Composer({to}:{to:number}){
  const [tray,setTray]=useState('')
  const [busy,setBusy]=useState(false)
  const input=useRef<HTMLTextAreaElement>(null)
+ async function inviteClub(){
+   if(busy||!window.confirm('Tạo phòng Ma Sói và gửi lời mời vào nhóm CLB?'))return
+   setBusy(true)
+   try{
+     const room=await api<{id:number}>('me/wolf','POST',{action:'create',club:true})
+     location.assign('/giai-tri/ma-soi/'+room.id)
+   }catch(e){errorToast(message(e))}
+   finally{setBusy(false)}
+ }
  async function invite(game:string){
    if(busy)return
    setBusy(true)
@@ -97,6 +107,7 @@ function Composer({to}:{to:number}){
    </div>}
    <div>
      <button type="button" aria-label="Biểu tượng cảm xúc" aria-expanded={tray==='emoji'} onClick={()=>setTray(tray==='emoji'?'':'emoji')}><Smile/></button>
+     {to< -1&&<button type="button" title="Mời CLB chơi Ma Sói" aria-label="Mời CLB chơi Ma Sói" disabled={busy} onClick={inviteClub}><Gamepad2/></button>}
      {to>0&&<button type="button" title="Mời bạn chơi game" aria-label="Mời bạn chơi game" aria-expanded={tray==='games'} onClick={()=>setTray(tray==='games'?'':'games')}><Gamepad2/></button>}
      <button type="button" aria-label="Nhãn dán" aria-expanded={tray==='stickers'} onClick={()=>setTray(tray==='stickers'?'':'stickers')}><Sticker/></button>
      <textarea ref={input} rows={1} aria-label="Tin nhắn" placeholder="Viết tin nhắn…" value={draft} disabled={busy} maxLength={3000} onChange={e=>setDraft(e.target.value)}
@@ -241,7 +252,7 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
          <div title={at.toLocaleString('vi-VN')} className={'chatLine'+(own?' mine':'')}>
            {stamp&&group&&!own&&<strong className="clubSender">{m.author}</strong>}
            {stamp&&<time dateTime={m.created_at}>{time(m.created_at)}</time>}
-           {m.game_id?<a className="matchInvite" href={'/giai-tri/'+m.game_id}>
+           {m.wolf_id?<a className="matchInvite" href={'/giai-tri/ma-soi/'+m.wolf_id}><small>Phòng CLB · {wolfMin}–15 người</small><strong>🐺 Ma Sói #{m.wolf_id}</strong><span>Vào phòng →</span></a>:m.game_id?<a className="matchInvite" href={'/giai-tri/'+m.game_id}>
              <small><Gamepad2 size={17}/> Lời mời chơi cùng</small>
              <strong>{m.kind==='chess'?'♞ Cờ vua':'×○ Caro'}</strong>
              <small>{m.minutes??10} phút mỗi người</small>

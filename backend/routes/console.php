@@ -26,3 +26,9 @@ Artisan::command('connections:prune', function () {
 
 \Illuminate\Support\Facades\Schedule::call(fn () => \App\Services\BoardPool::prune())
     ->name('board-games:prune')->everyMinute();
+
+\Illuminate\Support\Facades\Schedule::call(function () {
+    \Illuminate\Support\Facades\DB::table('wolf_rooms')->where('updated_at','<',now()->subHours(2))->delete();
+})->name('wolf:cleanup')->everyTenMinutes();
+
+\Illuminate\Support\Facades\Schedule::call(fn()=>\App\Http\Controllers\WolfController::settleEnded())->name('wolf:reset')->everyMinute();

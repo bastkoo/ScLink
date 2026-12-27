@@ -140,3 +140,9 @@ body:has(.gamePick[open]){overflow:hidden}
 .gamePlayer time.running{background:#135bc9;color:white}
 .gamePlayer time.urgent{background:#be2340}
 @media(max-width:900px),(max-height:540px){.players .gamePlayer{flex-direction:column;gap:2px}.gamePlayer span{max-width:100%}}
+
+.gamesPage .wolfTile{margin:16px 0;padding:22px 28px;gap:18px;background:radial-gradient(circle at 80% 0%,#6656ad,transparent 45%),linear-gradient(120deg,#231e51,#433580);color:white;border-radius:22px;font-size:14px}
+.wolfTile div{flex:1}
+.wolfTile span{font-size:48px}
+.wolfTile strong{display:block;font-size:28px;margin:4px 0}
+.wolfTile small{letter-spacing:1px;color:#ffedbb}

@@ -1,3 +1,4 @@
+import {wolfMin} from './wolfConfig'
 import GameTime from './GameTime'
 import {useState,useEffect,useRef} from 'react'
 import {ArrowLeft,ArrowRight,UsersRound,Shuffle,X,Gamepad2,Search,MessageCircle} from 'lucide-react'
@@ -96,6 +97,7 @@ function Lobby(){
        <b>Chọn trò chơi <ArrowRight size={17}/></b>
        <i aria-hidden="true">{k==='chess'?'♞':'×○×'}</i>
      </button>)}</div>
+   <a className="wolfTile" href="/giai-tri/ma-soi"><span aria-hidden="true">🐺</span><div><small>{wolfMin}–15 NGƯỜI CHƠI</small><strong>Ma Sói</strong>Suy luận, thảo luận và tìm ra bầy sói.</div><ArrowRight/></a>
    {error&&<p role="alert">{error} <button className="primary" onClick={()=>window.dispatchEvent(new Event('scholink-login'))}>Đăng nhập</button></p>}
    <dialog className={'gamePick'+(queue?' queueBoard':'')} ref={modal} aria-labelledby="pickTitle"
      onCancel={e=>{e.preventDefault();dismiss()}}

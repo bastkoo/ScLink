@@ -49,6 +49,8 @@ Route::prefix('api/v1/me')->middleware(\App\Http\Middleware\ActiveAccount::class
     Route::post('notifications/read', [\App\Http\Controllers\InboxController::class, 'readNotifications']);
     Route::get('pet', [\App\Http\Controllers\PetController::class, 'show']);
     Route::post('pet', [\App\Http\Controllers\PetController::class, 'care'])->middleware('throttle:40,1,pet-');
+    Route::get('wolf/{id?}', [\App\Http\Controllers\WolfController::class,'read'])->whereNumber('id');
+    Route::post('wolf/{id?}', [\App\Http\Controllers\WolfController::class,'write'])->whereNumber('id')->middleware('throttle:60,1,wolf-');
     Route::get('friends/{id}', [\App\Http\Controllers\FriendController::class, 'index'])->whereNumber('id');
     Route::post('friends/{id}', [\App\Http\Controllers\FriendController::class, 'update'])->whereNumber('id')->middleware('throttle:30,1,friends-');
     Route::get('inbox', [\App\Http\Controllers\InboxController::class, 'overview']);

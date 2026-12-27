@@ -184,6 +184,7 @@ class ManagementController extends Controller
             if (isset($data['roles'])) {
                 Access::check('roles.manage');
                 $new = Role::whereIn('id', $data['roles'])->pluck('name');
+                abort_if(! $root && $roles->contains('wolf_observer') !== $new->contains('wolf_observer'), 403);
                 abort_if(! $root && $new->intersect(['super_admin', 'admin'])->isNotEmpty(), 403);
                 if ($roles->sort()->values()->all() !== $new->sort()->values()->all()) {
                     DB::table('login_devices')->where('user_id', $id)->delete();
@@ -206,7 +207,7 @@ class ManagementController extends Controller
     {
         Access::check('roles.manage');
         $data = $request->validate(['name' => 'required|string|max:50|alpha_dash:ascii', 'permissions' => 'present|array', 'permissions.*' => 'integer|distinct|exists:permissions,id']);
-        abort_if(in_array(strtolower($data['name']), ['admin', 'super_admin']), 403);
+        abort_if(in_array(strtolower($data['name']), ['admin', 'super_admin', 'wolf_observer']), 403);
         $editable = DB::table('permissions')->whereIn('name', ['clubs.manage', 'clubs.settings', 'clubs.gift', 'posts.moderate', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->pluck('id');
         abort_if(array_diff($data['permissions'], $editable->all()), 403);
         DB::transaction(function () use ($data, $editable) {

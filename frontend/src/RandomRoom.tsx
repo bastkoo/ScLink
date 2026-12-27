@@ -1,64 +1,9 @@
+import {voice} from './voice'
 import {errorToast} from './feedback'
 import RoleLabel from './RoleLabel'
 import {useEffect,useRef,useState} from 'react'
 import {UserRound,EyeOff,X,ArrowLeft,Mic,MicOff,Shuffle,SkipForward,Send,Volume2,VolumeX} from 'lucide-react'
 import {csrf} from './feedApi'
-
-function voice(){
- let context:AudioContext|undefined,loaded:Promise<void>|undefined
- let stream:MediaStream|undefined,node:AudioWorkletNode|undefined
- let input:MediaStreamAudioSourceNode|undefined
- let generation=0,until=0
- const sources=new Set<AudioBufferSourceNode>()
- function stop(){
-   generation++
-   stream?.getTracks().forEach(track=>track.stop())
-   stream=undefined
-   input?.disconnect();input=undefined
-   if(node){node.port.onmessage=null;node.port.close();node.disconnect();node=undefined}
- }
- function reset(){
-   stop()
-   for(const source of sources){source.onended=null;source.stop();source.disconnect()}
-   sources.clear();until=0
- }
- function unlock(){
-   context??=new AudioContext()
-   return context.resume()
- }
- return {stop,reset,unlock,
-   close(){reset();void context?.close()},
-   async record(send:(frame:ArrayBuffer)=>void){
-     stop()
-     const request=generation
-     await unlock()
-     const audio=context!
-     loaded??=audio.audioWorklet.addModule('/voice-processor.js')
-     await loaded
-     if(request!==generation)return false
-     const media=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true},video:false})
-     if(request!==generation){media.getTracks().forEach(track=>track.stop());return false}
-     stream=media
-     node=new AudioWorkletNode(audio,'scholink-voice')
-     node.port.onmessage=e=>{if(request===generation)send(e.data)}
-     input=audio.createMediaStreamSource(media)
-     input.connect(node).connect(audio.destination)
-     return true
-   },
-   play(data:ArrayBuffer){
-     const audio=context
-     if(!audio||audio.state!=='running'||until>audio.currentTime+.35)return
-     const pcm=new Int16Array(data)
-     const buffer=audio.createBuffer(1,pcm.length,16000)
-     const samples=buffer.getChannelData(0)
-     for(let i=0;i<pcm.length;i++)samples[i]=pcm[i]/32768
-     const source=audio.createBufferSource()
-     source.buffer=buffer;source.connect(audio.destination)
-     sources.add(source);source.onended=()=>{source.disconnect();sources.delete(source)}
-     if(until<audio.currentTime)until=audio.currentTime+.065
-     source.start(until);until+=buffer.duration
-   }}
-}
 
 export default function RandomRoom({back}:{back:()=>void}){
  const [state,setState]=useState<'idle'|'waiting'|'paired'>('idle')
@@ -153,7 +98,7 @@ export default function RandomRoom({back}:{back:()=>void}){
    try{
      const enabled=await sound.record(frame=>{
        const ws=socket.current
-       if(round!==turn.current||ws?.readyState!==WebSocket.OPEN||ws.bufferedAmount>16000)return
+       if(round!==turn.current||ws?.readyState!==WebSocket.OPEN||ws.bufferedAmount>1440)return
        const packet=new Uint8Array(frame.byteLength+4)
        new DataView(packet.buffer).setUint32(0,round,true)
        packet.set(new Uint8Array(frame),4);ws.send(packet)

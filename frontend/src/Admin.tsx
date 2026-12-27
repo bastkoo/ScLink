@@ -47,7 +47,7 @@ const statuses:Record<string,string>={draft:'Bản nháp',open:'Đã mở',ongoi
 const isAdmin=(name:string)=>['admin','super_admin'].includes(name)
 const fields=(form:HTMLFormElement)=>Object.fromEntries(new FormData(form))
 const userStatus={active:'Hoạt động',locked:'Đã khóa',banned:'Đã cấm'}
-const roleLabels:Record<string,string>={super_admin:'Quản trị cao nhất',admin:'Quản trị viên',student:'Học sinh',moderator:'Kiểm duyệt viên',competition_creator:'Tạo cuộc thi',sch_manager:'Quản lý Sch'}
+const roleLabels:Record<string,string>={wolf_observer:'Giám sát Ma Sói',super_admin:'Quản trị cao nhất',admin:'Quản trị viên',student:'Học sinh',moderator:'Kiểm duyệt viên',competition_creator:'Tạo cuộc thi',sch_manager:'Quản lý Sch'}
 function Accounts({data,save,search}:{data:Data;save:Save;search:(params:string)=>void}){
  const [q,setQ]=useState('')
  const [status,setStatus]=useState('')
@@ -110,8 +110,9 @@ function Accounts({data,save,search}:{data:Data;save:Save;search:(params:string)
        {m.status==='active'&&<a href={'/trang-ca-nhan/'+m.id}>Xem trang cá nhân ↗</a>}
        {locked?<p>{m.id===data.self?'Bạn không thể tự đổi vai trò hoặc trạng thái của mình.':'Chỉ quản trị viên cao nhất có thể thay đổi tài khoản này.'}</p>:<>
         <label>Trạng thái tài khoản<select name="status" defaultValue={m.status}><option value="active">Hoạt động</option><option value="locked">Khóa</option><option value="banned">Cấm</option></select></label>
-        {data.rights.includes('roles.manage')&&<fieldset><legend>Vai trò được cấp</legend><div className="grants">{data.roles.map(r=><label key={r.id}>
-          <input type="checkbox" name="role" defaultChecked={assigned.includes(r)} disabled={!data.root&&isAdmin(r.name)} value={r.id}/>{roleLabels[r.name]??r.name}
+        {data.rights.includes('roles.manage')&&<fieldset><legend>Vai trò được cấp</legend><div className="grants">{data.roles.filter(r=>data.root||r.name!=='wolf_observer'||assigned.includes(r)).map(r=><label key={r.id}>
+          {!data.root&&r.name==='wolf_observer'&&<input type="hidden" name="role" value={r.id}/>}
+          <input type="checkbox" name="role" defaultChecked={assigned.includes(r)} disabled={!data.root&&(isAdmin(r.name)||r.name==='wolf_observer')} value={r.id}/>{roleLabels[r.name]??r.name}
         </label>)}</div></fieldset>}
         <div className="adminRow"><button className="primary">Lưu thay đổi</button><button type="button" onClick={()=>setEditing(0)}>Hủy</button></div>
        </>}
@@ -132,7 +133,7 @@ function Roles({data,save}:{data:Data;save:Save}){
  }}>
   <p>Chỉ admin và super_admin được đăng, duyệt Confession và quản lý vai trò. Chỉ super_admin được cấp hai vai trò này.</p>
   <label>Vai trò<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Tạo vai trò mới</option>
-    {data.roles.filter(r=>!isAdmin(r.name)).map(r=><option key={r.id}>{r.name}</option>)}</select></label>
+    {data.roles.filter(r=>!isAdmin(r.name)&&r.name!=='wolf_observer').map(r=><option key={r.id}>{r.name}</option>)}</select></label>
   {!role&&<label>Tên vai trò<input name="name" required pattern="[a-zA-Z0-9_]+" maxLength={50} placeholder="Ví dụ: bien_tap_vien"/></label>}
   <div className="grants" key={selected+JSON.stringify(role?.permissions)}>{data.permissions.map(p=><label key={p.id}>
    <input type="checkbox" name="permission" value={p.id} defaultChecked={role?.permissions.some(v=>v.id===p.id)}/>{rights[p.name]}
