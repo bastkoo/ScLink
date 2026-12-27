@@ -141,3 +141,13 @@
  @keyframes clubWrite{0%,30%,60%,100%{transform:translate(0,0)}15%,45%{transform:translate(5px,-3px)}}
  @keyframes clubTalk{0%,8%,95%,100%{opacity:0;transform:scale(.75)}20%,80%{opacity:1;transform:scale(1)}}
 }
+
+.storyTools,.storyResponse{display:flex;align-items:center;gap:10px;margin-top:16px}
+.storyTools{flex-wrap:wrap;border-top:1px solid #dbe7f7;padding-top:12px;font-size:14px}
+.storyTools strong{margin-right:auto}
+.storyTools button{color:#1554b2;background:#eff6ff;border-radius:10px;padding:9px 12px}
+.storyTools button:last-child{background:#fff1f2;color:#b42342}
+.storyReply{margin-top:10px;background:#f3f7fe;padding:10px 14px;border-radius:14px;overflow-wrap:anywhere}
+.storyReply a{color:#16488f;font-weight:700}
+.storyReply div{white-space:pre-wrap}
+.storyResponse textarea{flex:1;min-width:0;border:1px solid #c6daf5;border-radius:12px;padding:10px;resize:vertical;font:inherit}

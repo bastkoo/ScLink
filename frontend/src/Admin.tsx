@@ -1,7 +1,7 @@
 import {UserError} from './uiError'
 import {thumbnail} from './thumbnail'
 import {roomSizes} from './roomSizes'
-import {CupFields,RoomFields,type CupInfo} from './CupArt'
+import {RuleField,CupFields,RoomFields,type CupInfo} from './CupArt'
 import {SeasonSettings,type Effect} from './Season'
 import {successToast,errorToast} from './feedback'
 import Reports from './Reports'
@@ -33,7 +33,7 @@ type Data={
  reviews:{id:number;content:string;images:string[]}[]
  pets:PetType[]
  missions:{id:number;title:string;action_type:string;target_count:number;is_active:boolean}[]
- competitions:{format?:string;season?:string;question_count:number;id:number;title:string;status:string;start_at:string;end_at:string|null}[]
+ next_cup_season?:number;competitions:{format?:string;season?:string;question_count:number;id:number;title:string;status:string;start_at:string;end_at:string|null}[]
 }
 type Save=(path:string,body:Record<string,unknown>|FormData,notice?:string,reportInEditor?:boolean)=>Promise<boolean>
 const panels=[
@@ -294,7 +294,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
       <div><dt>Số câu đã lưu</dt><dd>{exam.questions.length} / 100</dd></div>
       <div><dt>Tổng điểm</dt><dd>{points}</dd></div>
       <div><dt>Thời lượng</dt><dd>{cup?contest.cup_minutes+' phút':exam.questions.reduce((n,q)=>n+q.time_seconds,0)+' giây'}</dd></div>
-      <div><dt>Số người tối đa</dt><dd>{contest.max_participants}</dd></div>
+      <div><dt>Giới hạn tham gia</dt><dd>{cup?"Không giới hạn":contest.max_participants}</dd></div>
     </dl>
     <p>Bắt đầu · {local(contest.start_at)}<br/>Kết thúc · {contest.end_at?local(contest.end_at):'Tự tính khi thêm câu hỏi'}</p>
     <h3>Đi đến câu hỏi</h3>
@@ -315,7 +315,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
 
    <fieldset disabled={busy}>
    {contest.status!=='draft'&&<p>Admin và Super Admin có thể sửa đề đã mở. Các phòng đang thi và kết quả đã ghi nhận được giữ nguyên.</p>}
-   {(!contest.cup_started||!contest.prizes_locked&&contest.status!=='cancelled')&&<details><summary>{contest.cup_started?'Điều chỉnh thời lượng và số người mỗi vòng':cup?'Thông tin và lịch thi · Cúp, giải thưởng và thể lệ':'Thông tin và lịch thi'}</summary>
+   {(!contest.cup_started||!contest.prizes_locked&&contest.status!=='cancelled')&&<details><summary>{contest.cup_started?'Điều chỉnh thời lượng, số người và thể lệ':cup?'Thông tin và lịch thi · Cúp, giải thưởng và thể lệ' :'Thông tin, lịch thi và thể lệ'}</summary>
      <form key={'settings'+version} onSubmit={async e=>{
        e.preventDefault()
        if(await save(path+'/settings',new FormData(e.currentTarget),'Đã cập nhật lịch và thông tin.'))reload(n=>n+1)
@@ -325,10 +325,11 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
        <label>Mô tả<textarea name="description" defaultValue={contest.description??''}/></label>
        <div className="adminCols">
          <label>Bắt đầu<input type="datetime-local" required name="start_at" defaultValue={dateValue(contest.start_at)}/></label>
-         <label>Số người tối đa<input type="number" min={cup?2:1} max="100000" name="max_participants" required defaultValue={contest.max_participants}/></label>
+         {!cup&&<label>Số người tối đa<input type="number" min={1} max="100000" name="max_participants" required defaultValue={contest.max_participants}/></label>}
        </div>
        {cup&&<CupFields race={contest}/>}
        </>}
+       <RuleField cup={cup} race={contest}/>
        <button className="primary">Lưu thông tin</button>
      </form>
    </details>}
@@ -393,9 +394,10 @@ function Competitions({data,save}:{data:Data;save:Save}){
    <label>Mô tả<textarea name="description"/></label>
    <div className="adminCols">
     <label>Bắt đầu (giờ Việt Nam)<input required type="datetime-local" name="start_at"/></label>
-    <label>Số người tối đa<input name="max_participants" type="number" required min={format==='cup'?2:1} defaultValue="100"/></label>
+    {format!=='cup'&&<label>Số người tối đa<input name="max_participants" type="number" required min={1} max={100000} defaultValue="100"/></label>}
    </div>
-   {format==='cup'?<CupFields/>:<><Medals/><ContestPrizes/></>}
+   <RuleField key={format} cup={format==='cup'}/>
+   {format==='cup'?<CupFields season={data.next_cup_season}/>:<><Medals/><ContestPrizes/></>}
    <button className="primary">Tạo cuộc thi</button>
  </form></details>}
  <h3>Danh sách cuộc thi</h3>

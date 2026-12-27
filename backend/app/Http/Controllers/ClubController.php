@@ -59,10 +59,15 @@ class ClubController extends Controller
                 ->get(['m.seat', 'm.deputy', 'u.id', 'u.username', 'p.avatar', 'p.full_name']);
             $out['pending'] = $uid ? DB::table('club_pending')->where(['club_id' => $id, 'user_id' => $uid])->value('kind') : null;
             $out['posts'] = DB::table('club_posts as p')->join('users as u', 'u.id', '=', 'p.user_id')
-                ->where('p.club_id', $id)->orderByDesc('p.id')->paginate(10, ['p.*', 'u.username']);
+                ->where('p.club_id', $id)->whereNull('p.deleted_at')->orderByDesc('p.id')->paginate(10, ['p.*', 'u.username']);
             $images = DB::table('club_post_images')->whereIn('post_id', $out['posts']->getCollection()->pluck('id'))
                 ->orderBy('id')->get()->groupBy('post_id');
-            $out['posts']->through(function ($post) use ($images) {
+            $comments = DB::table('club_comments as c')->join('users as u', 'u.id', '=', 'c.user_id')
+                ->leftJoin('user_profiles as p', 'p.user_id', '=', 'c.user_id')
+                ->whereIn('c.post_id', $out['posts']->getCollection()->pluck('id'))
+                ->orderBy('c.id')->get(['c.*', 'u.username', 'p.full_name'])->groupBy('post_id');
+            $out['posts']->through(function ($post) use ($images, $comments) {
+                $post->comments = $comments->get($post->id, collect())->all();
                 $post->images = $images->get($post->id, collect())->pluck('image_url')->all();
 
                 return $post;
@@ -189,14 +194,33 @@ class ClubController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    private function story(int $club, int $post): object
+    {
+        return DB::table('club_posts')->where(['id' => $post, 'club_id' => $club])->whereNull('deleted_at')->firstOrFail();
+    }
+
+    private function authorizeStory(?object $member, int $uid, object $post): void
+    {
+        abort_unless($post->user_id === $uid || $member?->seat === 1 || $member?->deputy, 403);
+    }
+
     private function publish(Request $request, int $id, FeedImages $cloud)
     {
         $uid = $request->user()->id;
         $logo = $request->input('action') === 'logo';
         $rule = 'required|file|image|mimes:jpg,jpeg,png,webp|max:2048|dimensions:max_width=6000,max_height=6000';
         $request->validate($logo ? ['logo' => $rule] : ['images' => 'sometimes|array|max:4', 'images.*' => $rule, 'content' => 'required|string|max:10000']);
-        $check = function ($club) use ($uid, $id, $logo) {
+        $editing = $request->input('action') === 'edit_post';
+        if ($editing) {
+            $request->validate(['post_id' => 'required|integer|min:1', 'remove' => 'sometimes|array|max:4', 'remove.*' => 'string']);
+        }
+        $check = function ($club) use ($uid, $id, $logo, $editing, $request) {
             $member = $this->members($id)->where('user_id', $uid)->first();
+            if ($editing) {
+                $this->authorizeStory($member, $uid, $this->story($id, $request->integer('post_id')));
+
+                return;
+            }
             abort_unless($member && ($member->seat === 1 || $member->deputy), 403);
             if ($logo) {
                 $this->check($club->logo === null, 'Chỉ được thay logo sau khi BQL gỡ ảnh cũ.');
@@ -204,20 +228,33 @@ class ClubController extends Controller
         };
         $check(DB::table('clubs')->where('id', $id)->firstOrFail());
         $uploads = $logo ? [$request->file('logo')] : $request->file('images', []);
-        $this->check($logo || $uploads || $request->content !== 'SL1:[]', 'Hãy nhập nội dung hoặc chọn ảnh.');
+        $this->check($editing || $logo || $uploads || $request->content !== 'SL1:[]', 'Hãy nhập nội dung hoặc chọn ảnh.');
         $files = [];
         try {
             foreach ($uploads as $upload) {
                 $files[] = $cloud->upload($upload->getRealPath());
             }
-            DB::transaction(function () use ($check, $id, $uid, $files, $logo, $request) {
+            $removed = [];
+            DB::transaction(function () use ($check, $id, $uid, $files, $logo, $request, $editing, &$removed) {
                 $check(DB::table('clubs')->where('id', $id)->lockForUpdate()->firstOrFail());
                 if ($logo) {
                     DB::table('clubs')->where('id', $id)->update(['logo' => $files[0]]);
 
                     return;
                 }
-                $post = DB::table('club_posts')->insertGetId(['club_id' => $id, 'user_id' => $uid, 'content' => $request->content]);
+                if ($editing) {
+                    $post = $request->integer('post_id');
+                    $images = DB::table('club_post_images')->where('post_id', $post);
+                    $drop = (clone $images)->whereIn('image_url', $request->input('remove', []));
+                    $removed = $drop->pluck('image_url')->all();
+                    $drop->delete();
+                    $count = $images->count() + count($files);
+                    $this->check($count <= 4, 'Mỗi bài được đính kèm tối đa 4 ảnh.');
+                    $this->check($count || $request->content !== 'SL1:[]', 'Hãy nhập nội dung hoặc chọn ảnh.');
+                    DB::table('club_posts')->where('id', $post)->update(['content' => $request->content, 'edited_at' => now()]);
+                } else {
+                    $post = DB::table('club_posts')->insertGetId(['club_id' => $id, 'user_id' => $uid, 'content' => $request->content]);
+                }
                 foreach ($files as $file) {
                     DB::table('club_post_images')->insert(['post_id' => $post, 'image_url' => $file]);
                 }
@@ -227,6 +264,9 @@ class ClubController extends Controller
                 $cloud->discard($file);
             }
             throw $e;
+        }
+        foreach ($removed as $file) {
+            $cloud->discard($file);
         }
 
         return response()->json(['ok' => true]);
@@ -238,7 +278,25 @@ class ClubController extends Controller
         if (in_array($action, ['dissolve', 'remove_logo'], true)) {
             return $this->moderate($request, $id, $cloud);
         }
-        if (in_array($action, ['post', 'logo'], true)) {
+        if (in_array($action, ['delete_post', 'comment'], true)) {
+            $request->validate(['post_id' => 'required|integer|min:1', 'content' => 'required_if:action,comment|string|max:2000']);
+            DB::transaction(function () use ($request, $id, $action) {
+                DB::table('clubs')->where('id', $id)->lockForUpdate()->firstOrFail();
+                $uid = $request->user()->id;
+                $member = $this->members($id)->where('user_id', $uid)->first();
+                $post = $this->story($id, $request->integer('post_id'));
+                if ($action === 'delete_post') {
+                    $this->authorizeStory($member, $uid, $post);
+                    DB::table('club_posts')->where('id', $post->id)->update(['deleted_at' => now()]);
+                } else {
+                    abort_unless($member, 403);
+                    DB::table('club_comments')->insert(['post_id' => $post->id, 'user_id' => $uid, 'content' => $request->input('content')]);
+                }
+            });
+
+            return response()->json(['ok' => true]);
+        }
+        if (in_array($action, ['post', 'edit_post', 'logo'], true)) {
             return $this->publish($request, $id, $cloud);
         }
         $request->validate(['action' => 'required|in:join,decline,invite,approve,reject,promote,demote,leave,remove,gift,approval',

@@ -52,6 +52,7 @@ class ProfileController extends Controller
         $user->load('points');
 
         return response()->json([
+            'friends' => FriendController::summary($user->id, $request->user()?->id),
             'pet' => \App\Services\PetCare::publicPet($user->id),
             'birthdayToday' => $user->profile?->celebratesToday() ?? false,
             'username' => $user->username,
@@ -84,6 +85,7 @@ class ProfileController extends Controller
         $user->load('points');
 
         return response()->json([
+            'friends' => FriendController::summary($user->id, $request->user()?->id),
             'pet' => \App\Services\PetCare::publicPet($user->id),
             'birthdayToday' => $user->profile?->celebratesToday() ?? false,
             'username' => $user->username,

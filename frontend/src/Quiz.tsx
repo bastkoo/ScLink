@@ -1,3 +1,4 @@
+import {Rules} from './CupArt'
 import {thumbnail} from './thumbnail'
 import { useExamProtection } from './useExamProtection'
 import {errorToast} from './feedback'
@@ -17,7 +18,7 @@ const clock=(s:number)=>{
 
 const boardInterval=60_000
 type Player=Pick<Row,"user_id"|"name"|"avatar"|"mine">
-type Board={players?:Player[];occupied:number;capacity:number;signedIn:boolean;open:boolean;end:string;serverTime:number;upcoming:boolean;registered:boolean;start:string;description:string|null;rows:Row[];title:string;ended:boolean}
+type Board={rules_text?:string|null;players?:Player[];occupied:number;capacity:number;signedIn:boolean;open:boolean;end:string;serverTime:number;upcoming:boolean;registered:boolean;start:string;description:string|null;rows:Row[];title:string;ended:boolean}
 function useBoard(id:number,refresh=false,once=false){
  const [data,setData]=useState<Board>()
  const [error,setError]=useState('')
@@ -166,7 +167,7 @@ function Registration({id,data,refresh,more}:{id:number;data:Board;refresh:()=>v
    <header className="quizWelcome">
      <div className="quizIntro">
        <div className="quizKind"><Trophy size={17}/> Cuộc thi vui</div>
-       <h1>{data.title}</h1>
+       <h1>{data.title} <Rules quiz={data}/></h1>
        {data.description&&<p>{data.description}</p>}
      </div>
      <Waiting data={data}/>

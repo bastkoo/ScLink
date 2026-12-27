@@ -11,6 +11,8 @@ import {PartyHat} from './Birthday'
 import Loading from './Loading'
 
 const events={
+  friend_request:'đã gửi lời mời kết bạn',
+  friend_accept:'đã chấp nhận lời mời kết bạn của bạn',
   club_invite:'đã mời bạn tham gia CLB',
   mention:'đã nhắc đến bạn',
   reply:'đã trả lời bình luận của bạn',
@@ -20,7 +22,7 @@ const events={
   warning:'Hệ thống phát hiện bạn đã vi phạm quy tắc cộng đồng vui lòng không tái phạm!',
   badge:'Bạn nhận được huy hiệu'
 }
-type Notice={club_id?:number;is_read:boolean;event:number;actor:string;comment_id:number|null;kind:keyof typeof events;happened:string;channel:string;post_id:number;badge:string}
+type Notice={friend_id?:number;club_id?:number;is_read:boolean;event:number;actor:string;comment_id:number|null;kind:keyof typeof events;happened:string;channel:string;post_id:number;badge:string}
 type Inbox={notificationUnread:number;more:boolean;unread:number;notifications:Notice[]}
 
 export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void;pending:boolean}){
@@ -160,11 +162,11 @@ export default function Toolbar({user,logout,pending}:{user:User;logout:()=>void
      {error?<p role="alert">{error}</p>:!inbox?<Loading/>:!inbox.notifications.length?<p>Chưa có thông báo mới.</p>:
      inbox.notifications.map(notice=>{
        const tab=types.indexOf(notice.channel)
-       const href=notice.club_id?'/clb/'+notice.club_id:notice.post_id?paths[tab]+'/'+notice.post_id+(notice.comment_id?'?comment='+notice.comment_id:''):'/trang-ca-nhan'
+       const href=notice.friend_id?'/trang-ca-nhan/'+notice.friend_id:notice.club_id?'/clb/'+notice.club_id:notice.post_id?paths[tab]+'/'+notice.post_id+(notice.comment_id?'?comment='+notice.comment_id:''):'/trang-ca-nhan'
        return <a key={key(notice)} href={href} className={(notice.is_read?'':'newNotice')+(notice.kind==='warning'?' systemWarning':'')} onClick={e=>{
            if(!notice.is_read&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey){e.preventDefault();void markRead(notice,href)}
          }}>
-         {notice.kind==='warning'?<><b>Cảnh cáo lần {notice.badge}</b><br/>{events.warning}</>:<>{notice.kind!=='badge'&&<b>{notice.actor} </b>}{events[notice.kind]}{notice.kind==='mention'&&(notice.comment_id?' trong bình luận':' trong bài viết')} · {notice.badge||sections[tab]}</>}
+         {notice.kind==='warning'?<><b>Cảnh cáo lần {notice.badge}</b><br/>{events.warning}</>:<>{notice.kind!=='badge'&&<b>{notice.actor} </b>}{events[notice.kind]}{notice.kind==='mention'&&(notice.comment_id?' trong bình luận':' trong bài viết')}{!notice.friend_id&&' · '+(notice.badge||sections[tab])}</>}
          <small>{new Date(notice.happened.replace(' ','T')+'Z').toLocaleString('vi-VN')}</small>
        </a>
      })}

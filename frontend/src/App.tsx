@@ -8,6 +8,7 @@ import {sections, paths} from './navigation'
 import {PageHeader} from './Shared'
 import './home.css'
 
+const Games=lazy(()=>import('./Games'))
 const Arena=lazy(()=>import('./Arena'))
 const Quiz=lazy(()=>import('./Quiz'))
 const ClubAdmin=lazy(()=>import('./ClubAdmin'))
@@ -21,7 +22,7 @@ const ProfilePage=lazy(()=>import('./ProfilePage'))
 const Community = lazy(() => import('./Community'))
 export default function App(){
  const route=useNavigation()
- return <><Page key={route}/><Footer/></>
+ return <><Page key={route}/>{!/^\/giai-tri\/\d+\/?$/.test(location.pathname)&&<Footer/>}</>
 }
 
 function Page(){
@@ -36,13 +37,15 @@ const questionId=channel>=1&&channel<=3?(path.slice(paths[channel].length).match
  (path===paths[channel]?new URLSearchParams(location.search).get('post')?.match(/^[1-9]\d{0,17}$/)?.[0]:undefined)):undefined
 const page=(path==='/cong-dong') ? 2 : paths.indexOf(path)
 const club=path.match(/^\/clb(?:\/([1-9]\d*))?$/)
-const personal=arena?'Đấu trường Tri thức':path==='/quan-ly/clb'?'Quản lý CLB':club?'Câu lạc bộ':path==='/pomodoro'?'Pomodoro':path==='/thu-cung'?'Thú cưng':exam?(exam[2]==='thi'?'Phòng thi':'Chi tiết cuộc thi'):contestSettings?'Cài đặt cuộc thi':path==='/thong-bao'?'Tất cả thông báo':announcement?'Thông báo':path==='/quan-ly'?'Quản lý':path==='/tai-khoan'?'Thông tin tài khoản':path==='/trang-ca-nhan'||member?'Trang cá nhân':null
+const game=path.match(/^\/giai-tri(?:\/([1-9]\d*))?$/)
+const personal=game?'Giải trí':arena?'Đấu trường Tri thức':path==='/quan-ly/clb'?'Quản lý CLB':club?'Câu lạc bộ':path==='/pomodoro'?'Pomodoro':path==='/thu-cung'?'Thú cưng':exam?(exam[2]==='thi'?'Phòng thi':'Chi tiết cuộc thi'):contestSettings?'Cài đặt cuộc thi':path==='/thong-bao'?'Tất cả thông báo':announcement?'Thông báo':path==='/quan-ly'?'Quản lý':path==='/tai-khoan'?'Thông tin tài khoản':path==='/trang-ca-nhan'||member?'Trang cá nhân':null
 const title=(questionId?(channel===1?'Chi tiết câu hỏi':'Chi tiết bài viết'):personal ?? sections[page] ?? (path==='/'?'Trang chủ':'Không tìm thấy trang'))+' · SchoLink'
 useEffect(()=>{document.title=title},[title])
 
 
 
  if(path==='/quan-ly/clb')return <><PageHeader/><Suspense fallback={<Loading/>}><ClubAdmin/></Suspense></>
+ if(game)return <>{!game[1]&&<PageHeader/>}<Suspense fallback={<Loading/>}><Games id={Number(game[1])}/></Suspense></>
  if(club)return <><PageHeader/><Suspense fallback={<Loading/>}><Clubs id={Number(club[1])||undefined}/></Suspense></>
  if(path==='/pomodoro')return <><PageHeader/><Suspense fallback={<Loading/>}><Pomodoro/></Suspense></>
  if(arena)return <><PageHeader/><Suspense fallback={<Loading/>}><Arena id={Number(arena)}/></Suspense></>

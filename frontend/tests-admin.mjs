@@ -18,7 +18,7 @@ test('admin tabs, forms and staged publishing',async t=>{
  t.after(async()=>{await act(()=>root.unmount());dom.window.close()})
  const {default:Admin}=await vite.ssrLoadModule('/src/Admin.tsx')
  const rights=['appearance.manage','users.lock','roles.manage','announcements.publish','competition.create','competition.manage','missions.manage','confessions.publish']
- const data={self:1,root:true,rights,totals:{active:1},accounts:{total:1,current_page:1,last_page:1,data:[{id:2,username:'Test',user_roles:[],status:'active'}]},roles:[],permissions:[],missions:[],reviews:[1,2].map(id=>({id,images:[],content:'Post '+id})),competitions:[]}
+ const data={next_cup_season:7,self:1,root:true,rights,totals:{active:1},accounts:{total:1,current_page:1,last_page:1,data:[{id:2,username:'Test',user_roles:[],status:'active'}]},roles:[],permissions:[],missions:[],reviews:[1,2].map(id=>({id,images:[],content:'Post '+id})),competitions:[]}
  let settingsReads=0
  const sent=[]
  globalThis.fetch=async (url,{method,body})=>{
@@ -68,7 +68,11 @@ test('admin tabs, forms and staged publishing',async t=>{
  assert.equal(document.querySelectorAll('input[type=file]').length,3)
  const format=one('select[name=format]')
  const chooseFormat=async value=>act(()=>{format.value=value;format.dispatchEvent(new window.Event('change',{bubbles:true}))})
+ assert.match(one('[name=rules_text]').value,/Đăng ký trước/)
  await chooseFormat('cup')
+ assert.equal(document.querySelector('[name=max_participants]'),null)
+ assert.equal(one('[name=season]').value,'7')
+ assert.match(one('[name=rules_text]').value,/Nhấn Sẵn sàng/)
  assert.equal(document.querySelectorAll('[name=trophy]').length,10)
  assert.equal(one('[name=cup_minutes]').value,'60')
  assert.equal(document.querySelectorAll('.cupSizes input').length,3)

@@ -60,7 +60,7 @@ export async function api<T>(path: string, method = 'GET', body?: FormData|Recor
   }
   if(response.ok&&method!=='GET')written(path)
   if (response.ok&&((method==='POST'&&/^posts(\/\d+\/comments)?$/.test(path))||(method==='PUT'&&path.endsWith('/like'))))window.dispatchEvent(new Event('daily-refresh'))
-  if(response.status===401&&(path==='posts'||path==='confessions'||/^posts\/\d+\/comments$/.test(path))&&method==='POST')window.dispatchEvent(new Event('scholink-login'))
+  if(response.status===401&&(path==='posts'||/^posts\/\d+\/comments$/.test(path))&&method==='POST')window.dispatchEvent(new Event('scholink-login'))
   if(response.status===419)token=''
   if(!response.ok)throw await responseError(response,path)
   return response.json()

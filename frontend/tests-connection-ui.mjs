@@ -25,10 +25,14 @@ test('chat block controls and named waiting room',async t=>{
  const root=createRoot(document.getElementById('root'))
  t.after(async()=>{await act(()=>root.unmount());window.close()})
  let heartbeat=false
- let blocked=false
+ let blocked=false,game
  window.confirm=()=>true
  globalThis.fetch=async(url,init)=>{
    if(url.endsWith('auth/session'))return Response.json({csrf:'token'})
+   if(url.endsWith('/messages/to/3')){
+     game=JSON.parse(init.body).game
+     return Response.json({game_id:7,sent:true})
+   }
    if(url.endsWith('/block')){
      blocked=init.method==='PUT'
      return Response.json({blocked})
@@ -37,7 +41,7 @@ test('chat block controls and named waiting room',async t=>{
      heartbeat=init.headers['X-Presence-Heartbeat']==='1'
      return Response.json(blocked?[]:[3])
    }
-   if(url.endsWith('/chats/3'))return Response.json({peer:{id:3,username:'Test',blocked,restricted:blocked},items:[],more:false})
+   if(url.endsWith('/chats/3'))return Response.json({peer:{id:3,username:'Test',blocked,restricted:blocked},items:game?[{id:1,game_id:7,kind:game,game_status:'waiting',created_at:new Date().toISOString(),sender_id:1,content:'Cờ vua'}]:[],more:false})
    return Response.json([])
  }
  const {default:Chat}=await vite.ssrLoadModule('/src/Chat.tsx')
@@ -56,6 +60,10 @@ test('chat block controls and named waiting room',async t=>{
  assert.ok(one('.chatRoom header .activeDot'),'Presence must work while the socket is closed')
  ws.readyState=1
  assert.equal(one('.chatRoom header .activeLabel').textContent,'Đang hoạt động')
+ await click('[aria-label="Mời bạn chơi game"]')
+ await click('.chatTray.games button')
+ assert.equal(game,'chess')
+ assert.equal(one('.matchInvite').pathname,'/giai-tri/7')
  assert.equal(one('.peerMenu').open,false)
  await click('.peerMenu summary')
  assert.ok(one('.peerMenu').open)
