@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8c541654224cbbe6a91a4546ead31aaa",
+    "content-hash": "bea0feaf8d9752b0e04da62c2482a719",
     "packages": [
         {
             "name": "brick/math",
@@ -2658,6 +2658,72 @@
                 }
             ],
             "time": "2026-11-07T03:57:16+00:00"
+        },
+        {
+            "name": "p-chess/chess",
+            "version": "v1.3.2",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/p-chess/chess.git",
+                "reference": "427d4872b12ea12cec21d7e27f388433a7cc7ad2"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/p-chess/chess/zipball/427d4872b12ea12cec21d7e27f388433a7cc7ad2",
+                "reference": "427d4872b12ea12cec21d7e27f388433a7cc7ad2",
+                "shasum": ""
+            },
+            "require": {
+                "ext-ctype": "*",
+                "php": "^8.1"
+            },
+            "require-dev": {
+                "ergebnis/phpunit-slow-test-detector": "^2.29",
+                "friendsofphp/php-cs-fixer": "^3.95",
+                "imagine/imagine": "^1.5",
+                "phpbench/phpbench": "^1.4",
+                "phpstan/phpstan": "^2.1",
+                "phpstan/phpstan-strict-rules": "^2.0",
+                "phpunit/phpunit": "^10.5 || ^11.5 || ^12.5 || ^13.5"
+            },
+            "suggest": {
+                "imagine/imagine": "To generate board images."
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "1.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "PChess\\Chess\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "ryan hs",
+                    "email": "mr.ryansilalahi@gmail.com"
+                },
+                {
+                    "name": "Arkadiusz Kondas",
+                    "email": "arkadiusz.kondas@gmail.com"
+                },
+                {
+                    "name": "Massimiliano Arione",
+                    "email": "garakkio@gmail.com"
+                }
+            ],
+            "description": "A PHP chess library that is used for chess move generation/validation, piece placement/movement, and check/checkmate/stalemate detection",
+            "support": {
+                "issues": "https://github.com/p-chess/chess/issues",
+                "source": "https://github.com/p-chess/chess/tree/v1.3.2"
+            },
+            "time": "2026-12-26T13:07:00+00:00"
         },
         {
             "name": "phpoption/phpoption",

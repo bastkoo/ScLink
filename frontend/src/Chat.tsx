@@ -1,9 +1,11 @@
+import {wolfMin} from './wolfConfig'
+import GameTime from './GameTime'
 import {Presence} from './Presence'
 import {thumbnail} from './thumbnail'
 import {successToast,errorToast} from './feedback'
 import RoleLabel from './RoleLabel'
 import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from 'react'
-import {Ellipsis,ArrowLeft,MessageCircle,Search,Send,Smile,Sticker,X} from 'lucide-react'
+import {Gamepad2,Ellipsis,ArrowLeft,MessageCircle,Search,Send,Smile,Sticker,X} from 'lucide-react'
 import {api,message} from './feedApi'
 import {connected,sendChat} from './live'
 import RandomRoom from './RandomRoom'
@@ -11,7 +13,7 @@ import Loading from './Loading'
 import './chat.css'
 
 type Peer={online?:boolean;club_id?:number;me?:number;chat_read?:number;role_label?:string|null;blocked?:boolean;restricted?:boolean;id:number;username:string;full_name:string|null;avatar:string|null;unread?:number;content?:string;created_at?:string;sender_id?:number}
-type Line={author?:string;seen:boolean;id:number;sender_id:number;content:string|null;created_at:string}
+type Line={wolf_id?:number;minutes?:number;game_id?:number;game_status?:string;kind?:string;author?:string;seen:boolean;id:number;sender_id:number;content:string|null;created_at:string}
 type History={members?:Peer[];peer:Peer;items:Line[];more:boolean}
 const stickers=[
  ['Đỉnh quá!','#ffdb72','★'],['Cố lên!','#ffac91','⚡'],['Cảm ơn nha','#f6acd1','♥'],
@@ -51,9 +53,29 @@ function timeGroups(lines:Line[]){
 const time=(date:string)=>localDate(date).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})
 function Composer({to}:{to:number}){
  const [draft,setDraft]=useState('')
+ const [minutes,setMinutes]=useState(10)
  const [tray,setTray]=useState('')
  const [busy,setBusy]=useState(false)
  const input=useRef<HTMLTextAreaElement>(null)
+ async function inviteClub(){
+   if(busy||!window.confirm('Tạo phòng Ma Sói và gửi lời mời vào nhóm CLB?'))return
+   setBusy(true)
+   try{
+     const room=await api<{id:number}>('me/wolf','POST',{action:'create',club:true})
+     location.assign('/giai-tri/ma-soi/'+room.id)
+   }catch(e){errorToast(message(e))}
+   finally{setBusy(false)}
+ }
+ async function invite(game:string){
+   if(busy)return
+   setBusy(true)
+   try{
+     await api('me/messages/to/'+to,'POST',{game,minutes})
+     setTray('')
+     window.dispatchEvent(new Event('chat-update'))
+   }catch(e){errorToast(message(e))}
+   finally{setBusy(false)}
+ }
  async function send(text:string,sticker=false){
    if(!text.trim()||busy)return
    setBusy(true)
@@ -73,7 +95,7 @@ function Composer({to}:{to:number}){
  return <form className="chatWrite" onSubmit={submit} onKeyDown={e=>{if(e.key==='Escape')setTray('')}}>
 
    {tray&&<div className={'chatTray '+tray}>
-     {tray==='emoji'?emoji.map(icon=><button type="button" disabled={busy} key={icon} onClick={()=>{
+     {tray==='games'?<><GameTime minutes={minutes} onChange={setMinutes} disabled={busy}/><button type="button" disabled={busy} onClick={()=>invite('chess')}>♞ Cờ vua</button><button type="button" disabled={busy} onClick={()=>invite('caro')}>×○ Caro</button></>:tray==='emoji'?emoji.map(icon=><button type="button" disabled={busy} key={icon} onClick={()=>{
        const el=input.current
        if(!el)return
        const start=el.selectionStart
@@ -85,6 +107,8 @@ function Composer({to}:{to:number}){
    </div>}
    <div>
      <button type="button" aria-label="Biểu tượng cảm xúc" aria-expanded={tray==='emoji'} onClick={()=>setTray(tray==='emoji'?'':'emoji')}><Smile/></button>
+     {to< -1&&<button type="button" title="Mời CLB chơi Ma Sói" aria-label="Mời CLB chơi Ma Sói" disabled={busy} onClick={inviteClub}><Gamepad2/></button>}
+     {to>0&&<button type="button" title="Mời bạn chơi game" aria-label="Mời bạn chơi game" aria-expanded={tray==='games'} onClick={()=>setTray(tray==='games'?'':'games')}><Gamepad2/></button>}
      <button type="button" aria-label="Nhãn dán" aria-expanded={tray==='stickers'} onClick={()=>setTray(tray==='stickers'?'':'stickers')}><Sticker/></button>
      <textarea ref={input} rows={1} aria-label="Tin nhắn" placeholder="Viết tin nhắn…" value={draft} disabled={busy} maxLength={3000} onChange={e=>setDraft(e.target.value)}
        onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send(draft)}}}/>
@@ -135,7 +159,7 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
          if(!prev.length||!data.items.some(m=>m.id===prev.at(-1)?.id))return data.items
          const seen=data.items.filter(m=>m.sender_id!==id&&m.seen).at(-1)
          const updated=seen?prev.map(m=>m.sender_id!==id&&m.id<=seen.id?{...m,seen:true}:m):prev
-         return [...updated,...data.items.filter(m=>m.id>prev.at(-1)!.id)]
+         return [...updated.map(m=>m.game_id?data.items.find(v=>v.id===m.id)??m:m),...data.items.filter(m=>m.id>prev.at(-1)!.id)]
        })
        if(follow)requestAnimationFrame(()=>{const el=scroll.current;if(el)el.scrollTop=el.scrollHeight})
        const incoming=data.items.filter(m=>group?m.sender_id!==data.peer.me:m.sender_id===id).at(-1)
@@ -228,7 +252,12 @@ function Room({id,back,live}:{id:number;back:()=>void;live:boolean}){
          <div title={at.toLocaleString('vi-VN')} className={'chatLine'+(own?' mine':'')}>
            {stamp&&group&&!own&&<strong className="clubSender">{m.author}</strong>}
            {stamp&&<time dateTime={m.created_at}>{time(m.created_at)}</time>}
-           {sticker>=0?<Badge i={sticker}/>:<div className="balloon">{text}</div>}
+           {m.wolf_id?<a className="matchInvite" href={'/giai-tri/ma-soi/'+m.wolf_id}><small>Phòng CLB · {wolfMin}–15 người</small><strong>🐺 Ma Sói #{m.wolf_id}</strong><span>Vào phòng →</span></a>:m.game_id?<a className="matchInvite" href={'/giai-tri/'+m.game_id}>
+             <small><Gamepad2 size={17}/> Lời mời chơi cùng</small>
+             <strong>{m.kind==='chess'?'♞ Cờ vua':'×○ Caro'}</strong>
+             <small>{m.minutes??10} phút mỗi người</small>
+             <span>{m.game_status==='waiting'?(own?'Đang chờ phản hồi':'Xem lời mời'):m.game_status==='playing'?'Vào ván':'Đã kết thúc'} →</span>
+           </a>:sticker>=0?<Badge i={sticker}/>:<div className="balloon">{text}</div>}
            {!!viewers.length&&<span className="clubReaders" tabIndex={0} aria-label={tooltip}>
              {viewers.slice(0,3).map(p=><Avatar key={p.id} peer={p}/>)}
              {viewers.length>3&&<b>+{viewers.length-3}</b>}<span role="tooltip">{tooltip}</span>

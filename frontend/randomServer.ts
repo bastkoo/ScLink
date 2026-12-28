@@ -106,7 +106,7 @@ export function randomRelay(api:string){
        if(++packets>90){ws.close(1008);return}
        const other=client.peer
        if(binary){
-         if(!skip&&other&&Buffer.isBuffer(raw)&&raw.length===1284&&raw.readUInt32LE(0)===client.turn&&other.socket.bufferedAmount<16000){
+         if(!skip&&other&&Buffer.isBuffer(raw)&&raw.length===124&&raw.readUInt32LE(0)===client.turn&&other.socket.bufferedAmount<1440){
            other.socket.send(raw.subarray(4))
          }
          return

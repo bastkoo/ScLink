@@ -96,11 +96,18 @@ class InboxController extends Controller
                 SELECT 'badge',ub.id,ub.earned_at,NULL,NULL,NULL,b.name
                 FROM user_badges ub JOIN badges b ON b.id=ub.badge_id CROSS JOIN viewer WHERE ub.user_id=uid
                 UNION ALL
+                SELECT 'friend_request', f.id, f.created_at, f.sender_id, NULL, NULL, NULL
+                FROM friendships f CROSS JOIN viewer WHERE f.recipient_id=uid AND f.accepted_at IS NULL
+                UNION ALL
+                SELECT 'friend_accept', f.id, f.accepted_at, f.recipient_id, NULL, NULL, NULL
+                FROM friendships f CROSS JOIN viewer WHERE f.sender_id=uid AND f.accepted_at IS NOT NULL
+                UNION ALL
                 SELECT 'club_invite', i.id, i.created_at, i.sender_id, NULL, NULL, club.name
                 FROM club_pending i JOIN clubs club ON club.id=i.club_id CROSS JOIN viewer
                 WHERE i.user_id=uid AND i.kind='invite'
             ), visible AS (
                 SELECT (r.user_id IS NOT NULL) AS is_read,e.kind,e.event,e.happened,e.post_id,e.comment_id,e.badge,p.post_type AS channel, inv.club_id,
+                    CASE WHEN e.kind IN ('friend_request','friend_accept') THEN e.actor END AS friend_id,
                     CASE WHEN (p.is_anonymous OR p.post_type='confession') AND p.user_id=e.actor THEN 'Ẩn danh'
                          ELSE coalesce(u.username,'Khách') END AS actor
                 FROM events e CROSS JOIN viewer
@@ -108,7 +115,7 @@ class InboxController extends Controller
                 LEFT JOIN notification_reads r ON r.user_id=uid AND r.kind=e.kind AND r.event=e.event
                 LEFT JOIN posts p ON p.id=e.post_id LEFT JOIN users u ON u.id=e.actor
                 WHERE (p.status='published' AND NOT EXISTS (SELECT 1 FROM post_comments hidden WHERE hidden.id=e.comment_id AND hidden.deleted_at IS NOT NULL))
-                   OR e.kind IN ('warning','badge','club_invite')
+                   OR e.kind IN ('warning','badge','club_invite','friend_request','friend_accept')
             )
         SQL;
     }
@@ -220,7 +227,8 @@ class InboxController extends Controller
             ->join('messages as m', 'm.conversation_id', '=', 'c.id')
             ->whereColumn('m.created_at', '>=', 'me.joined_at')
             ->when($request->filled('before'), fn ($q) => $q->where('m.id', '<', $request->integer('before')))
-            ->select('m.id', 'm.content', 'm.sender_id', 'm.created_at')
+            ->leftJoin('board_games as g', 'g.message_id', '=', 'm.id')
+            ->select('m.id', 'm.content', 'm.sender_id', 'm.created_at', 'g.id as game_id', 'g.kind', 'g.minutes', 'g.status as game_status')
             ->selectRaw('(CASE WHEN peer.read_message_id IS NULL THEN peer.last_read_at >= m.created_at ELSE peer.read_message_id >= m.id END) AS seen')
             ->orderByDesc('m.id')->limit(21)->get();
 
@@ -250,14 +258,22 @@ class InboxController extends Controller
     {
         $sender = $request->user()->id;
         abort_if($sender === $id, 422);
-        $content = $request->validate(['content' => 'required|string|max:3000'])['content'];
+        $request->validate(['minutes'=>\App\Services\BoardClock::RULE, 'game' => 'sometimes|in:chess,caro', 'content' => 'required_without:game|string|max:3000']);
+        $minutes = $request->integer('minutes',10);
+        $game = $request->input('game');
+        $content = $game ? 'Mời bạn chơi '.($game === 'chess' ? 'Cờ vua' : 'Caro') : $request->input('content');
 
-        DB::transaction(function () use ($sender, $id, $content) {
+        $friendInvite = $game && $request->boolean('friend_invite');
+        $gameId = DB::transaction(function () use ($sender, $id, $content, $game, $friendInvite, $minutes) {
             // Lock both accounts in a stable order so concurrent sends share one room.
             $members = DB::table('users')->whereIn('id', [$sender, $id])->where('status', 'active')
                 ->orderBy('id')->lockForUpdate()->pluck('id');
             abort_unless($members->count() === 2, 404);
             abort_if(DB::table('message_blocks')->whereIn('user_id',$members)->whereIn('peer_id',$members)->exists(),403);
+            if ($friendInvite && !DB::table('friendships')->whereIn('sender_id',$members)
+                ->whereIn('recipient_id',$members)->whereNotNull('accepted_at')->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['game'=>'Hai bạn cần kết bạn trước khi gửi lời mời này.']);
+            }
             $room = DB::table('conversations as c')
                 ->join('conversation_members as m', 'c.id', '=', 'm.conversation_id')
                 ->where('c.type', 'private')->groupBy('c.id')
@@ -270,13 +286,21 @@ class InboxController extends Controller
                     DB::table('conversation_members')->insert(['conversation_id' => $room, 'user_id' => $member, 'joined_at' => $now]);
                 }
             }
-            DB::table('messages')->insert([
+            $message = DB::table('messages')->insertGetId([
                 'conversation_id' => $room, 'sender_id' => $sender, 'message_type' => 'text',
                 'content' => $content, 'created_at' => $now,
             ]);
+            if ($game) {
+                if (DB::table('board_games')->whereIn('host_id', $members)->whereIn('guest_id', $members)
+                    ->where('kind', $game)->whereIn('status', ['waiting','playing'])->exists()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['game' => 'Hai bạn đang có lời mời hoặc ván chưa kết thúc. Hãy mở lại trong mục Giải trí.']);
+                }
+
+                return DB::table('board_games')->insertGetId(['minutes'=>$minutes,'host_ms'=>$minutes*60000,'guest_ms'=>$minutes*60000,'host_id' => $sender, 'guest_id' => $id, 'message_id' => $message, 'kind' => $game]);
+            }
         });
 
-        return response()->json(['sent' => true], 201)->header('X-Activity', \App\Services\SocialActivity::signal([$id, $sender]));
+        return response()->json($gameId ? ['sent' => true, 'game_id' => $gameId] : ['sent' => true], 201)->header('X-Activity', \App\Services\SocialActivity::signal([$id, $sender]));
     }
 
     public function markRead(Request $request)

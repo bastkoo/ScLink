@@ -50,9 +50,13 @@ class FeedTest extends TestCase
 
     public function test_publication_requires_an_active_account(): void
     {
-        foreach (['posts', 'confessions'] as $route) {
-            $this->postJson("/api/v1/$route", ['type'=>'chat','content'=>'before'])->assertUnauthorized();
-        }
+        $this->postJson('/api/v1/posts', ['type'=>'chat','content'=>'before'])->assertUnauthorized();
+        $this->postJson('/api/v1/confessions', ['type'=>'chat','content'=>'Guest letter'])->assertStatus(202);
+        $letter = Post::where('content', 'Guest letter')->sole();
+        $this->assertSame('confession', $letter->post_type);
+        $this->assertSame('hidden', $letter->status);
+        $this->assertNull($letter->user_id);
+        $this->assertDatabaseHas('confession_reviews', ['post_id' => $letter->id, 'approved' => null]);
         $user = User::factory()->create(['status' => 'locked'])->refresh();
         $this->actingAs($user)->postJson('/api/v1/posts', ['type'=>'chat','content'=>'before'])->assertForbidden();
     }

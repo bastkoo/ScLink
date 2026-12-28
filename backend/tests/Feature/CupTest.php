@@ -18,7 +18,7 @@ class CupTest extends TestCase
         $admin=User::factory()->create()->refresh();
         Role::firstOrCreate(['name'=>'admin'])->users()->attach($admin,['assigned_at'=>now()]);
         $url='/api/v1/admin/competitions';
-        $input=['format'=>'cup','title'=>'Cup','max_participants'=>20,'start_at'=>now('Asia/Ho_Chi_Minh')->addMinute()->format('Y-m-d\TH:i'),
+        $input=['format'=>'cup','title'=>'Cup','rules_text'=>'Test rules','start_at'=>now('Asia/Ho_Chi_Minh')->addMinute()->format('Y-m-d\TH:i'),
             'cup_minutes'=>5,'cup_sch'=>15,'cup_beans'=>30,'season'=>'1','trophy'=>3,'cup_rules'=>'Test'];
         $id=$this->actingAs($admin)->postJson($url,$input)->assertOk()->json('id');
         $this->assertDatabaseHas('competitions',['id'=>$id,'end_at'=>now()->addMinutes(6)]);
@@ -29,7 +29,7 @@ class CupTest extends TestCase
         $this->postJson("$url/$id",['status'=>'open'])->assertOk();
         $api="/api/v1/cups/$id";
         $users=User::factory()->count(4)->create()->each->refresh();
-        $this->actingAs($users[0])->postJson($api,['action'=>'join'])->assertOk()->assertJsonCount(0,'stages');
+        $this->actingAs($users[0])->postJson($api,['action'=>'join'])->assertOk()->assertJsonPath('race.rules_text','Test rules')->assertJsonCount(0,'stages');
         $this->travel(60)->seconds();
         foreach ($users as $user) {
             $this->actingAs($user)->postJson($api,['action'=>'join'])->assertOk();
@@ -118,7 +118,7 @@ class CupTest extends TestCase
         ])->assertOk();
         $this->getJson("$url/$id")->assertJsonPath('contest.cup_started',true);
         $this->assertDatabaseHas('competitions',['id'=>$id,'end_at'=>now()->startOfMinute()->addMinutes(20)]);
-        $this->postJson("$url/$id/settings",['room_size_1'=>21])->assertUnprocessable();
+        $this->postJson("$url/$id/settings",['room_size_1'=>100001])->assertUnprocessable();
         $this->actingAs($users[0])->postJson("$url/$id/settings",['cup_minutes'=>30])->assertForbidden();
         $this->getJson($api)->assertJsonCount(4,'room.members')->assertJsonPath('race.room_size_1',2)
             ->assertJsonPath('race.room_size_2',3)->assertJsonPath('race.room_size_3',2);
@@ -164,7 +164,7 @@ class CupTest extends TestCase
         $input=['format'=>'cup','title'=>'Custom rooms','max_participants'=>12,'start_at'=>now('Asia/Ho_Chi_Minh')->addMinute()->format('Y-m-d\TH:i'),
             'cup_minutes'=>8,'cup_sch'=>0,'cup_beans'=>0,'season'=>'3','trophy'=>4,'room_size_1'=>4,'room_size_2'=>3,'room_size_3'=>2];
         $this->actingAs($admin)->postJson($url,['room_size_1'=>1]+$input)->assertUnprocessable();
-        $this->postJson($url,['room_size_2'=>13]+$input)->assertUnprocessable();
+        $this->postJson($url,['room_size_2'=>100001]+$input)->assertUnprocessable();
         $id=$this->postJson($url,$input)->assertOk()->json('id');
         $q=['type'=>'text','text'=>'Q','answer'=>'ok','seconds'=>30,'points'=>1];
         foreach ([2,1,3] as $stage) {

@@ -18,7 +18,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  t.after(async()=>{await act(()=>root.unmount());window.close()})
  const {default:Home}=await vite.ssrLoadModule('/src/Home.tsx')
  await vite.ssrLoadModule('/src/Portal.tsx')
- const data={effect:"snow",signedIn:true,tasks:[{action:'connect_friend',title:'Kết nối',progress:1,target:3}],contests:[],announcements:[{id:3,title:'Tin',content:'Nội dung'}],latest:{id:1,comments:0,images:[],content:'Confession #confestion #học_tập'}}
+ const data={effect:"snow",signedIn:false,tasks:[{action:'connect_friend',title:'Kết nối',progress:1,target:3}],contests:[],announcements:[{id:3,title:'Tin',content:'Nội dung'}],latest:{id:1,comments:0,images:[],content:'Confession #confestion #học_tập'}}
  let registered=false
  globalThis.fetch=async url=>{
    if(url.endsWith('competitions/7/register'))registered=true
@@ -73,6 +73,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.equal(one('.letterLink').getAttribute('href'),'/confession/1?reply=1')
  assert.equal(one('.schoolNotices a').getAttribute('href'),'/thong-bao/3')
  const date=ms=>new Date(Date.now()+ms).toISOString().slice(0,19).replace('T',' ')
+ data.signedIn=true
  data.contests=[{id:7,title:'Quiz',occupied:0,max_participants:2,start_at:date(90000000),end_at:date(93000000),questions:2,duration_minutes:15}]
  await act(async()=>window.dispatchEvent(new Event('daily-refresh')))
  await wait()
@@ -80,7 +81,7 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.ok(one('.homeShortcuts + .raceSection + .letterBox'))
  assert.equal(document.querySelectorAll('.raceClock strong').length,4)
  assert.equal(one('.raceClock b').textContent,'Bắt đầu sau')
- await act(async()=>one('.raceCard button').click())
+ await act(async()=>one('.raceCard button.primary').click())
  assert.ok(registered)
  assert.ok(one('.raceJoined'))
  const {Contest,Feature}=await vite.ssrLoadModule('/src/Portal.tsx')
@@ -126,6 +127,8 @@ test('birthday, home layout, countdown and contest registration',async t=>{
  assert.equal(one('.arenaGo').getAttribute('href'),'/dau-truong/43')
  assert.equal(one('.arenaBanner .cupArt b').textContent,'S1')
  assert.ok(one('.arenaBanner .cupInfo'))
+ await act(()=>root.render(createElement(Contest,{data:{...races,contests:[{...cup,start_at:date(60000),end_at:date(120000)}]},home:true})))
+ assert.match(one('.arenaBanner').textContent,/Mời bạn bè tham gia ngay!/)
  const {default:Quiz}=await vite.ssrLoadModule('/src/Quiz.tsx')
  await act(async()=>root.render(createElement(Quiz,{id:8,board:false})))
  assert.ok(one('.rankCards'))

@@ -123,3 +123,9 @@
 
 
 
+
+.chatWrite .games button{padding:10px 16px;background:#edf5ff;border-radius:12px;font-weight:650;color:#194ca1}
+.chatLog .matchInvite{display:grid;gap:10px;background:linear-gradient(120deg,#edf6ff,#e5ebff);border:1px solid #c8dcfb;color:#14376f;padding:15px;border-radius:18px;min-width:min(212px,60vw)}
+.chatLog .matchInvite small{display:flex;align-items:center;gap:6px;color:#305796}
+.chatLog .matchInvite strong{font-size:21px}
+.chatLog .matchInvite span{padding:8px 10px;background:#185fd5;color:white;border-radius:10px;text-align:center;font-size:14px}

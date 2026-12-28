@@ -23,7 +23,7 @@ type Page<T>={data:T[];last_page:number}
 export type Data={year:number;beans:number[];rewards_sch:number[];manage:boolean;me:number|null;mine:number|null;threshold:number;sch:number;settings:boolean;gift:boolean;
  top:Club[];directory:Page<Club>;club:Club;members:Member[];pending:string|null;
  queue?:{kind:string;user_id:number;username:string}[]
- posts:Page<{images:string[];id:number;content:string;username:string;user_id:number;created_at:string}>}
+ posts:Page<{edited_at?:string|null;comments?:{id:number;user_id:number;username:string;full_name:string|null;content:string}[];images:string[];id:number;content:string;username:string;user_id:number;created_at:string}>}
 const fmt=(n:number)=>Number(n).toLocaleString('vi-VN')
 const login=()=>window.dispatchEvent(new Event('scholink-login'))
 const url=(id:number)=>'/clb/'+id
@@ -77,6 +77,7 @@ export default function Clubs({id}:{id?:number}){
  const [query,setQuery]=useState('')
  const [create,setCreate]=useState(false)
  const [panel,setPanel]=useState<'posts'|'members'|'manage'>('posts')
+ const [editing,setEditing]=useState<number|null>(null)
  const [writing,setWriting]=useState(false)
  const [editorReady,setEditorReady]=useState(false)
  const [busy,setBusy]=useState(false)
@@ -86,7 +87,7 @@ export default function Clubs({id}:{id?:number}){
  const rules=useRef<HTMLDialogElement>(null)
 
  useEffect(()=>{
-   function changed(){setData(undefined);setCreate(false);setPanel('posts');setWriting(false);setEditorReady(false);refresh(n=>n+1)}
+   function changed(){setEditing(null);setData(undefined);setCreate(false);setPanel('posts');setWriting(false);setEditorReady(false);refresh(n=>n+1)}
    window.addEventListener('account-change',changed)
    return ()=>window.removeEventListener('account-change',changed)
  },[])
@@ -245,7 +246,35 @@ export default function Clubs({id}:{id?:number}){
                  <small>{new Date(post.created_at).toLocaleString('vi-VN',{dateStyle:'medium',timeStyle:'short'})}</small>
                </div>
              </a>
-             <RichText text={post.content}/><Attachments images={post.images??[]}/>
+             {editing===post.id?<Editor club page={2} initial={post} onSend={async body=>{
+               body.delete('_method')
+               body.set('action','edit_post')
+               body.set('post_id',String(post.id))
+               await api(path,'POST',body)
+               setEditing(null);refresh(n=>n+1)
+             }}/>:<><RichText text={post.content}/><Attachments images={post.images??[]}/></>}
+             <div className="storyTools">
+               <strong>Bình luận ({post.comments?.length??0})</strong>
+               {post.edited_at&&<small>Đã chỉnh sửa</small>}
+               {(board||data.me===post.user_id)&&<>
+                 <button type="button" onClick={()=>setEditing(editing===post.id?null:post.id)}>{editing===post.id?'Hủy sửa':'Chỉnh sửa'}</button>
+                 <button type="button" disabled={busy} onClick={async()=>{
+                   if(window.confirm('Xóa bài viết này và ẩn tất cả bình luận đi kèm?')&&await run('delete_post',{post_id:post.id},'Đã xóa bài viết.')){
+                     setEditing(null)
+                     if(page>1&&data.posts.data.length===1)setPage(page-1)
+                   }
+                 }}>Xóa bài</button>
+               </>}
+             </div>
+             {post.comments?.map(c=><div key={c.id} className="storyReply">
+               <a href={'/trang-ca-nhan/'+c.user_id}>{c.full_name||c.username}</a>
+               <div>{c.content}</div>
+             </div>)}
+             {self&&<form className="storyResponse" onSubmit={submit('comment','')}>
+               <input type="hidden" name="post_id" value={post.id}/>
+               <textarea required maxLength={2000} name="content" rows={2} aria-label="Viết bình luận" placeholder="Viết bình luận…"/>
+               <button className="primary" disabled={busy}>Gửi</button>
+             </form>}
            </article>
          })}
          {!data.posts.data.length&&<section className="clubBox noClubPosts">

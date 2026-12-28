@@ -45,7 +45,7 @@ class ClubChatController extends Controller
         abort_unless($peer?->club_id === $id, 403);
         $lines = self::messages($uid)->where('x.club_id', $id)->leftJoin('user_profiles as p', 'p.user_id', '=', 'x.sender_id')->join('users as u', 'u.id', '=', 'x.sender_id')
             ->when($request->filled('before'), fn ($q) => $q->where('x.id', '<', $request->integer('before')))
-            ->selectRaw("x.id,x.content,x.sender_id,x.sent_at at time zone 'UTC' as created_at,coalesce(nullif(p.full_name,''),u.username) as author")
+            ->selectRaw("x.id,x.wolf_id,x.content,x.sender_id,x.sent_at at time zone 'UTC' as created_at,coalesce(nullif(p.full_name,''),u.username) as author")
             ->orderByDesc('x.id')->limit(21)->get();
 
         return response()->json(['peer' => $peer, 'members' => $this->members($id), 'more' => $lines->count() > 20, 'items' => $lines->take(20)->reverse()->values()])->header('Cache-Control', 'private, no-store');

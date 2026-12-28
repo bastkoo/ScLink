@@ -47,7 +47,7 @@ function Countdown({label,until,now}:{label:string;until:number;now:number}){
  </div>
 }
 type Race=Data['contests'][number]
-function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
+function RaceCard({race,now,signedIn,home}:{home:boolean;race:Race;now:number;signedIn:boolean}){
  const [busy,setBusy]=useState(false)
  const [saved,setSaved]=useState(false)
  const start=Date.parse(race.start_at.replace(' ','T')+'Z')
@@ -71,13 +71,13 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
    <CupArt type={race.trophy} season={race.season}/>
    <div><div className="arenaLabel">Đấu trường Tri thức <Rules race={race}/></div>
      <h3><a className="raceDetailLink" href={'/dau-truong/'+race.id}>{race.title}</a></h3>
-     <p>Vòng 1 → 3 · {roomSizes(race).join(' / ')} người mỗi phòng · {race.cup_minutes} phút</p>
+     <p>{home&&!started&&!ended?"Mời bạn bè tham gia ngay!":<>Vòng 1 → 3 · {roomSizes(race).join(' / ')} người mỗi phòng · {race.cup_minutes} phút</>}</p>
      <a className="arenaGo" href={'/dau-truong/'+race.id}>{ended?'Xem kết quả':started?'Vào sảnh':'Xem đấu trường'}</a>
    </div>
    {ended?<b>Đã kết thúc</b>:<Countdown label={started?'Kết thúc sau':'Bắt đầu sau'} until={started?end:start} now={now}/>}
  </article>
  if(ended)return <article className="pastRace">
-   <div> <span>Đã kết thúc</span><h3><a className="raceDetailLink" href={'/cuoc-thi/'+race.id}>{race.title}</a></h3>
+   <div> <span>Đã kết thúc</span><Rules quiz={race}/><h3><a className="raceDetailLink" href={'/cuoc-thi/'+race.id}>{race.title}</a></h3>
      <p>{local(race.start_at)} – {local(race.end_at)}</p>
      <p>{race.questions} câu · {race.occupied} lượt đăng ký</p>
 
@@ -86,7 +86,7 @@ function RaceCard({race,now,signedIn}:{race:Race;now:number;signedIn:boolean}){
  </article>
  return <article className={started?'raceCard live':'raceCard'}>
    <div>
-     <div className="raceFlag"><Trophy size={17}/>{started?'Đang diễn ra':'Sắp diễn ra'}</div>
+     <div className="raceFlag"><Trophy size={17}/>{started?'Đang diễn ra':'Sắp diễn ra'}<Rules quiz={race}/></div>
      <h3><a className="raceDetailLink" href={'/cuoc-thi/'+race.id}>{race.title}</a></h3>
      {race.description&&<p>{race.description}</p>}
      <p>{race.questions} câu · {race.occupied}/{race.max_participants} đã đăng ký</p>
@@ -168,7 +168,7 @@ export function Contest({data,home=false,navigate}:{data:Data;home?:boolean;navi
    {!visible.length&&<p>{history?'Chưa có cuộc thi phù hợp.':'Chưa có cuộc thi đang mở.'}</p>}
    {shown.map(g=><div key={g.key}>
      {history&&filter==='all'&&<h3 className="raceGroup">{g.label}</h3>}
-     {g.items.map(c=><RaceCard key={c.id} race={c} now={now} signedIn={data.signedIn}/>)}
+     {g.items.map(c=><RaceCard home={home} key={c.id} race={c} now={now} signedIn={data.signedIn}/>)}
    </div>)}
    {history&&<PageNav page={page} max={max} change={n=>{navigate?.(n,filter);section.current?.scrollIntoView({block:'start'})}}/>}
  </section>
@@ -205,7 +205,7 @@ function Confession({data}:{data:Data}){
  return <section className="letterBox" id="confession">
    <div className="letterTop">
      <h2><span><MailHeart size={30}/></span>Confession</h2>
-     <button aria-haspopup="dialog" onClick={()=>{if(!data.signedIn){window.dispatchEvent(new Event('scholink-login'));return}setOpen(true)}}>Gửi Confession</button>
+     <button aria-haspopup="dialog" onClick={()=>setOpen(true)}>Gửi Confession</button>
    </div>
 
    {open&&<ConfessionDialog close={()=>setOpen(false)} sent={()=>{setOpen(false);successToast('Đã gửi Confession đến ban kiểm duyệt.')}}/>}

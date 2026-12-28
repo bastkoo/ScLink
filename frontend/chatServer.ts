@@ -1,3 +1,4 @@
+import {wolfRelay} from './wolfRelay.ts'
 import {liveRedis} from './liveRedis.ts'
 import {randomRelay} from './randomServer.ts'
 import {createHmac} from 'node:crypto'
@@ -15,6 +16,7 @@ export function refreshActivity(tags:string,read=false){
  for(const listener of listeners)listener(tags,read)
 }
 export function attachChat(server:ChatHost,api='http://127.0.0.1:8000/api/v1/',useRedis=false){
+ const voice=wolfRelay(api)
  const relay=randomRelay(api)
  const sockets=new WebSocketServer({noServer:true,maxPayload:24576})
  const users=new Map<WebSocket,number>()
@@ -27,6 +29,7 @@ export function attachChat(server:ChatHost,api='http://127.0.0.1:8000/api/v1/',u
    }
  }
  server.on('upgrade',async(req,socket,head)=>{
+   if(req.url?.startsWith('/wolf-voice/'))return voice(req,socket,head)
    if(req.url==='/scholink-random')return relay.upgrade(req,socket,head)
    if(req.url!=='/scholink-chat')return
    const origin=req.headers.origin

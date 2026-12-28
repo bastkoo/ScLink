@@ -45,3 +45,6 @@ a.brand,.homeBar,.feature a,.left nav a,.tabs a,.preview a{display:flex;align-it
 @media(max-width:355px){
  .topRoutes svg,.bar .topRoutes svg{display:none}
 }
+
+@media(max-width:520px){.topRoutes svg,.bar .topRoutes svg{display:none}.topRoutes a,.bar .topRoutes a{padding-inline:3px;font-size:clamp(11px,3.5vw,13px)}}
+@media(min-width:761px) and (max-width:1090px){.homeBar .topRoutes a,.bar .topRoutes a{padding-inline:5px;font-size:13px}.homeBar .topRoutes svg,.bar .topRoutes svg{display:none}}

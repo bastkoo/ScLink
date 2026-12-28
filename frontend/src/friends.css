@@ -1,0 +1,36 @@
+.friendActions,.friendActions button,.friendsDialog button,.friendsTabs,.friendsTitle,.friendsDialog label,.friendItem,.friendItem a,.friendItem>div{display:flex;align-items:center;gap:7px}
+.friendActions,.friendsTabs,.friendItem,.friendItem>div{flex-wrap:wrap}
+.friendActions{margin-top:9px}
+.friendActions button,.friendsDialog button,.friendItem>div a{background:#edf4ff;color:#174e9b;border-radius:11px;min-height:36px;padding:7px 11px;font-size:14px;font-weight:600}
+.friendActions .friendBlue,.friendsDialog .friendBlue,.friendsTabs [aria-pressed=true]{background:#145bd3;color:white}
+.friendActions .unfriend,.friendsDialog .unfriend{color:#a12944;background:#fff1f4}
+.friendActions button:hover,.friendsDialog button:hover,.friendItem>div a:hover{filter:brightness(.95)}
+.friendsDialog{width:min(590px,94vw);border:0;padding:0;margin:auto;max-height:91dvh;background:white;border-radius:22px;color:#163561;box-shadow:0 20px 70px #172e5a38}
+.friendsDialog::backdrop{background:#112c5670}
+.friendsDialog>div{display:flex;flex-direction:column;max-height:90dvh;padding:clamp(14px,3vw,24px);gap:14px}
+.friendsTitle,.friendItem{justify-content:space-between}
+.friendsTitle h2{font-size:21px;margin:0}
+.friendsDialog label{border:1px solid #d5e3f7;border-radius:12px;padding:11px;color:#466596}
+.friendsDialog label:focus-within{border-color:#165fd6}
+.friendsDialog input{border:0;min-width:0;flex:1;font:inherit;font-size:14px;outline:none}
+.friendRows{overflow:auto;overscroll-behavior:contain;min-height:72px}
+.friendItem{padding:12px 0;border-bottom:1px solid #e3edfc}
+.friendItem>a{color:#143764;font-size:15px;font-weight:650;overflow-wrap:anywhere;gap:11px}
+.friendItem small{display:block;color:#587096;font-weight:400;margin-top:3px}
+.friendItem img,.friendItem b{width:44px;height:44px;object-fit:cover;border-radius:50%;display:grid;place-items:center;background:#e4f0ff;color:#175ac7;flex:none}
+@media(max-width:520px){.friendsDialog button{font-size:13px;padding:7px 9px}.friendItem>div{margin-left:auto}.friendItem{gap:10px}}
+
+.profileIntro .peerActions button{min-height:42px;border-radius:10px}
+.profileIntro .peerActions .profileChat{background:#edf4ff;color:#174e9b}
+@media(min-width:861px){
+ .profileIntro .profileName:has(.peerActions){grid-column:2/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
+ .profileName:has(.peerActions)>*{grid-column:1}
+ .profileName .peerActions{grid-column:2;grid-row:1/5;align-self:center;margin:0}
+}
+@media(max-width:860px){
+ .profileIntro .profileName:has(.peerActions){grid-column:2/-1}
+ .profileIntro .peerActions :is(button,a){padding:0 10px;font-size:13px}
+}
+@media(max-width:660px){
+ .profileIntro .profileName:has(.peerActions){grid-column:1/-1}
+}

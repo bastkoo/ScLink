@@ -161,6 +161,7 @@ class QuizController extends Controller
             'end' => Carbon::parse($race->end_at, 'UTC')->toIso8601String(),
             'start' => Carbon::parse($race->start_at, 'UTC')->toIso8601String(),
             'description' => $race->description,
+            'rules_text' => $race->rules_text,
             'registered' => $registered,
             'rows' => $ended ? $rows->take(15) : $rows,
         ];

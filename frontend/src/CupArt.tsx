@@ -3,7 +3,7 @@ import {useId,useRef} from 'react'
 import {CircleAlert,X} from 'lucide-react'
 import './cup.css'
 
-export type CupInfo=RoomSizes&{id:number;title:string;trophy:number;season:string;cup_sch:number;cup_beans:number;cup_minutes:number;cup_started?:boolean;cup_rules?:string;description?:string}
+export type CupInfo=RoomSizes&{id:number;title:string;trophy:number;season:string;cup_sch:number;cup_beans:number;cup_minutes:number;cup_started?:boolean;cup_rules?:string;rules_text?:string|null;description?:string}
 export type PrizeCup={gift?:boolean}&Pick<CupInfo,'id'|'title'|'trophy'|'season'>
 const styles=[
  ['Bình minh','#fff39c','#ed9020'],['Đại dương','#90f9ff','#0973cd'],['Hồng ngọc','#ffb3b0','#cc1643'],
@@ -41,38 +41,60 @@ export function CupArt({type=1,season}:{type?:number;season?:string}){
 }
 export function RoomFields({race}:{race?:Partial<CupInfo>}){
  return (<fieldset><legend>Số người mỗi phòng</legend>
-     <div className="cupSizes">{roomSizes(race??{}).map((n,i)=><label key={i}>Vòng {i+1}<input type="number" name={'room_size_'+(i+1)} min="2" required defaultValue={n}/></label>)}</div>
-     <small>Chờ đủ số người cùng vòng mới bắt đầu. Mỗi phòng từ 2 người đến giới hạn người tham gia.</small>
+     <div className="cupSizes">{roomSizes(race??{}).map((n,i)=><label key={i}>Vòng {i+1}<input type="number" name={'room_size_'+(i+1)} min="2" max="100000" required defaultValue={n}/></label>)}</div>
+     <small>Chờ đủ số người cùng vòng mới bắt đầu. Mỗi phòng có ít nhất 2 người. Không giới hạn tổng số người tham gia.</small>
    </fieldset>)
 }
-export function CupFields({race}:{race?:Partial<CupInfo>}){
+export function CupFields({race,season=1}:{race?:Partial<CupInfo>;season?:number}){
  return <div className="cupFields">
    <div className="adminCols">
      <label>Thời lượng (phút)<input name="cup_minutes" type="number" min="1" max="10080" required defaultValue={race?.cup_minutes??60}/></label>
-     <label>Tên mùa sau chữ S<input name="season" required maxLength={24} defaultValue={race?.season??'1'}/></label>
+     <label>Tên mùa sau chữ S<input name="season" required maxLength={24} defaultValue={race?.season??season}/></label>
      <label>Sch mỗi nhà vô địch<input name="cup_sch" type="number" required min="0" max="1000000" defaultValue={race?.cup_sch??0}/></label>
      <label>Đậu mỗi nhà vô địch<input name="cup_beans" type="number" required min="0" max="1000000" defaultValue={race?.cup_beans??0}/></label>
    </div>
    <RoomFields race={race}/>
-   <label>Thể lệ bổ sung<textarea name="cup_rules" maxLength={5000} defaultValue={race?.cup_rules??''} placeholder="Quy định của ban tổ chức, chủ đề, lưu ý…"/></label>
+
    <fieldset><legend>Chọn mẫu cúp</legend><div className="cupPicker">{styles.map(([label],i)=>
      <label key={label}><input type="radio" name="trophy" value={i+1} defaultChecked={i+1===(race?.trophy??1)}/><CupArt type={i+1}/>{label}</label>)}</div></fieldset>
  </div>
 }
-export function Rules({race}:{race:CupInfo}){
+const cupRules=[
+  "Không cần đăng ký. Nhấn Sẵn sàng trước mỗi vòng để ghép ngẫu nhiên. Bạn có thể hủy sẵn sàng khi chưa đủ người.",
+  "Đáp án được khóa khi gửi. Câu tiếp theo mở khi cả nhóm trả lời xong hoặc hết giờ. Câu bỏ trống tính đủ thời gian.",
+  "Ở vòng 1 và 2, tất cả người đồng hạng nhất đã trả lời ít nhất một câu được vào sảnh vòng kế tiếp. Người còn lại dừng cuộc chơi.",
+  "Mỗi phòng vòng 3 trao một cúp cho người nhiều điểm nhất. Nếu hòa, ưu tiên tổng thời gian trả lời ngắn hơn, sau đó mã tài khoản nhỏ hơn.",
+  "Hết giờ sự kiện, lượt chờ và vòng chưa hoàn thành sẽ kết thúc. Mỗi tài khoản chỉ thi một lượt."
+].join('\n\n')
+const quizRules=[
+ 'Đăng ký trước giờ bắt đầu. Mở phòng thi và chờ đồng hồ đếm ngược về 0 để nhận câu hỏi đầu tiên.',
+ 'Mỗi câu có thời gian riêng. Đáp án được khóa khi gửi. Nếu trả lời sớm, bạn chờ hết giờ của câu hiện tại để cùng chuyển sang câu tiếp theo.',
+ 'Bảng xếp hạng ưu tiên tổng điểm cao hơn. Nếu bằng điểm, người có tổng thời gian trả lời ngắn hơn xếp trên.',
+ 'Khi cuộc thi kết thúc, mở lại thẻ cuộc thi để xem kết quả và ba vị trí dẫn đầu.',
+].join('\n\n')
+
+type RuleData={rules_text?:string|null;cup_rules?:string|null}
+function ruleText(cup:boolean,race?:RuleData){
+ return race?.rules_text?.trim()||(cup?[cupRules,race?.cup_rules].filter(Boolean).join('\n\n'):quizRules)
+}
+
+export function RuleField({cup,race}:{cup:boolean;race?:RuleData}){
+ return <label className="ruleField">Thể lệ cuộc thi
+   <textarea name="rules_text" rows={9} maxLength={8000} defaultValue={ruleText(cup,race)}/>
+   <small>Để trống để dùng thể lệ mặc định.{cup?' Số người mỗi phòng và phần thưởng tự cập nhật theo cấu hình.':''}</small>
+ </label>
+}
+
+export function Rules({race,quiz}:{race?:CupInfo;quiz?:RuleData}){
  const ref=useRef<HTMLDialogElement>(null)
+ const title=useId()
  return <>
-   <button type="button" className="cupInfo" aria-label="Thể lệ Đấu trường" onClick={()=>ref.current?.showModal()}><CircleAlert size={22}/></button>
-   <dialog ref={ref} className="cupDialog" onClick={e=>{if(e.target===ref.current)ref.current.close()}}>
-     <section><header><h2>Thể lệ · S{race.season}</h2><button type="button" aria-label="Đóng" onClick={()=>ref.current?.close()}><X/></button></header>
-       <p>Không cần đăng ký. Nhấn Sẵn sàng trước mỗi vòng để ghép ngẫu nhiên. Bạn có thể hủy sẵn sàng khi chưa đủ người.</p>
-       <p>{roomSizes(race).map((n,i)=>'Vòng '+(i+1)+': '+n+' người/phòng').join(' · ')}</p>
-       <p>Đáp án được khóa khi gửi. Câu tiếp theo mở khi cả nhóm trả lời xong hoặc hết giờ. Câu bỏ trống tính đủ thời gian.</p>
-       <p>Ở vòng 1 và 2, tất cả người đồng hạng nhất đã trả lời ít nhất một câu được vào sảnh vòng kế tiếp. Người còn lại dừng cuộc chơi.</p>
-       <p>Mỗi phòng vòng 3 trao một cúp cho người nhiều điểm nhất. Nếu hòa, ưu tiên tổng thời gian trả lời ngắn hơn, sau đó mã tài khoản nhỏ hơn.</p>
-       <p>Hết giờ sự kiện, lượt chờ và vòng chưa hoàn thành sẽ kết thúc. Mỗi tài khoản chỉ thi một lượt.</p>
-       <strong>Vô địch · {race.cup_sch} Sch + {race.cup_beans} Đậu</strong>
-       {race.cup_rules&&<p>{race.cup_rules}</p>}
+   <button type="button" className="cupInfo" aria-label={race?'Thể lệ Đấu trường':'Thể lệ cuộc thi vui'} aria-haspopup="dialog" onClick={()=>ref.current?.showModal()}><CircleAlert size={22}/></button>
+   <dialog ref={ref} className="cupDialog" aria-labelledby={title} onClick={e=>{if(e.target===ref.current)ref.current.close()}}>
+     <section><header><h2 id={title}>{race?'Thể lệ · S'+race.season:'Thể lệ cuộc thi vui'}</h2><button type="button" aria-label="Đóng" onClick={()=>ref.current?.close()}><X/></button></header>
+       {race&&<p>{roomSizes(race).map((n,i)=>'Vòng '+(i+1)+': '+n+' người/phòng').join(' · ')}</p>}
+       <p>{ruleText(!!race,race??quiz)}</p>
+       {race&&<strong>Vô địch · {race.cup_sch} Sch + {race.cup_beans} Đậu</strong>}
      </section>
    </dialog>
  </>

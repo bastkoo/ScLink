@@ -1,0 +1,148 @@
+.gamesPage{width:min(960px,94%);margin:32px auto 64px;color:#14305a}
+.gamesPage h1,.gamesPage a,.gamesPage label,.gamesPage h2,.gameTiles b,.players,.promotion{display:flex;align-items:center;gap:9px}
+.gamesPage h1{font-size:clamp(24px,4vw,32px);margin:0 0 20px}
+.gamesPage h2{font-size:19px;margin:0 0 14px}
+.gamesPage section{background:white;padding:clamp(14px,3vw,28px);margin-top:18px;border:1px solid #d8e6fb;border-radius:24px;box-shadow:0 8px 32px #30599a09}
+.gameTiles{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.gameTiles button{isolation:isolate;position:relative;overflow:hidden;text-align:left;display:grid;justify-items:start;gap:10px;background:linear-gradient(120deg,#243a8d,#5360dc);color:white;border-radius:24px;padding:clamp(18px,3vw,30px);border:3px solid transparent}
+.gameTiles button.caro{background:linear-gradient(120deg,#035c70,#078581)}
+.gameTiles button:is(:hover,[aria-pressed=true]){border-color:#ffcd69}
+.gameTiles small{letter-spacing:2px;font-size:11px;font-weight:700}
+.gameTiles strong{font-size:32px;line-height:1.15}
+.gameTiles span{font-size:14px;max-width:72%}
+.gameTiles b{margin-top:10px;padding:9px 14px;border-radius:12px;background:white;color:#154295}
+.gameTiles i,.waitingGame>div{font:150px/1 Georgia,serif}
+.gameTiles i{position:absolute;right:2%;bottom:8%;transform:rotate(12deg);color:#ffffff55;z-index:-1}
+.gameTiles .caro i{font:bold 60px/1 sans-serif;width:72px;overflow-wrap:anywhere;color:#ffffff69;transform:rotate(-14deg)}
+.gamesPage label{padding:12px 15px;border:1px solid #bed3ee;border-radius:14px}
+.gamesPage input{flex:1;min-width:0;border:0;font:inherit}
+.gamesPage a{color:#1556b6}
+.gameRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0;border-top:1px solid #e5eefc;overflow-wrap:anywhere}
+.gameRow button{flex-shrink:0}
+.gamesPage button:not(:disabled){cursor:pointer}
+.gameRoom{width:min(640px,96%);margin-top:14px}
+.gameRoom section{text-align:center;padding:clamp(9px,2vw,20px)}
+.gameRoom :is(h1,h2,.players,.promotion){justify-content:center;flex-wrap:wrap;margin:8px 0;font-size:18px}
+.gameRoom h1{font-size:24px}
+.players b{border-radius:22px;background:#eef4ff;padding:6px 12px;overflow-wrap:anywhere;font-size:15px}
+.gameRoom .gameRow{margin-top:15px;padding-bottom:0}
+.gameRoom button:not(.primary,.playGrid button){padding:9px 12px;background:#eff4ff;color:#284579;border-radius:12px;margin:4px}
+.waitingGame{background:radial-gradient(ellipse,#e4efff,white 72%);padding:18px}
+.waitingGame>div{color:#215cc9}
+.playGrid{display:grid;aspect-ratio:1;width:100%;margin:14px auto 0;overflow:hidden;border-radius:9px;container-type:inline-size;touch-action:manipulation}
+.playGrid button{position:relative;border:0;border-radius:0;padding:0;display:grid;place-items:center;min-width:0;min-height:0;opacity:1;line-height:1}
+.playGrid button:focus-visible{outline:3px solid #ed8400;outline-offset:-3px}
+.chessGrid{grid-template:repeat(8,1fr)/repeat(8,1fr)}
+.chessGrid button{font:10cqw/1 "DejaVu Sans","Segoe UI Symbol",serif;color:#182747;background:#edf3fa}
+.chessGrid .dark{background:#7ea0ce}
+.chessGrid .white{color:#fffdf3;-webkit-text-stroke:.25cqw #233658;filter:drop-shadow(0 1px 0 #183562)}
+.chessGrid :is(small,sub){position:absolute;font:bold 1.8cqw/1 sans-serif;-webkit-text-stroke:0;color:#203551}
+.chessGrid small{top:4%;left:4%}
+.chessGrid sub{bottom:3%;right:4%}
+.chessGrid .recent,.caroGrid .recent{background:#fff0a2}
+.chessGrid .picked{background:#fdc358}
+.chessGrid .target:after{content:'';position:absolute;width:32%;aspect-ratio:1;background:#017752bb;border-radius:50%;box-shadow:0 0 0 2px white}
+.caroGrid{grid-template:repeat(15,1fr)/repeat(15,1fr);background:#b7cbe3;gap:1px;border:1px solid #b7cbe3}
+.caroGrid button{background:#f8fbff;font:bold 4.4cqw/1 sans-serif;color:#155dd2}
+.caroGrid .O{color:#df3855}
+.caroGrid button:enabled:hover{background:#cde6ff}
+@media(max-width:650px){.gameTiles{grid-template-columns:1fr;gap:10px}.gameTiles strong{font-size:26px}.gameTiles button{gap:5px}.gamesPage{margin-top:14px}.gameTiles .caro i{font-size:47px}.gameRow{font-size:14px}}
+
+.matchTop,.boardTalk>div:first-child,.boardTalk form{display:flex;align-items:center;gap:10px}
+.matchTop{justify-content:space-between;grid-column:1/-1}
+.matchTop h1{margin:0;font-size:20px}
+.gameRoom .talkSwitch{display:none}
+.gamesPage.fullMatch{position:fixed;inset:0;box-sizing:border-box;height:100dvh;width:min(100%,calc(100dvh + 300px));margin:0 auto;padding:clamp(6px,1.5vmin,16px);display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,28vw,360px);grid-template-rows:auto minmax(0,1fr);gap:10px}
+.fullMatch section,.boardTalk{display:flex;flex-direction:column;min-height:0;min-width:0;margin:0;padding:12px;gap:8px;background:white;border-radius:18px;border:1px solid #d6e6fa}
+.fullMatch .players,.fullMatch h2,.fullMatch .gameRow{margin:0;padding:0;flex-wrap:nowrap;font-size:15px}
+.fullMatch .players b,.fullMatch h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fullMatch h2{display:block;color:#135abe}
+.fullMatch .gameRow{border:none}
+.fullMatch .gameRow button:not(.primary){margin:0;padding:6px 12px}
+.boardSpace{flex:1;min-height:0;container-type:size;display:grid;place-items:center;position:relative}
+.boardSpace .playGrid{margin:0;width:min(100cqw,100cqh);box-sizing:border-box}
+.boardSpace .promotion{position:absolute;z-index:2;inset:auto 4px 4px;padding:8px;background:white;border-radius:12px;box-shadow:0 2px 24px #102b5533}
+.boardTalk>div:first-child{font-weight:700;padding:5px;border-bottom:1px solid #e8eff9}
+.talkLog{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px;overflow-wrap:anywhere}
+.talkLog small,.talkLog>p{font-size:13px;color:#536886}
+.talkLog div p{padding:9px 12px;width:fit-content;max-width:100%;border-radius:4px 14px 14px;background:#eef3fb;margin:4px 0 14px;white-space:pre-wrap;text-align:left}
+.talkLog .myNote{text-align:right}
+.talkLog .myNote p{margin-left:auto;background:#1659ca;color:white;border-radius:14px 4px 14px 14px}
+.boardTalk form{padding:5px 5px 5px 12px;border:1px solid #cedff6;border-radius:16px}
+.boardTalk form:focus-within{border-color:#1659ca}
+.boardTalk input{background:transparent;outline:none}
+.boardTalk .primary{padding:9px 14px}
+@media(max-width:740px) and (orientation:portrait),(max-width:600px){
+ .gamesPage.fullMatch{grid-template-columns:minmax(0,1fr);gap:4px}
+ .fullMatch .talkSwitch{display:flex;margin-left:auto}
+ .matchTop h1{font-size:16px}
+ .fullMatch section{padding:7px}
+ .fullMatch .boardTalk{display:none}
+ .fullMatch.talkOpen .boardTalk{display:flex;position:absolute;z-index:3;inset:auto 6px 6px;height:min(72dvh,510px);box-shadow:0 -12px 60px #15325944}
+}
+@media(max-height:540px){
+ .gamesPage.fullMatch{padding:3px;gap:3px}
+ .fullMatch section{gap:3px;padding:4px;display:grid;grid-template-columns:minmax(0,1fr) 112px;grid-template-rows:1fr auto 1fr;align-items:center}
+ .fullMatch .boardSpace{grid-column:1;grid-row:1/-1;height:100%}
+ .fullMatch .players,.fullMatch .gameRow{flex-direction:column;gap:3px}
+ .fullMatch .players b{max-width:100%;padding:4px;font-size:12px}
+ .fullMatch :is(.players,h2,.gameRow){grid-column:2;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+ .fullMatch .players{align-self:end}
+ .fullMatch .gameRow{align-self:start}
+ .matchTop h1{font-size:16px}
+}
+
+.gameRoom .playGrid button:disabled{cursor:default}
+.gameRoom .rematch{display:flex;align-items:center;gap:6px;justify-content:center;flex-wrap:wrap;font-size:13px;color:#244877}
+.gameRoom .rematch button.primary{padding:8px 12px;font-size:14px}
+.fullMatch .gameRow:has(.rematch) a{display:none}
+.fullMatch .gameRow:has(.rematch){justify-content:center}
+@media(max-height:540px){.gameRoom .rematch button.primary{padding:6px;font-size:12px}}
+
+.players .seriesScore{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;color:#174cba;white-space:nowrap}
+.gameRoom .rematch button{white-space:nowrap}
+@media(max-height:540px){.gameRoom .rematch{gap:2px}.gameRoom .rematch button{white-space:normal}}
+
+body:has(.gamePick[open]){overflow:hidden}
+.gamePick{margin:auto;position:fixed;inset:0;border:0;border-radius:22px;padding:0;background:white;color:#163458;width:min(490px,94vw);max-height:92dvh;box-shadow:0 22px 68px #0f295333}
+.gamePick::backdrop{background:#102b5577}
+.pickBody{display:flex;flex-direction:column;box-sizing:border-box;gap:16px;padding:clamp(14px,4vw,24px);max-height:90dvh}
+.pickHead,.pickModes button,.searchRoom>div:first-child,.searchRoom [role=status]{display:flex;align-items:center;gap:12px}
+.gamePick h2{margin:0;font-size:19px;flex:1}
+.pickHead button,.searchRoom button:not(.playGrid button){display:grid;place-items:center;padding:9px;border-radius:12px;color:#174894;background:#ebf3ff}
+.pickModes{display:grid;gap:12px}
+.pickModes button{background:#edf4ff;border:1px solid #d1e2fd;padding:18px 14px;border-radius:16px;text-align:left;color:#1956b5}
+.pickModes button+button{background:#e9f9f6;border-color:#c1ece4;color:#02695f}
+.pickModes button:hover{border-color:currentColor}
+.pickModes span{flex:1;font-size:14px}
+.pickModes strong{display:block;font-size:17px;margin-bottom:4px}
+.pickList{overflow:auto;overscroll-behavior:contain}
+.pickList .gameRow{justify-content:flex-start}
+.pickList .gameRow span{flex:1}
+.pickList small{display:block;color:#5b7192}
+.pickList img,.pickList b{width:40px;height:40px;object-fit:cover;flex:none;display:grid;place-items:center;background:#e5efff;color:#2455ac;border-radius:50%}
+.pickList button{padding:9px 12px}
+.gamePick.queueBoard{height:100dvh;width:100vw;max-width:none;max-height:none;border-radius:0;background:#eff6ff}
+.searchRoom{width:min(100%,92dvh);margin:auto;height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;padding:clamp(8px,2vmin,20px);text-align:center}
+.searchRoom h2{text-align:left;font-size:22px}
+.searchRoom button:not(.playGrid button){background:white;padding:10px 16px}
+.searchRoom [role=status]{justify-content:center;color:#155bc5;font-weight:700}
+.searchRoom i{width:10px;height:10px;background:#1e75eb;border-radius:50%}
+.searchRoom .playGrid button:disabled{cursor:default}
+.searchRoom small{color:#536a88;font-size:14px}
+@media(prefers-reduced-motion:no-preference){.searchRoom i{animation:findPulse 1.6s infinite}}
+@keyframes findPulse{0%{box-shadow:0 0 0 0 #2c80f488}100%{box-shadow:0 0 0 10px #2c80f400}}
+@media(max-height:480px){.searchRoom{gap:4px;width:min(100%,125dvh)}.searchRoom small{display:none}}
+
+.players .gamePlayer{display:flex;min-width:0;align-items:center;gap:6px}
+.gamePlayer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.gamePlayer time{font-variant-numeric:tabular-nums;background:#fff;color:#375071;border-radius:9px;padding:4px 8px;font-weight:750}
+.gamePlayer time.running{background:#135bc9;color:white}
+.gamePlayer time.urgent{background:#be2340}
+@media(max-width:900px),(max-height:540px){.players .gamePlayer{flex-direction:column;gap:2px}.gamePlayer span{max-width:100%}}
+
+.gamesPage .wolfTile{margin:16px 0;padding:22px 28px;gap:18px;background:radial-gradient(circle at 80% 0%,#6656ad,transparent 45%),linear-gradient(120deg,#231e51,#433580);color:white;border-radius:22px;font-size:14px}
+.wolfTile div{flex:1}
+.wolfTile span{font-size:48px}
+.wolfTile strong{display:block;font-size:28px;margin:4px 0}
+.wolfTile small{letter-spacing:1px;color:#ffedbb}

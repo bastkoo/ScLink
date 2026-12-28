@@ -161,6 +161,7 @@ class ManagementController extends Controller
             $data['missions'] = DB::table('missions')->where('mission_type', 'daily')->latest('id')->get();
         }
         if (in_array('competition.create', $rights) || in_array('competition.manage', $rights)) {
+            $data['next_cup_season'] = DB::table('competitions')->where('format', 'cup')->count() + 1;
             $data['competitions'] = DB::table('competitions')->when(! in_array('competition.manage', $rights), fn ($q) => $q->where('creator_id', $request->user()->id))
                 ->latest('id')->select('id', 'title', 'format', 'season', 'trophy', 'room_size_1', 'room_size_2', 'room_size_3', 'cup_minutes', 'cup_sch', 'cup_beans', 'cup_rules', 'status', 'start_at', 'end_at')
                 ->selectRaw('(SELECT count(*) FROM competition_questions q WHERE q.competition_id=competitions.id AND q.archived_at IS NULL) AS question_count')->get();
@@ -183,6 +184,7 @@ class ManagementController extends Controller
             if (isset($data['roles'])) {
                 Access::check('roles.manage');
                 $new = Role::whereIn('id', $data['roles'])->pluck('name');
+                abort_if(! $root && $roles->contains('wolf_observer') !== $new->contains('wolf_observer'), 403);
                 abort_if(! $root && $new->intersect(['super_admin', 'admin'])->isNotEmpty(), 403);
                 if ($roles->sort()->values()->all() !== $new->sort()->values()->all()) {
                     DB::table('login_devices')->where('user_id', $id)->delete();
@@ -205,7 +207,7 @@ class ManagementController extends Controller
     {
         Access::check('roles.manage');
         $data = $request->validate(['name' => 'required|string|max:50|alpha_dash:ascii', 'permissions' => 'present|array', 'permissions.*' => 'integer|distinct|exists:permissions,id']);
-        abort_if(in_array(strtolower($data['name']), ['admin', 'super_admin']), 403);
+        abort_if(in_array(strtolower($data['name']), ['admin', 'super_admin', 'wolf_observer']), 403);
         $editable = DB::table('permissions')->whereIn('name', ['clubs.manage', 'clubs.settings', 'clubs.gift', 'posts.moderate', 'users.lock', 'announcements.publish', 'missions.manage', 'competition.create', 'competition.manage'])->pluck('id');
         abort_if(array_diff($data['permissions'], $editable->all()), 403);
         DB::transaction(function () use ($data, $editable) {
@@ -317,9 +319,9 @@ class ManagementController extends Controller
                 if (! in_array($contest->status,['open','ongoing']) || now('UTC')->gte($contest->end_at)) {
                     throw ValidationException::withMessages(['cup_minutes'=>'Đấu trường đã kết thúc hoặc bị hủy.']);
                 }
-                $rules = ['cup_minutes'=>'sometimes|integer|between:1,10080'];
+                $rules = ['rules_text'=>'sometimes|nullable|string|max:8000','cup_minutes'=>'sometimes|integer|between:1,10080'];
                 foreach ([1,2,3] as $stage) {
-                    $rules['room_size_'.$stage] = 'sometimes|integer|between:2,'.$contest->max_participants;
+                    $rules['room_size_'.$stage] = 'sometimes|integer|between:2,100000';
                 }
                 $changes = $request->validate($rules);
                 if (! $changes) {
@@ -338,7 +340,7 @@ class ManagementController extends Controller
                 $request->mergeIfMissing(array_intersect_key((array)$contest,array_flip(['room_size_1','room_size_2','room_size_3'])));
             }
             $values = $this->values($request, $contest->format);
-            if (DB::table('competition_registrations')->where('competition_id', $id)->where('status', '<>', 'cancelled')->count() > $values['max_participants']) {
+            if ($contest->format === 'quiz' && DB::table('competition_registrations')->where('competition_id', $id)->where('status', '<>', 'cancelled')->count() > $values['max_participants']) {
                 throw ValidationException::withMessages(['max_participants' => 'Đã có nhiều người đăng ký hơn giới hạn này.']);
             }
             DB::table('competitions')->where('id', $id)->update($values + $this->schedule($id, $values['start_at']) + ['updated_at' => now()]);
@@ -349,16 +351,18 @@ class ManagementController extends Controller
 
     private function values(Request $request, ?string $format = null)
     {
+        $format ??= $request->validate(['format'=>'sometimes|in:quiz,cup'])['format'] ?? 'quiz';
         $data = $request->validate([
             'title' => 'required|string|max:255', 'description' => 'nullable|string|max:5000',
-            'max_participants' => 'required|integer|min:1|max:100000',
+            'max_participants' => $format === 'cup' ? 'exclude' : 'required|integer|min:1|max:100000',
+            'rules_text' => 'sometimes|nullable|string|max:8000',
             'start_at' => 'required|date_format:Y-m-d\TH:i',
             'questions' => 'prohibited',
         ]);
         unset($data['questions']);
-        $format ??= $request->validate(['format'=>'sometimes|in:quiz,cup'])['format'] ?? 'quiz';
+
         $data['format'] = $format;
-        $data['max_participants'] = $request->integer('max_participants');
+        $data['max_participants'] = $format === 'cup' ? null : $request->integer('max_participants');
         $data['start_at'] = Carbon::parse($data['start_at'], 'Asia/Ho_Chi_Minh')->utc();
 
         if ($format === 'cup') {
@@ -366,15 +370,15 @@ class ManagementController extends Controller
                 'cup_minutes'=>'required|integer|between:1,10080', 'season'=>'required|string|max:24',
                 'trophy'=>'required|integer|between:1,10', 'cup_rules'=>'nullable|string|max:5000',
                 'cup_sch'=>'required|integer|between:0,1000000','cup_beans'=>'required|integer|between:0,1000000',
-                'max_participants'=>'required|integer|between:2,100000',
-                'room_size_1'=>'sometimes|integer|min:2|lte:max_participants',
-                'room_size_2'=>'sometimes|integer|min:2|lte:max_participants',
-                'room_size_3'=>'sometimes|integer|min:2|lte:max_participants',
+
+                'room_size_1'=>'sometimes|integer|between:2,100000',
+                'room_size_2'=>'sometimes|integer|between:2,100000',
+                'room_size_3'=>'sometimes|integer|between:2,100000',
                 'prizes'=>'prohibited','gold'=>'prohibited','silver'=>'prohibited','bronze'=>'prohibited',
             ]);
             foreach ([1,2,3] as $stage) {
                 $key = 'room_size_'.$stage;
-                $data[$key] ??= min(4,$data['max_participants']);
+                $data[$key] ??= 4;
             }
             $data['end_at'] = $data['start_at']->copy()->addMinutes((int) $data['cup_minutes']);
         }

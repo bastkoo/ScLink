@@ -1,3 +1,4 @@
+import Friends,{type Summary} from './Friends'
 import Devices from './Devices'
 import {Presence} from './Presence'
 import {useQuery} from '@tanstack/react-query'
@@ -30,14 +31,14 @@ type Details={
  bio:string|null;school_id:number|null;class_id:number|null
 }
 type School={id:number;name:string}
-type Profile={birthday_locked_until?:string|null;club?:{id:number;name:string;logo:string|null;description:string}|null;role_label?:string|null;pet?:Companion|null;birthdayToday:boolean;title:string|null;self?:boolean;
+type Profile={friends?:Summary;birthday_locked_until?:string|null;club?:{id:number;name:string;logo:string|null;description:string}|null;role_label?:string|null;pet?:Companion|null;birthdayToday:boolean;title:string|null;self?:boolean;
  username:string;email:string;profile:Details|null;school:string|null;class_name:string|null;sch:number;hearts:number;activity:Record<string,number>;
  cups?:PrizeCup[];club_years?:number[];questions:number;answers:number;streak:number;longest:number;badges:{medal:'gold'|'silver'|'bronze';competition_id:number;competition_title:string;id:number;image:string|null;name:string;earned:string}[];
  schools:School[];classes:(School&{school_id:number})[]
 }
 function useData<T>(path:string){
  const {data,error,refetch}=useQuery({
-   queryKey:['profile',path],staleTime:path.startsWith('profiles/')?120_000:0,
+   queryKey:['profile',path],staleTime:0,
    gcTime:path.startsWith('profiles/')?300_000:0,
    queryFn:({signal})=>api<T>(path,'GET',undefined,signal)
  },client)
@@ -114,9 +115,10 @@ function Personal({info,member,signedIn}:{info:Profile;member?:string;signedIn:b
        <div className="profileName">
          <h1>{profile?.full_name||info.username}<RoleLabel role={info.role_label}/></h1>
          <p>@{info.username}</p>
+         {info.friends&&<Friends info={info.friends} signedIn={signedIn} own={!member||!!info.self}/>}
          {(info.class_name||info.school)&&<p>{[info.class_name,info.school].filter(Boolean).join(' · ')}</p>}
        </div>
-       {(!member||info.self)?<a href="/tai-khoan"><Settings size={17}/> Chỉnh sửa</a>:
+       {(!member||info.self)?<a href="/tai-khoan"><Settings size={17}/> Chỉnh sửa</a>:signedIn&&info.friends?null:
          <a className="profileChat" href={'/nhan-tin?to='+member}><MessageCircle size={18}/>{signedIn?'Nhắn tin':'Đăng nhập để nhắn tin'}</a>}
        {profile?.bio&&<p className="bio">{profile.bio}</p>}
      </div>

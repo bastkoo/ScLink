@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --no-audit --no-fund
 FROM dependencies AS live
-COPY chatServer.ts randomServer.ts liveRedis.ts gateway.mjs ./
+COPY wolfRelay.ts chatServer.ts randomServer.ts liveRedis.ts gateway.mjs ./
 USER node
 CMD ["node","gateway.mjs"]
 FROM dependencies AS build

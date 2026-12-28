@@ -4,7 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
+
 
 class CupArena
 {
@@ -73,7 +73,7 @@ class CupArena
             $ended = $now >= $end || $race->status === 'finished';
             $live = ! $ended && $now >= $start;
             $action = $input['action'] ?? 'state';
-            $result = ['race'=>array_intersect_key((array)$race,array_flip(['id','title','description','season','trophy','cup_sch','cup_beans','cup_minutes','cup_rules','room_size_1','room_size_2','room_size_3'])),
+            $result = ['race'=>array_intersect_key((array)$race,array_flip(['id','title','description','season','trophy','cup_sch','cup_beans','cup_minutes','cup_rules','rules_text','room_size_1','room_size_2','room_size_3'])),
                 'start'=>$start,'end'=>$end,'now'=>$now,'ended'=>$ended,'signedIn'=>(bool)$uid];
             $mine = fn()=>self::entries($id)->where('user_id',$uid)->orderByDesc('stage')->first();
             if ($ended && ! $race->prizes_paid_at) {
@@ -89,9 +89,6 @@ class CupArena
                 }
                 $eligible = ! $entry ? 1 : ($entry->status === 'passed' ? $entry->stage+1 : null);
                 if ($action === 'join' && $eligible === $stage) {
-                    if ($stage === 1 && self::entries($id)->where('stage',1)->count() >= $race->max_participants) {
-                        throw ValidationException::withMessages(['cup'=>'Đấu trường đã đủ người tham gia.']);
-                    }
                     DB::table('cup_entries')->insert(['competition_id'=>$id,'user_id'=>$uid,'stage'=>$stage,'status'=>'waiting','seen_ms'=>$now]);
                     $entry = $mine();
                 }

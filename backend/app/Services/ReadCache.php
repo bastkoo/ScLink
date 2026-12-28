@@ -14,7 +14,7 @@ final class ReadCache
     // All PHP workers must share the same storage/framework/cache directory.
     private const SOURCES = [
         'unread' => 'messages conversation_members conversations club_messages club_members message_blocks clubs',
-        'bell' => 'notification_reads mentions post_comments posts post_likes comment_likes club_pending clubs content_reports user_badges badges users',
+        'bell' => 'friendships notification_reads mentions post_comments posts post_likes comment_likes club_pending clubs content_reports user_badges badges users',
         'feed' => 'posts post_comments post_images post_likes comment_likes post_hashtags like_rewards',
         'roster' => 'competition_registrations users user_profiles competitions',
         'people' => 'users user_profiles user_roles roles role_permissions permissions clubs club_members',

@@ -40,7 +40,7 @@ final class ContestList
             $medals = DB::table('competition_medals as m')->join('badges as b', 'm.badge_id', '=', 'b.id')
                 ->whereIn('m.competition_id', $ids)->get(['m.competition_id', 'm.medal', 'b.image_url'])->groupBy('competition_id');
             return DB::table('competitions')->whereIn('id', $ids)->whereIn('status', ['open','ongoing','finished'])
-                ->select('id','title','format','season','trophy','room_size_1','room_size_2','room_size_3','cup_minutes','cup_sch','cup_beans','cup_rules','status','description','start_at','end_at','max_participants','prizes')
+                ->select('id','title','format','season','trophy','room_size_1','room_size_2','room_size_3','cup_minutes','cup_sch','cup_beans','cup_rules','rules_text','status','description','start_at','end_at','max_participants','prizes')
                 ->selectRaw("(SELECT COUNT(*) FROM competition_registrations r WHERE r.competition_id=competitions.id AND r.status <> 'cancelled') AS occupied")
                 ->selectRaw('(SELECT COUNT(*) FROM competition_questions q WHERE q.competition_id=competitions.id AND q.archived_at IS NULL) AS questions')
                 ->get()->mapWithKeys(fn ($c) => [$c->id => array_merge((array) $c, [

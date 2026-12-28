@@ -43,7 +43,7 @@ test('random relay isolates rooms, strips identifiers and discards old voice fra
  assert.deepEqual(inbox[1].at(-1),{state:'paired',turn:1,username:null})
  clients[0].send(JSON.stringify({turn:1,text:'Xin chào',username:'private',id:55}))
  clients[0].send(JSON.stringify({turn:1,action:'mic',enabled:true}))
- const pcm=Buffer.alloc(1284,7)
+ const pcm=Buffer.alloc(124,7)
  pcm.writeUInt32LE(1)
  clients[0].send(pcm)
  await wait(()=>Buffer.isBuffer(inbox[1].at(-1)))

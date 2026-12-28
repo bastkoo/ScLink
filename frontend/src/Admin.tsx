@@ -1,7 +1,7 @@
 import {UserError} from './uiError'
 import {thumbnail} from './thumbnail'
 import {roomSizes} from './roomSizes'
-import {CupFields,RoomFields,type CupInfo} from './CupArt'
+import {RuleField,CupFields,RoomFields,type CupInfo} from './CupArt'
 import {SeasonSettings,type Effect} from './Season'
 import {successToast,errorToast} from './feedback'
 import Reports from './Reports'
@@ -33,7 +33,7 @@ type Data={
  reviews:{id:number;content:string;images:string[]}[]
  pets:PetType[]
  missions:{id:number;title:string;action_type:string;target_count:number;is_active:boolean}[]
- competitions:{format?:string;season?:string;question_count:number;id:number;title:string;status:string;start_at:string;end_at:string|null}[]
+ next_cup_season?:number;competitions:{format?:string;season?:string;question_count:number;id:number;title:string;status:string;start_at:string;end_at:string|null}[]
 }
 type Save=(path:string,body:Record<string,unknown>|FormData,notice?:string,reportInEditor?:boolean)=>Promise<boolean>
 const panels=[
@@ -47,7 +47,7 @@ const statuses:Record<string,string>={draft:'Bản nháp',open:'Đã mở',ongoi
 const isAdmin=(name:string)=>['admin','super_admin'].includes(name)
 const fields=(form:HTMLFormElement)=>Object.fromEntries(new FormData(form))
 const userStatus={active:'Hoạt động',locked:'Đã khóa',banned:'Đã cấm'}
-const roleLabels:Record<string,string>={super_admin:'Quản trị cao nhất',admin:'Quản trị viên',student:'Học sinh',moderator:'Kiểm duyệt viên',competition_creator:'Tạo cuộc thi',sch_manager:'Quản lý Sch'}
+const roleLabels:Record<string,string>={wolf_observer:'Giám sát Ma Sói',super_admin:'Quản trị cao nhất',admin:'Quản trị viên',student:'Học sinh',moderator:'Kiểm duyệt viên',competition_creator:'Tạo cuộc thi',sch_manager:'Quản lý Sch'}
 function Accounts({data,save,search}:{data:Data;save:Save;search:(params:string)=>void}){
  const [q,setQ]=useState('')
  const [status,setStatus]=useState('')
@@ -110,8 +110,9 @@ function Accounts({data,save,search}:{data:Data;save:Save;search:(params:string)
        {m.status==='active'&&<a href={'/trang-ca-nhan/'+m.id}>Xem trang cá nhân ↗</a>}
        {locked?<p>{m.id===data.self?'Bạn không thể tự đổi vai trò hoặc trạng thái của mình.':'Chỉ quản trị viên cao nhất có thể thay đổi tài khoản này.'}</p>:<>
         <label>Trạng thái tài khoản<select name="status" defaultValue={m.status}><option value="active">Hoạt động</option><option value="locked">Khóa</option><option value="banned">Cấm</option></select></label>
-        {data.rights.includes('roles.manage')&&<fieldset><legend>Vai trò được cấp</legend><div className="grants">{data.roles.map(r=><label key={r.id}>
-          <input type="checkbox" name="role" defaultChecked={assigned.includes(r)} disabled={!data.root&&isAdmin(r.name)} value={r.id}/>{roleLabels[r.name]??r.name}
+        {data.rights.includes('roles.manage')&&<fieldset><legend>Vai trò được cấp</legend><div className="grants">{data.roles.filter(r=>data.root||r.name!=='wolf_observer'||assigned.includes(r)).map(r=><label key={r.id}>
+          {!data.root&&r.name==='wolf_observer'&&<input type="hidden" name="role" value={r.id}/>}
+          <input type="checkbox" name="role" defaultChecked={assigned.includes(r)} disabled={!data.root&&(isAdmin(r.name)||r.name==='wolf_observer')} value={r.id}/>{roleLabels[r.name]??r.name}
         </label>)}</div></fieldset>}
         <div className="adminRow"><button className="primary">Lưu thay đổi</button><button type="button" onClick={()=>setEditing(0)}>Hủy</button></div>
        </>}
@@ -132,7 +133,7 @@ function Roles({data,save}:{data:Data;save:Save}){
  }}>
   <p>Chỉ admin và super_admin được đăng, duyệt Confession và quản lý vai trò. Chỉ super_admin được cấp hai vai trò này.</p>
   <label>Vai trò<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Tạo vai trò mới</option>
-    {data.roles.filter(r=>!isAdmin(r.name)).map(r=><option key={r.id}>{r.name}</option>)}</select></label>
+    {data.roles.filter(r=>!isAdmin(r.name)&&r.name!=='wolf_observer').map(r=><option key={r.id}>{r.name}</option>)}</select></label>
   {!role&&<label>Tên vai trò<input name="name" required pattern="[a-zA-Z0-9_]+" maxLength={50} placeholder="Ví dụ: bien_tap_vien"/></label>}
   <div className="grants" key={selected+JSON.stringify(role?.permissions)}>{data.permissions.map(p=><label key={p.id}>
    <input type="checkbox" name="permission" value={p.id} defaultChecked={role?.permissions.some(v=>v.id===p.id)}/>{rights[p.name]}
@@ -294,7 +295,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
       <div><dt>Số câu đã lưu</dt><dd>{exam.questions.length} / 100</dd></div>
       <div><dt>Tổng điểm</dt><dd>{points}</dd></div>
       <div><dt>Thời lượng</dt><dd>{cup?contest.cup_minutes+' phút':exam.questions.reduce((n,q)=>n+q.time_seconds,0)+' giây'}</dd></div>
-      <div><dt>Số người tối đa</dt><dd>{contest.max_participants}</dd></div>
+      <div><dt>Giới hạn tham gia</dt><dd>{cup?"Không giới hạn":contest.max_participants}</dd></div>
     </dl>
     <p>Bắt đầu · {local(contest.start_at)}<br/>Kết thúc · {contest.end_at?local(contest.end_at):'Tự tính khi thêm câu hỏi'}</p>
     <h3>Đi đến câu hỏi</h3>
@@ -315,7 +316,7 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
 
    <fieldset disabled={busy}>
    {contest.status!=='draft'&&<p>Admin và Super Admin có thể sửa đề đã mở. Các phòng đang thi và kết quả đã ghi nhận được giữ nguyên.</p>}
-   {(!contest.cup_started||!contest.prizes_locked&&contest.status!=='cancelled')&&<details><summary>{contest.cup_started?'Điều chỉnh thời lượng và số người mỗi vòng':cup?'Thông tin và lịch thi · Cúp, giải thưởng và thể lệ':'Thông tin và lịch thi'}</summary>
+   {(!contest.cup_started||!contest.prizes_locked&&contest.status!=='cancelled')&&<details><summary>{contest.cup_started?'Điều chỉnh thời lượng, số người và thể lệ':cup?'Thông tin và lịch thi · Cúp, giải thưởng và thể lệ' :'Thông tin, lịch thi và thể lệ'}</summary>
      <form key={'settings'+version} onSubmit={async e=>{
        e.preventDefault()
        if(await save(path+'/settings',new FormData(e.currentTarget),'Đã cập nhật lịch và thông tin.'))reload(n=>n+1)
@@ -325,10 +326,11 @@ function Settings({id,canPublish}:{id:number;canPublish:boolean}){
        <label>Mô tả<textarea name="description" defaultValue={contest.description??''}/></label>
        <div className="adminCols">
          <label>Bắt đầu<input type="datetime-local" required name="start_at" defaultValue={dateValue(contest.start_at)}/></label>
-         <label>Số người tối đa<input type="number" min={cup?2:1} max="100000" name="max_participants" required defaultValue={contest.max_participants}/></label>
+         {!cup&&<label>Số người tối đa<input type="number" min={1} max="100000" name="max_participants" required defaultValue={contest.max_participants}/></label>}
        </div>
        {cup&&<CupFields race={contest}/>}
        </>}
+       <RuleField cup={cup} race={contest}/>
        <button className="primary">Lưu thông tin</button>
      </form>
    </details>}
@@ -393,9 +395,10 @@ function Competitions({data,save}:{data:Data;save:Save}){
    <label>Mô tả<textarea name="description"/></label>
    <div className="adminCols">
     <label>Bắt đầu (giờ Việt Nam)<input required type="datetime-local" name="start_at"/></label>
-    <label>Số người tối đa<input name="max_participants" type="number" required min={format==='cup'?2:1} defaultValue="100"/></label>
+    {format!=='cup'&&<label>Số người tối đa<input name="max_participants" type="number" required min={1} max={100000} defaultValue="100"/></label>}
    </div>
-   {format==='cup'?<CupFields/>:<><Medals/><ContestPrizes/></>}
+   <RuleField key={format} cup={format==='cup'}/>
+   {format==='cup'?<CupFields season={data.next_cup_season}/>:<><Medals/><ContestPrizes/></>}
    <button className="primary">Tạo cuộc thi</button>
  </form></details>}
  <h3>Danh sách cuộc thi</h3>

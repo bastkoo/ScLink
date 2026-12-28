@@ -278,3 +278,8 @@ body:has(.focusArena){overflow:hidden}
  .isQueued .arenaPanel{padding-top:50px}
  .roundSummary li{grid-template-columns:24px 34px minmax(0,1fr) auto;gap:6px;font-size:12px}
 }
+
+button.cupInfo{position:relative;z-index:2;vertical-align:middle;min-height:32px;padding:4px;color:inherit}
+.ruleField textarea{line-height:1.55;min-height:13rem;resize:vertical}
+.ruleField small{font-weight:400;color:#476180}
+.cupDialog section p{overflow-wrap:anywhere}

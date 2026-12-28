@@ -21,6 +21,7 @@
     "@tiptap/starter-kit": "^3.35.3",
     "canvas-confetti": "^1.9.4",
     "katex": "^0.19.1",
+    "libopus-wasm": "0.5.2",
     "lucide-react": "^1.95.0",
     "mathlive": "^0.111.4",
     "react": "^19.3.1",
