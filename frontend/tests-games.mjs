@@ -16,7 +16,9 @@ test('accept a game, choose legal chess move and wait for opponent',async t=>{
  const root=createRoot(document.getElementById('root'))
  t.after(async()=>{await act(()=>root.unmount());window.close()})
  const game={minutes:5,host_ms:300000,guest_ms:300000,id:5,kind:'chess',me:2,guest_id:2,host_id:1,host:'An',guest:'Bình',status:'waiting',moves:[],legal:['e7e5'],fen:'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR'}
+ const tabs=[]
  globalThis.fetch=async(url,init)=>{
+   if(url.includes('/room-presence/')){tabs.push({...JSON.parse(init.body),keepalive:init.keepalive});return Response.json({active:true})}
    if(url.endsWith('/me/games'))return Response.json({me:2,items:[]})
    if(url.endsWith('/me/game-queue'))return Response.json({game_id:null})
    if(url.includes('/me/friends/2?tab=friends'))return Response.json({pages:1,data:[{id:3,username:'lan'}]})
@@ -35,6 +37,12 @@ test('accept a game, choose legal chess move and wait for opponent',async t=>{
  const one=s=>document.querySelector(s)
  const click=s=>act(async()=>one(s).click())
  await act(async()=>root.render(createElement(Games,{id:5})))
+ assert.equal(tabs.at(-1).leave,false)
+ const tab=tabs.at(-1).tab
+ await act(async()=>window.dispatchEvent(new window.Event('pagehide')))
+ assert.deepEqual(tabs.at(-1),{tab,leave:true,keepalive:true})
+ await act(async()=>window.dispatchEvent(new window.Event('pageshow')))
+ assert.equal(tabs.at(-1).leave,false)
  assert.equal(one('.gamePlayer time').textContent,'05:00')
  await click('.waitingGame .primary')
  assert.equal(document.querySelectorAll('.chessGrid button').length,64)
@@ -67,6 +75,8 @@ test('accept a game, choose legal chess move and wait for opponent',async t=>{
  assert.match(one('.rematch button.primary').textContent,/Sẵn sàng chơi lại/)
  assert.equal(one('.seriesScore').textContent,'1 – 2')
  await act(async()=>root.render(createElement(Games,{id:0,key:'lobby'})))
+ assert.equal(one('.matchSummary a').getAttribute('href'),'/nhan-tin')
+ assert.equal(one('.matchSummary p a'),null)
  await click('.gameTiles .caro')
  assert.ok(one('.gamePick').open)
  await act(async()=>{
@@ -87,4 +97,13 @@ test('accept a game, choose legal chess move and wait for opponent',async t=>{
  await click('.pickModes button:last-child')
  assert.equal(document.querySelectorAll('.queueBoard .chessGrid button:disabled').length,64)
  await click('.searchRoom button')
+
+ let prompts=0
+ window.addEventListener('scholink-login',()=>prompts++)
+ await act(async()=>root.render(createElement(Games,{id:0,guest:true})))
+ for(const selector of ['.gameTiles .chess','.gameTiles .caro','.wolfTile'])await click(selector)
+ assert.equal(prompts,3)
+ assert.equal(one('.gamePick').open,false)
+ assert.equal(one('.gamesPage [role="alert"]'),null)
+ assert.equal(one('.gamesPage section'),null)
 })

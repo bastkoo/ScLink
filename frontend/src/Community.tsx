@@ -16,6 +16,7 @@ import Feed from './Feed'
 import {api,types} from './feedApi'
 import './feed.css'
 
+const channelOrder=[2,1] // Bảng tin, Hỏi đáp
 const channels=[
  {name:'Hỏi đáp',intro:'Cùng nhau giải bài, hiểu sâu hơn.'},
  {name:'Bảng tin',intro:'Tin tức, bài viết và chia sẻ từ cộng đồng SchoLink.'}
@@ -79,20 +80,20 @@ export default function Community({page}:{page:number}){
  <label className="search"><Search size={19}/><input aria-label="Tìm kiếm bài viết" type="search" maxLength={150} placeholder={`Tìm trong ${channel.name}…`} value={query} onChange={e=>search(e.target.value)}/></label>
  </PageHeader>
  <div className="layout communityLayout" ref={layout}>
- <aside className={menu?'left open':'left'}><nav>{sections.map((label,i)=>{
- if(i===0||i===3)return null
+ <aside className={menu?'left open':'left'}><nav>{[...channelOrder,...sections.map((_,i)=>i).slice(4)].map(i=>{
+ const label=sections[i]
  const Icon=icons[i];return <a href={paths[i]} key={label} aria-current={tab===i?'page':undefined}><Icon/>{label}</a>})}</nav>
  <TagBoard year={board?.year} tags={board?.rank} active={tag} select={selectTag} retry={failed?()=>void refetch():undefined}/>
  <div className="compactHot">{hot}</div>
  </aside>
  <main>
  <section className={'banner channel channel'+page}><h1>{channel.name}</h1><p>{channel.intro}</p></section>
- <div className="tabs channels">{channels.map((c,i)=><a key={c.name} aria-current={page===i+1?'page':undefined} href={paths[i+1]}>{c.name}</a>)}</div>
+ <div className="tabs channels">{channelOrder.map(i=><a key={i} aria-current={page===i?'page':undefined} href={paths[i]}>{channels[i-1].name}</a>)}</div>
  <Editor loginRequired={!user} page={page} onSend={publish}/>
 
  {tag&&<section id="tagResults" className="panel relatedTags">
    <header><h2>#{tag}</h2><button aria-label="Bỏ lọc hashtag" onClick={()=>search('')}><X size={18}/></button></header>
-   <div>{channels.map((c,i)=><a key={c.name} aria-current={page===i+1?'page':undefined} href={paths[i+1]+'?tag='+encodeURIComponent(tag)}>{c.name} · {board?.channels[types[i+1]]??0}</a>)}</div>
+   <div>{channelOrder.map(i=><a key={i} aria-current={page===i?'page':undefined} href={paths[i]+'?tag='+encodeURIComponent(tag)}>{channels[i-1].name} · {board?.channels[types[i]]??0}</a>)}</div>
    <h3>Hashtag tương tự</h3>
    {board?.related.length?<div>{board.related.map(t=><button key={t.tag} onClick={()=>selectTag(t.tag)}>#{t.tag}</button>)}</div>:<p>Chưa có hashtag tương tự trong năm nay.</p>}
  </section>}

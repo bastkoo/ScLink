@@ -146,3 +146,18 @@ body:has(.gamePick[open]){overflow:hidden}
 .wolfTile span{font-size:48px}
 .wolfTile strong{display:block;font-size:28px;margin:4px 0}
 .wolfTile small{letter-spacing:1px;color:#ffedbb}
+
+.gamesPage .myMatches{padding:clamp(16px,2.5vw,24px);border-radius:18px}
+.matchSummary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px}
+.matchSummary .matchIcon{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:#eaf2ff;color:#225dcc}
+.matchSummary h2{margin:0;line-height:1.35}
+.matchSummary p{margin:4px 0 0;color:#506583;font-size:15px;line-height:1.55;text-wrap:pretty}
+.gamesPage .matchSummary a{justify-content:center;min-height:44px;padding:0 16px;border-radius:12px;background:#eaf2ff;color:#134fae;font-size:14px;font-weight:650;white-space:nowrap;text-decoration:none}
+.matchSummary a:hover{background:#dbeafe}
+.matchSummary a:focus-visible{outline:2px solid #1556b6;outline-offset:3px}
+.myMatches .matchSummary+.gameRow{margin-top:16px}
+@media(max-width:680px){
+ .matchSummary{grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+ .matchSummary .matchIcon{width:40px;height:40px;border-radius:12px}
+ .matchSummary a{grid-column:1/-1}
+}

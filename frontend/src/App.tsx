@@ -3,7 +3,7 @@ import './clubLinks.css'
 import Home from './Home'
 import Footer from './Footer'
 import Loading from './Loading'
-import {lazy, Suspense,useEffect} from 'react'
+import {lazy, Suspense,useState,useEffect} from 'react'
 import {sections, paths} from './navigation'
 import {PageHeader} from './Shared'
 import './home.css'
@@ -24,6 +24,19 @@ const Community = lazy(() => import('./Community'))
 export default function App(){
  const route=useNavigation()
  return <><Page key={route}/>{!/^\/giai-tri\/(?:ma-soi\/)?\d+\/?$/.test(location.pathname)&&<Footer/>}</>
+}
+
+function GamePage({wolf,id}:{wolf:boolean;id:number}){
+ const [user,setUser]=useState<import('./Account').User|null>()
+ useEffect(()=>{
+   if(user===null&&(wolf||id))window.dispatchEvent(new Event('scholink-login'))
+ },[user,wolf,id])
+ return <>
+   {(!id||!user)&&<PageHeader onUser={setUser}/>}
+   <Suspense fallback={<Loading/>}>
+     {user===undefined?<Loading/>:!user?<Games id={0} guest/>:wolf?<Wolf id={id}/>:<Games id={id}/>}
+   </Suspense>
+ </>
 }
 
 function Page(){
@@ -47,8 +60,7 @@ useEffect(()=>{document.title=title},[title])
 
 
  if(path==='/quan-ly/clb')return <><PageHeader/><Suspense fallback={<Loading/>}><ClubAdmin/></Suspense></>
- if(wolf)return <>{!wolf[1]&&<PageHeader/>}<Suspense fallback={<Loading/>}><Wolf id={Number(wolf[1])}/></Suspense></>
- if(game)return <>{!game[1]&&<PageHeader/>}<Suspense fallback={<Loading/>}><Games id={Number(game[1])}/></Suspense></>
+ if(wolf||game)return <GamePage wolf={!!wolf} id={Number((wolf||game)?.[1]||0)}/>
  if(club)return <><PageHeader/><Suspense fallback={<Loading/>}><Clubs id={Number(club[1])||undefined}/></Suspense></>
  if(path==='/pomodoro')return <><PageHeader/><Suspense fallback={<Loading/>}><Pomodoro/></Suspense></>
  if(arena)return <><PageHeader/><Suspense fallback={<Loading/>}><Arena id={Number(arena)}/></Suspense></>

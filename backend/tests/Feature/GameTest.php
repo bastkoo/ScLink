@@ -20,6 +20,8 @@ class GameTest extends TestCase
         $id = $this->postJson($send,['game'=>'chess','minutes'=>5])->assertCreated()->json('game_id');
         $url = $base.'games/'.$id;
         $this->travel(350)->seconds();
+        $this->postJson($base.'room-presence/board/'.$id,['tab'=>(string)\Illuminate\Support\Str::uuid(),'leave'=>false])
+            ->assertJsonPath('active',true);
         $this->actingAs($b)->postJson($url,['action'=>'accept'])->assertJsonPath('host_ms',300000);
         $this->travel(15)->seconds();
         $this->actingAs($a)->postJson($url,['action'=>'move','move'=>'e2e4','ply'=>0])
@@ -40,7 +42,14 @@ class GameTest extends TestCase
         $this->actingAs($a)->postJson($pool,['kind'=>'caro','minutes'=>5])->assertJsonPath('game_id',null);
         $id = $this->postJson($pool,['kind'=>'caro','minutes'=>10])->assertOk()->json('game_id');
         $this->assertNotNull($id);
-        $this->travel(601)->seconds();
+        // Both players keep their tabs open until the clock expires.
+        foreach (range(1,6) as $tick) {
+            foreach ([$a,$b] as $player) {
+                \App\Services\RoomPresence::sync('board',$id,$player->id,'tab');
+            }
+            $this->travel(100)->seconds();
+        }
+        $this->travel(1)->seconds();
         $this->getJson($base.'games/'.$id)->assertJsonPath('winner_id',$a->id)->assertJsonPath('timed_out',true);
     }
 

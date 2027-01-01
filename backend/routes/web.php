@@ -59,6 +59,8 @@ Route::prefix('api/v1/me')->middleware(\App\Http\Middleware\ActiveAccount::class
     Route::get('club-chat/{id}',[\App\Http\Controllers\ClubChatController::class,'history'])->whereNumber('id');
     Route::post('club-chat/{id}/{read?}',[\App\Http\Controllers\ClubChatController::class,'write'])->whereNumber('id')->where('read','read')->middleware('throttle:120,1,club-chat-');
     Route::get('presence', [\App\Http\Controllers\InboxController::class, 'presence'])->middleware('throttle:60,1');
+    Route::post('room-presence/{kind}/{id}', \App\Http\Controllers\RoomPresenceController::class)
+        ->whereIn('kind',['board','wolf'])->whereNumber('id')->middleware('throttle:60,1,room-tabs-');
     Route::post('game-queue', [\App\Http\Controllers\GameController::class, 'queue'])->middleware('throttle:60,1,game-queue-');
     Route::get('games/{id?}', [\App\Http\Controllers\GameController::class, 'show'])->whereNumber('id');
     Route::post('games/{id}/comments', [\App\Http\Controllers\GameController::class, 'comment'])->whereNumber('id')->middleware('throttle:30,1,game-comments-');

@@ -39,7 +39,8 @@ class WolfController extends Controller
                 }
                 $seats->whereNotIn('user_id',$keep)->delete();
                 $game=new WolfGame(['seen'=>array_fill_keys($keep,now()->timestamp),'serial'=>$state['serial']+1]);
-                $query->update(['host_id'=>in_array($row->host_id,$keep,true)?$row->host_id:$keep[0],
+                $tabs=array_intersect_key(json_decode($row->room_tabs,true),array_flip($keep));
+                $query->update(['room_tabs'=>json_encode($tabs),'room_due'=>$tabs?min(array_map('min',$tabs)):now()->timestamp+600,'host_id'=>in_array($row->host_id,$keep,true)?$row->host_id:$keep[0],
                     'phase'=>'lobby','state'=>json_encode($game->s),'updated_at'=>now()]);
             });
         }
@@ -66,9 +67,9 @@ class WolfController extends Controller
             $grant=array_intersect_key($game->view($me,[]),array_flip(['me','phase','serial','voice','channel','left']));
             return response()->json(['id'=>$id]+$grant)->header('Cache-Control','no-store');
         }
+        \App\Services\RoomPresence::prune('wolf',$id);
         self::settleEnded($id);
         if ($id) return $this->room($me,$id,[], $request->boolean('watch'),$request->boolean('observe'));
-        DB::table('wolf_rooms')->where('updated_at','<',now()->subHours(2))->delete();
         $club=$this->club($me);
         $monitor=$this->canObserve($me);
         $rooms=DB::table('wolf_rooms as r')->join('users as u','u.id','=','r.host_id')
@@ -86,14 +87,16 @@ class WolfController extends Controller
             'club'=>'sometimes|boolean','content'=>'required_if:action,chat|string|max:400',
             'type'=>'required_if:action,act|string|max:15','target'=>'required_if:action,act,kick|integer|min:1',
             'second'=>'sometimes|integer|min:0','serial'=>'required_if:action,act,ready,unready,kick|integer|min:0']);
-        if (in_array($data['action'],['create','join'],true)) self::settleEnded();
+        $enter=in_array($data['action'],['create','join'],true);
+        \App\Services\RoomPresence::prune('wolf',$enter?null:$id);
+        if ($enter) self::settleEnded();
         if ($id) return $this->room($me,$id,$data,false,$data['action']==='kick');
         WolfGame::check($data['action']==='create');
         $notify=[];
         $room=DB::transaction(function () use ($me,$request,&$notify) {
             $club=$request->boolean('club')?$this->club($me):null;
             abort_if($request->boolean('club') && !$club,403);
-            $room=DB::table('wolf_rooms')->insertGetId(['club_id'=>$club,'host_id'=>$me,'state'=>json_encode((new WolfGame(['seen'=>[$me=>now()->timestamp]]))->s),'updated_at'=>now()]);
+            $room=DB::table('wolf_rooms')->insertGetId(['room_due'=>now()->timestamp+($club?600:150),'club_id'=>$club,'host_id'=>$me,'state'=>json_encode((new WolfGame(['seen'=>[$me=>now()->timestamp]]))->s),'updated_at'=>now()]);
             $this->join($me,$room);
             if ($club) {
                 DB::table('club_messages')->insert(['club_id'=>$club,'wolf_id'=>$room,'sender_id'=>$me,'content'=>'Mời CLB chơi Ma Sói · Phòng #'.$room]);
@@ -134,7 +137,9 @@ class WolfController extends Controller
                     $seen[$me]=$now;
                     $dirty=true;
                 }
+                $tabs=json_decode($r->room_tabs,true);
                 foreach ($members as $player) {
+                    if (isset($tabs[$player])) continue;
                     if ($now-($seen[$player]??$now)<90) continue;
                     $this->seats($id)->where('user_id',$player)->delete();
                     unset($seen[$player]);
@@ -158,6 +163,11 @@ class WolfController extends Controller
             }
             $game->advance();
             $s=&$game->s;
+            if (in_array($action,['kick','leave'],true)) {
+                $sessions=json_decode($r->room_tabs,true);
+                unset($sessions[$action==='kick'?(int)$data['target']:$me]);
+                $row->update(['room_tabs'=>json_encode($sessions),'room_due'=>$sessions?min(array_map('min',$sessions)):now()->timestamp+600]);
+            }
             if ($action==='kick') {
                 $target=(int)$data['target'];
                 WolfGame::check(in_array($target,$members,true) && $s['serial']===(int)$data['serial'],'Phòng đã thay đổi. Hãy thử lại.');
@@ -177,8 +187,8 @@ class WolfController extends Controller
                 WolfGame::check(in_array($s['phase'],['lobby','end'],true),'Ván đang diễn ra. Bạn có thể quay lại phòng khi cần.');
                 $this->seats($id)->where('user_id',$me)->delete();
                 $members=array_values(array_diff($members,[$me]));
-                if (!$members) $row->delete();
-                elseif ($r->host_id===$me) $row->update(['host_id'=>$members[0]]);
+                if (!$members && !$r->club_id) $row->delete();
+                elseif ($members && $r->host_id===$me) $row->update(['host_id'=>$members[0]]);
                 return response()->json(['leftRoom'=>true]);
             }
             if (in_array($action,['ready','unready'],true)) {

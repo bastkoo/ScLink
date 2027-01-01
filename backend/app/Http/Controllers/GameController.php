@@ -25,6 +25,7 @@ class GameController extends Controller
 
     public function show(Request $request, ?int $id = null)
     {
+        \App\Services\RoomPresence::prune('board',$id);
         $me = $request->user()->id;
         $games = $this->games($me)->join('users as h', 'h.id', '=', 'g.host_id')->join('users as v', 'v.id', '=', 'g.guest_id')
             ->leftJoin('user_profiles as a', 'a.user_id', '=', 'h.id')->leftJoin('user_profiles as b', 'b.user_id', '=', 'v.id')
@@ -74,6 +75,7 @@ class GameController extends Controller
     public function comment(Request $request, int $id)
     {
         $data = $request->validate(['content'=>'required|string|max:600']);
+        \App\Services\RoomPresence::prune('board',$id);
         $me = $request->user()->id;
         $round = $request->integer('round',1);
         DB::transaction(function () use ($me, $id, $data, $round) {
@@ -169,6 +171,7 @@ class GameController extends Controller
 
     public function play(Request $request, int $id)
     {
+        \App\Services\RoomPresence::prune('board',$id);
         $me = $request->user()->id;
         $request->validate(['action'=>'required|in:accept,decline,cancel,resign,move,ready,unready,finish','round'=>'sometimes|integer|min:1','ply'=>'required_if:action,move|integer|min:0','move'=>'required_if:action,move|string|max:5']);
         DB::transaction(function () use ($id,$me,$request) {

@@ -1,8 +1,9 @@
+import {useRoomPresence} from './useRoomPresence'
 import {wolfMin} from './wolfConfig'
 import GameTime from './GameTime'
 import {useState,useEffect,useRef} from 'react'
 import {ArrowLeft,ArrowRight,UsersRound,Shuffle,X,Gamepad2,Search,MessageCircle} from 'lucide-react'
-import {api,message} from './feedApi'
+import {api,csrf,message} from './feedApi'
 import {errorToast} from './feedback'
 import Loading from './Loading'
 import './games.css'
@@ -17,7 +18,9 @@ const href=(id:number)=>'/giai-tri/'+id
 const pieces:Record<string,string>={k:'♚',q:'♛',b:'♝',n:'♞',r:'♜',p:'♟'}
 const names:Record<string,string>={k:'Vua',q:'Hậu',b:'Tượng',n:'Mã',r:'Xe',p:'Tốt'}
 
-function Lobby(){
+function login(){window.dispatchEvent(new Event('scholink-login'))}
+
+function Lobby({guest}:{guest:boolean}){
  const modal=useRef<HTMLDialogElement>(null)
  const [friends,setFriends]=useState(false)
  const [problem,setProblem]=useState('')
@@ -50,10 +53,19 @@ function Lobby(){
        timer=window.setTimeout(match,2200)
      }catch(e){if(active){setProblem(message(e));join(undefined);stop(false)}}
    }
+   function cancelOnExit(){
+     if(stopping)return
+     void csrf().then(token=>fetch('/api/v1/me/game-queue',{
+       method:'POST',keepalive:true,headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':token},
+       body:JSON.stringify({kind:queue,minutes,cancel:true})
+     })).catch(()=>{})
+   }
    void match()
-   return ()=>{active=false;clearTimeout(timer)}
+   window.addEventListener('pagehide',cancelOnExit)
+   return ()=>{active=false;clearTimeout(timer);window.removeEventListener('pagehide',cancelOnExit)}
  },[queue,stopping,minutes])
  useEffect(()=>{
+   if(guest)return
    const ctrl=new AbortController()
    async function load(){
      try{setList(await api<{me:number;items:Game[]}>(path,'GET',undefined,ctrl.signal));setError('')}
@@ -64,7 +76,7 @@ function Lobby(){
    window.addEventListener('account-change',load)
    window.addEventListener('social-update',load)
    return ()=>{clearInterval(timer);ctrl.abort();window.removeEventListener('account-change',load);window.removeEventListener('social-update',load)}
- },[])
+ },[guest])
  useEffect(()=>{
    if(!friends||!list?.me)return
    const ctrl=new AbortController()
@@ -88,8 +100,8 @@ function Lobby(){
  return <main className="gamesPage">
    <h1><Gamepad2/> Giải trí</h1>
    <div className="gameTiles">{(['chess','caro'] as const).map(k=>
-     <button key={k} className={k} aria-haspopup="dialog" disabled={!list&&!error} onClick={()=>{
-       if(!list){window.dispatchEvent(new Event('scholink-login'));return}
+     <button key={k} className={k} aria-haspopup="dialog" disabled={!guest&&!list&&!error} onClick={()=>{
+       if(guest){login();return}
        choose(k);modal.current?.showModal()
      }}>
        <small>2 NGƯỜI CHƠI</small><strong>{titles[k]}</strong>
@@ -97,8 +109,8 @@ function Lobby(){
        <b>Chọn trò chơi <ArrowRight size={17}/></b>
        <i aria-hidden="true">{k==='chess'?'♞':'×○×'}</i>
      </button>)}</div>
-   <a className="wolfTile" href="/giai-tri/ma-soi"><span aria-hidden="true">🐺</span><div><small>{wolfMin}–15 NGƯỜI CHƠI</small><strong>Ma Sói</strong>Suy luận, thảo luận và tìm ra bầy sói.</div><ArrowRight/></a>
-   {error&&<p role="alert">{error} <button className="primary" onClick={()=>window.dispatchEvent(new Event('scholink-login'))}>Đăng nhập</button></p>}
+   <a className="wolfTile" aria-haspopup={guest?"dialog":undefined} onClick={e=>{if(guest){e.preventDefault();login()}}} href="/giai-tri/ma-soi"><span aria-hidden="true">🐺</span><div><small>{wolfMin}–15 NGƯỜI CHƠI</small><strong>Ma Sói</strong>Suy luận, thảo luận và tìm ra bầy sói.</div><ArrowRight/></a>
+   {error&&<p role="alert">{error}</p>}
    <dialog className={'gamePick'+(queue?' queueBoard':'')} ref={modal} aria-labelledby="pickTitle"
      onCancel={e=>{e.preventDefault();dismiss()}}
      onClick={e=>{if(e.target===modal.current&&!queue)dismiss()}}>
@@ -135,13 +147,20 @@ function Lobby(){
        </>}
      </div>}
    </dialog>
-   <section><h2>Ván của bạn</h2>
+   {!guest&&<section className="myMatches" aria-labelledby="myMatchesTitle">
+     <div className="matchSummary">
+       <span className="matchIcon" aria-hidden="true"><Gamepad2 size={26}/></span>
+       <div>
+         <h2 id="myMatchesTitle">Ván của bạn</h2>
+         {list&&!list.items.length&&<p>Chọn trò chơi ở trên hoặc mời bạn bè qua tin nhắn.</p>}
+       </div>
+       {list&&!list.items.length&&<a href="/nhan-tin"><MessageCircle size={18}/>Mở tin nhắn<ArrowRight size={16}/></a>}
+     </div>
      {list?.items.map(g=><a className="gameRow" key={g.id} href={href(g.id)}>
        <strong>{titles[g.kind]} · {g.minutes??10} phút · {g.host_id===list.me?g.guest:g.host}</strong>
        <span>{g.status==='playing'?'Tiếp tục chơi':g.host_id===list.me?'Đang chờ':'Lời mời mới'} →</span>
      </a>)}
-     {list&&!list.items.length&&<p>Chọn trò chơi ở trên hoặc gửi lời mời ngay trong <a href="/nhan-tin">tin nhắn</a>.</p>}
-   </section>
+   </section>}
  </main>
 }
 
@@ -269,6 +288,7 @@ function Room({id}:{id:number}){
  const [busy,pending]=useState(false)
  const version=useRef(0)
  const known=useRef('')
+ useRoomPresence('board',id,game?.me)
  const status=game?.status
  const endsAt=game?.deadline_ms&&game.server_ms&&game.received
    ?game.received+game.deadline_ms-game.server_ms:undefined
@@ -351,6 +371,6 @@ function Room({id}:{id:number}){
    {boardVisible&&<Discussion key={game.round_no} game={game} onClose={()=>openTalk(false)} onSent={()=>reload(v=>v+1)}/>}
  </main>
 }
-export default function Games({id}:{id:number}){
- return id?<Room id={id}/>:<Lobby/>
+export default function Games({id,guest=false}:{id:number;guest?:boolean}){
+ return id?<Room id={id}/>:<Lobby guest={guest} key={String(guest)}/>
 }

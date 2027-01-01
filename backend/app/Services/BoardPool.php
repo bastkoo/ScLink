@@ -15,14 +15,13 @@ class BoardPool
             $q->whereIn('status',['cancelled','declined'])
                 ->orWhere(fn ($q) => $q->whereIn('status',['won','draw'])
                     ->where(fn ($q) => $q->whereNull('ready_until')->orWhereNotNull('next_id')
-                        ->orWhere('ready_until','<=',$now)))
-                ->orWhere(fn ($q) => $q->where('status','playing')->whereNull('message_id')
-                    ->where('updated_at','<',now()->subHours(2)));
+                        ->orWhere('ready_until','<=',$now)));
         })->delete();
     }
 
     public static function find(int $me, string $kind, bool $cancel, int $minutes = 10): ?int
     {
+        RoomPresence::prune('board');
         return DB::transaction(function () use ($me,$kind,$cancel,$minutes) {
             // Serialize the short queue transaction, including simultaneous first arrivals.
             DB::select('SELECT pg_advisory_xact_lock(713908, 42)');
@@ -52,7 +51,7 @@ class BoardPool
             DB::table('board_queue')->where('user_id',$peer)->delete();
 
             return DB::table('board_games')->insertGetId(BoardClock::start($minutes) + [
-                'kind'=>$kind,'host_id'=>$peer,'guest_id'=>$me,'status'=>'playing','updated_at'=>now(),
+                'room_due'=>now()->timestamp+30,'kind'=>$kind,'host_id'=>$peer,'guest_id'=>$me,'status'=>'playing','updated_at'=>now(),
             ]);
         }, 3);
     }

@@ -18,6 +18,7 @@ test('wolf room seats, reveal, night controls and music',async t=>{
  t.after(async()=>{await act(()=>root.unmount());window.close()})
  const room={phase:'lobby',id:4,host:1,me:1,day:0,choices:{},deck:{seer:1},roles:Object.fromEntries(['seer','wolf','guard','witch','hunter','villager','cupid','elder','fool','tracker'].map(k=>[k,[k,'Mô tả']])),logs:[],intel:[],channel:'public',messages:[],players:Array.from({length:3},(_,i)=>({id:i+1,name:'P'+i}))}
  globalThis.fetch=async(url,init)=>{
+   if(url.includes('/room-presence/'))return Response.json({active:true})
    if(url.endsWith('auth/session'))return Response.json({csrf:'x'})
    if(init.method==='POST'){
      const body=JSON.parse(init.body)

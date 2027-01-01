@@ -1,3 +1,4 @@
+import {useRoomPresence} from './useRoomPresence'
 import WolfVoice from './WolfVoice'
 import {wolfMin} from './wolfConfig'
 import {useState,useEffect,useRef} from 'react'
@@ -165,6 +166,7 @@ export default function Wolf({id}:{id:number}){
    finally{pending(false)}
  }
  const room=data&&'players' in data?data:null
+ useRoomPresence('wolf',id,room?.observer?undefined:room?.me)
  const directory=data&&'rooms' in data?data:null
  const role=room?.players.find(p=>p.id===room.me)?.role
  const phase=room?.phase||'lobby'
@@ -190,7 +192,7 @@ export default function Wolf({id}:{id:number}){
      <p role="status">{victory&&'Chúc mừng! '}{room?(room.winner?result[room.winner]:phases[phase]+(room.day?' · Ngày '+room.day:'')):'Khi màn đêm buông xuống, ai sẽ còn thức?'}</p></div>
      {room&&room.left>0?<strong>{Math.ceil(room.left/1000)}s</strong>:<span aria-hidden="true">🐺</span>}
    </div>
-   {error&&<p role="alert">{error} <button onClick={()=>window.dispatchEvent(new Event('scholink-login'))}>Đăng nhập</button></p>}
+   {error&&<p role="alert">{error}</p>}
    {!error&&!data&&<Loading/>}
    {directory&&<section>
      {directory.mine?<a className="wolfLink" href={root+'/'+directory.mine}>Về phòng của bạn →</a>:<div className="wolfCreate">

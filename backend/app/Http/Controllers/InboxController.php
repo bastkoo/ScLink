@@ -291,12 +291,13 @@ class InboxController extends Controller
                 'content' => $content, 'created_at' => $now,
             ]);
             if ($game) {
+                \App\Services\RoomPresence::prune('board');
                 if (DB::table('board_games')->whereIn('host_id', $members)->whereIn('guest_id', $members)
                     ->where('kind', $game)->whereIn('status', ['waiting','playing'])->exists()) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['game' => 'Hai bạn đang có lời mời hoặc ván chưa kết thúc. Hãy mở lại trong mục Giải trí.']);
                 }
 
-                return DB::table('board_games')->insertGetId(['minutes'=>$minutes,'host_ms'=>$minutes*60000,'guest_ms'=>$minutes*60000,'host_id' => $sender, 'guest_id' => $id, 'message_id' => $message, 'kind' => $game]);
+                return DB::table('board_games')->insertGetId(['room_due'=>now()->timestamp+600,'minutes'=>$minutes,'host_ms'=>$minutes*60000,'guest_ms'=>$minutes*60000,'host_id' => $sender, 'guest_id' => $id, 'message_id' => $message, 'kind' => $game]);
             }
         });
 
